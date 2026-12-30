@@ -36,6 +36,8 @@ python3 -SB scripts/verify.py
 
 Use Python 3.11 or newer and Bash. This command checks the evidence, regenerates tables and the explorer in temporary directories, and compares both clients against the [installed inventory](provenance/README.md). The [vocabulary replay guide](vocabulary/REPLAY.md) includes the token-ID checks. To exercise the explorer in a browser, run `python3 -B explorer/check_page.py` with Playwright and its Chromium executable installed. Set `BROWSER_BIN` to use an existing Chromium binary.
 
+To bundle a clean Git checkout, run `python3 -SB scripts/export_kit.py ../my-inference-kit` with a new destination outside the repository. The exporter checks the full replay from the extracted commit and writes a source ZIP, the client ZIPs, the PDFs and SHA-256 checksums. The [provenance notes](provenance/README.md) describe the files copied from the serving host.
+
 ## On the GPU host
 
 The [chat client](rtx3060/qwen35/stride/CHAT.md) is a version-specific research tool for Linux, vLLM 0.36.0, the measured [4B checkpoint](rtx3060/qwen35/warm/models.json) and a systemd user session. The following commands assume a prepared installation. Use two terminals. Only start a server if the GPU is free.
