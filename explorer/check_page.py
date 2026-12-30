@@ -101,6 +101,16 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
                 assert "returned “5”" in pg.locator("#blocks").inner_text()
                 pg.locator("#jump").click()
                 assert pg.url.endswith("#copy/1/119")
+            if value == "single":
+                pg.locator("#c1").click()
+                assert pg.locator("#cursor").input_value() == "183"
+                assert pg.locator("#blocks .selected").count() == 2
+                assert (
+                    len(set(pg.locator("#blocks .selected").all_text_contents())) == 2
+                )
+                pg.locator("#jump").click()
+                pg.locator("#change-token").click()
+                assert pg.url.endswith("#single/2/183")
             pg.locator("#choices button").last.click()
             assert pg.url.endswith("/" + str(length))
             if value == "command":

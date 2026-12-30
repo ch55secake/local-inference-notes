@@ -8,6 +8,10 @@ The first study uses an unmodified LaTeX article class and monochrome figures. I
 
 The second paper measures a caller's wait across [fresh commands and open clients](../client/README.md), then contrasts ordinary launch times with [seconds-long stalls](../residency/README.md) on a busy host.
 
+[Copying or predicting the next block in a code edit](../pdf/03-source-proposals.pdf) · [LaTeX source](03-source-proposals.tex) · [Generated tables](copying.tex)
+
+The third paper compares [neural proposals and source lookup](../lookup/README.md). It separates the number of rounds from their duration. It also examines proposals verified with the checkpoint's original output projection.
+
 ## Build
 
 Run the following commands at the repository root. The data replay needs Python 3.11 or newer and Bash. The last command also needs pdfLaTeX. The reference build used TeX Live 2025. The script disables shell escape and puts intermediate TeX files in a temporary directory.

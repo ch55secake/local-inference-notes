@@ -31,9 +31,13 @@ def observations(rows, records, group, left, right):
         a, b = pair[left], pair[right]
         assert a["input_hash"] == b["input_hash"] and a["seed"] == b["seed"]
         assert (1 - key[0], key[1]) in pairs
-        if labels and a["ids"] == b["ids"]:
+        if labels:
             for row in (a, b):
                 blocks.decorate(row, inputs[row["case"]], labels)
+            if a["ids"] != b["ids"]:
+                import stability
+
+                a["divergence"] = stability.compare(a, b)["first_change"]
         yield a, b
 
 

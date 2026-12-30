@@ -128,6 +128,8 @@ footer p{max-width:750px}
 @media(max-width:510px){.bar,footer,main{padding-inline:12px}.brand{font-size:15px;gap:8px}.brand svg{width:30px;height:30px}.bar{gap:10px}nav a{font-size:12px}.kicker{font-size:10px;letter-spacing:.65px}.stat .caption{letter-spacing:.45px}.stat{padding-inline:12px}.stat strong{font-size:23px}.casehead h2{font-size:18px!important}.step{width:32px;height:32px}.data-grid{grid-template-columns:1fr 1fr 1fr 1fr}.col.first{grid-column:span 4;padding-top:15px}.col.first.label{display:none}.col:first-child,.col:nth-child(5n+2){text-align:left;padding-left:0}.col{font-size:12px;padding-left:2px}.series{font-size:12px}.legend{gap:10px}.col.label{font-size:11px}#plot{height:180px}.report{padding:13px}.body{padding:0 14px 14px}.filter-top h2{font-size:16px}}
 #rounds[hidden]{display:none}
 .how{font-size:13px;color:var(--faint);line-height:1.55;margin:1px 0 16px}
+#change-token{padding:5px 10px;border-radius:6px;border:1px solid var(--line);color:var(--blue);background:#fff}
+#change-token:hover{background:var(--paper)}
 .scrub{display:flex;align-items:center;gap:15px;font:12px var(--mono)}
 .scrub input{width:100%;min-width:72px;flex:1;accent-color:var(--green);cursor:pointer}
 .scrub button{font:inherit;color:var(--blue);background:transparent;border:0;padding:5px 0}
@@ -197,7 +199,8 @@ footer p{max-width:750px}
 <details class="panel" id="rounds" open hidden>
 <summary>Inside the verifier<span id="round-count"></span></summary>
 <div class="body">
-<p class="how">Move along the identical output to compare the two blocks containing that token. Each chip is one token. A dot marks a space and ↵ marks a line break. <span id="legend-round"></span></p>
+<p class="how"><span id="match-round"></span> Each chip is one token. A dot marks a space and ↵ marks a line break. <span id="legend-round"></span></p>
+<button class="how" id="change-token" type="button" hidden></button>
 <div class="scrub"><label for="cursor" id="cursor-label">Token</label><input id="cursor" type="range" min="2" step="1" aria-label="Select an output token"><button id="jump" type="button">Next forced end →</button></div>
 <div id="blocks" aria-live="polite"></div>
 </div></details>
@@ -343,13 +346,18 @@ function selectItem(i){
  $("rounds").hidden=!c.pieces;
  if(c.pieces){
     $("round-count").textContent=c.a.steps+" → "+c.b.steps+" rounds";
-    $("cursor").max=c.pieces.length;
+    $("cursor").max=Math.min(c.a.count,c.b.count);
+    $("match-round").textContent=c.divergence?
+        "The first token difference is at position "+num(c.divergence)+". After that position, the words may no longer line up. The slider stops at the shorter output.":
+        "Move along the identical output to compare the two blocks containing that token.";
+    $("change-token").hidden=!c.divergence||c.divergence<2||c.divergence>Number($("cursor").max);
+    if(!$("change-token").hidden)$("change-token").textContent="Go to first difference · token "+num(c.divergence)+" →";
     const copy=!!c.b.corrected, events=stops(c);
     $("legend-round").textContent=copy?
-        "Orange marks when a copy needed correction or the neural draft lacked a token. Candidate copies are reconstructed from the prompt and verified prefix.":
+        "Orange marks a corrected copy"+(c.a.absent.length?" or a token missing from the neural draft":"")+". Candidate copies are reconstructed from the prompt and verified prefix.":
         "An orange token was missing from the draft list, so only the target could supply it.";
     $("jump").textContent=copy?"Next correction →":"Next forced end →";
-    $("cursor").value=events[0] || 2;
+    $("cursor").value=c.divergence || events[0] || 2;
     $("jump").disabled=!events.length;
     readBlock();
  }
@@ -398,16 +406,17 @@ function forced(row){
 }
 function stops(c){
  if(!c.b.corrected)return forced(c.a);
- return Array.from(new Set([...Object.keys(c.a.corrected||{}), ...Object.keys(c.b.corrected)])).map(Number).sort((x,y)=>x-y);
+ return Array.from(new Set([...Object.keys(c.a.corrected||{}), ...Object.keys(c.b.corrected)])).map(Number).filter(n=>n<=Math.min(c.a.count,c.b.count)).sort((x,y)=>x-y);
 }
 function tokenText(raw){
  return raw?raw.replaceAll(" ","·").replaceAll("\n","↵").replaceAll("\t","⇥"):"stop";
 }
 function readBlock(){
  const pos=Number($("cursor").value);
- $("cursor-label").textContent="Token "+num(pos)+" / "+num(current.pieces.length);
+ $("cursor-label").textContent="Token "+num(pos)+" / "+num(Number($("cursor").max));
  $("blocks").replaceChildren();
  [current.a,current.b].forEach((row,i)=>{
+    const pieces=i&&current.other?current.other:current.pieces;
     const edges=row.chunks,j=edges.findIndex(([,n])=>n>=pos);
     if(j<1)return;
     const start=edges[j-1][1],end=edges[j][1],n=end-start,cap=row.k+1;
@@ -415,7 +424,7 @@ function readBlock(){
     hdr.append(make("span","series "+(i?"b":"a"),series.labels[i]),make("span","round-index","Round "+j+" / "+row.steps));
     const list=make("div","tokens");
     for(let k=start+1;k<=end;k++){
-        const raw=current.pieces[k-1];
+        const raw=pieces[k-1];
         const val=tokenText(raw);
         const mismatch=row.corrected?.[k]!==undefined;
         const p=make("span",(mismatch||row.absent.includes(k)?"absent ":"")+(pos===k?"selected":""),val);
@@ -425,7 +434,7 @@ function readBlock(){
     const missing=row.absent.includes(end);
     const last=j===edges.length-1;
     const replacement=row.corrected?.[end];
-    const reason=replacement!==undefined?"Replay proposed “"+tokenText(replacement)+"”. Qwen returned “"+tokenText(current.pieces[end-1])+"”.":
+    const reason=replacement!==undefined?"Replay proposed “"+tokenText(replacement)+"”. Qwen returned “"+tokenText(pieces[end-1])+"”.":
         last?(row.stop?"The reply ended.":"The length limit was reached."):
         row.k===0?"One target decision without a proposal.":
         n===cap?"The block reached its maximum length.":
@@ -435,12 +444,13 @@ function readBlock(){
  });
 }
 function showToken(pos){
- if(!current.pieces||!Number.isInteger(pos)||pos<2||pos>current.pieces.length)return;
+ if(!current.pieces||!Number.isInteger(pos)||pos<2||pos>Number($("cursor").max))return;
  $("cursor").value=pos;
  readBlock();
  try{history.replaceState(null,"","#"+series.id+"/"+(index+1)+"/"+pos)}catch{}
 }
 $("cursor").oninput=()=>showToken(Number($("cursor").value));
+$("change-token").onclick=()=>showToken(current.divergence);
 $("jump").onclick=()=>{
  const events=stops(current);
  if(events.length)showToken(events.find(x=>x>Number($("cursor").value))||events[0]);

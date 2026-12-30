@@ -2,7 +2,7 @@
 
 **How fast can one 12 GiB RTX 3060 answer a single request?** We measure Qwen through vLLM, from command launch to the last token, and check what happens to the output. The archive includes scripts, traces, an offline explorer and the papers. No model weights are included.
 
-[Code editing](pdf/01-prompt-vocabulary.pdf) · [Command latency](pdf/02-command-latency.pdf) · [Explore the traces](explorer.html) · [Replay](#replay-on-a-laptop) · [Use the client](#on-the-gpu-host) · [Check model fit](hardware/README.md)
+[Draft vocabulary](pdf/01-prompt-vocabulary.pdf) · [Command latency](pdf/02-command-latency.pdf) · [Copying code](pdf/03-source-proposals.pdf) · [Explore the traces](explorer.html) · [Replay](#replay-on-a-laptop) · [Use the client](#on-the-gpu-host) · [Check model fit](hardware/README.md)
 
 ## When the answer is already in the prompt
 
@@ -13,6 +13,8 @@ To change one line in a function, a coding assistant can spend most of its time 
 On 24 new functions, **vLLM's built-in lookup saved 21.6%** against the eight-token neural draft. Our weighted lookup saved **23.2%**. The difference between the two copy rules was inconclusive. All four settings generated the same 13,354 tokens over two passes. The model got 17 of the 24 edits exactly right. It missed five of the six renames.
 
 [Watch 72 become 54](explorer.html#copy/1/118) · [Inspect a failed rename](explorer.html#copy/2) · [Why copying helped](lookup/README.md#which-part-got-faster) · [Try the terminal](vocabulary/TERMINAL.md#copy-a-likely-continuation-for-edits)
+
+**Can we keep Qwen's original output layer?** In a separate [384-request trial](lookup/ORIGINAL.md), increasing the weighted proposals from eight to fifteen cut time by **22.5%** on the same 24 functions. That worked out to **543 tok/s including the initial wait** for a single stream. One function gave a different answer from one-token generation. [See the first difference at token 183](explorer.html#single/2/183). Both versions missed the edit.
 
 ## A missing token can end a draft
 
@@ -80,6 +82,7 @@ On the [28 longer messages](client/open_cases.csv), keeping Python open got the 
 | Question | Evidence |
 |---|---|
 | Can we propose unchanged code directly from the input? | [Source lookup](lookup/README.md) · [24 new edits](lookup/tasks.json) · [Time by component](lookup/factors.csv) |
+| Does greedy verification always give the same text? | [Original output head](lookup/ORIGINAL.md) · [Inspect two replies](explorer.html#single/2/183) · [Every change and repeat](lookup/head_stability.csv) |
 | Should chat proposals be cooler? | [Keep the default](sampling/README.md#results) · [48 pairs of answers](explorer.html#proposals/1) · [30 short challenges at two seeds](sampling/paired.csv) |
 | Can the draft use the identifiers in the input? | [Vocabulary and block endings](vocabulary/README.md) · [Fresh prompts](vocabulary/fresh.json) |
 | Does a longer proposal help a neural draft? | [Six versus eight](vocabulary/LENGTHS.md) · [Try it](vocabulary/TERMINAL.md) |

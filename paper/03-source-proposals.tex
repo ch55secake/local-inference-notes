@@ -1,0 +1,221 @@
+% Local Inference Notes. Companion files are copying.tex and the replay archive.
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{mathptmx}
+\usepackage{microtype}
+\usepackage[a4paper,hmargin=29mm,top=26mm,bottom=26mm,headheight=14pt,headsep=15pt]{geometry}
+\usepackage{booktabs}
+\usepackage[font=small,labelfont=bf,labelsep=period]{caption}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Copying or predicting the next block in a code edit},
+ pdfauthor={ch55secake},pdfsubject={GPU lookup and neural proposals for verified code edits}}
+\pdfinfoomitdate=1
+\pdftrailerid{}
+\input{glyphtounicode}
+\pdfgentounicode=1
+\input{copying}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\itshape Local Inference Notes}
+\fancyhead[R]{\small\itshape Source proposals for code edits}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\newtheorem{prop}{Proposition}
+\setlength{\parindent}{1.35em}
+\linespread{1.045}
+\setlength{\emergencystretch}{1.25em}
+\renewcommand{\arraystretch}{1.18}
+\setlength{\textfloatsep}{14pt plus 2pt minus 2pt}
+\setlength{\intextsep}{12pt plus 2pt minus 2pt}
+\raggedbottom
+\title{\vspace{-1.1cm}\LARGE\bfseries Copying or predicting the next block in a code edit}
+\author{ch55secake}
+\date{\normalsize 30 December 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+A language model editing one line often returns an entire function. We test whether a GPU search for nearby source tokens can replace neural drafting on these requests. We fix the verifier, generate one answer at a time and measure two passes over 24 previously unmeasured Python edits on a 12\,GiB RTX 3060. At eight proposals per step, an input-adapted neural draft took 35.42\,s, built-in GPU lookup took 27.75\,s and a weighted prompt match took 27.21\,s. All three produced the same 13,354 token IDs and correctly completed 17 of the 24 edits. A timing decomposition attributes 7.58 of the 8.21 seconds saved by weighted lookup to shorter intervals between output blocks. The advantage of the custom rule over built-in lookup remains uncertain. We also examine how the result depends on the length of a proposal and the model's output projection.
+\end{abstract}
+
+\section{When the input contains a draft}
+
+Consider a request to shorten a preview from 72 to 54 characters. The user wants the surrounding Python function back intact. In our first case the model returns 136 tokens. The two occurrences of the new threshold matter most to the user. Most of the other tokens appear in the same order in the input. How much time does the model spend proposing tokens a search could supply?
+
+A previous study on this card improved a neural draft by admitting missing input tokens to its vocabulary~\cite{vocab}. In a follow-up on those same 24 edits, adapting the list reduced time from 37.00 to 27.92\,s at six proposals per step. Extending the adapted draft to eight reduced time to 26.95\,s. Both passes returned the same answers under all settings. We use the eight-token version as the primary control on a different set of 24 functions.
+
+\paragraph{Prior work.}
+Speculative decoding verifies a proposed continuation in a single target pass~\cite{leviathan}. Prompt lookup draws a continuation from existing context~\cite{lookup}. EfficientEdit combines source reuse and neural drafting in a code editor~\cite{efficient}. SwitchSD learns when to choose a copy route~\cite{switch}. Here we choose a single method for a whole request. We ask how much time comes from the number of rounds and how much from the cost of each round, while fixing the target on one consumer GPU.
+
+\section{Proposals and verification}
+
+Let $s_1,\ldots,s_m$ be the input token IDs, including the rendered template, and let $y_1,\ldots,y_t$ be the tokens already returned. All methods begin with the target's first decision. A round can emit up to $k+1$ tokens for $k$ proposals. We compare the following choices.
+
+\paragraph{Neural.}
+The model's multi-token predictor proposes four tokens from a fixed English list, or eight after adapting that list to the input. Both projections use 40,960 ordinary entries and a further 288 special entries. The adapted version reserves 256 ordinary rows for tokens from the prompt and fills unused slots from the static list. Both versions are resident in the sense that switching never loads model files. They share buffers and only one request runs at a time.
+
+\paragraph{Native.}
+The standard GPU n-gram kernel searches the concatenation of the input and the verified prefix. It takes a longest previous match to the current suffix, considering lengths one through five. A previous occurrence must have a successor. Ties favor the most recent occurrence. The proposed continuation begins there.
+
+\paragraph{Weighted.}
+The second copy rule aligns the recent output with the input. For each possible continuation after position $j$ of the input, with $1\le j<m$, compute
+\[
+ A(j)=\sum_{d=1}^{\min(12,t,j)} w_d\,
+ \mathbf{1}\{y_{t+1-d}=s_{j+1-d}\},\qquad
+ w_1=8,\quad w_2=w_3=6,\quad w_4=\cdots=w_{12}=2.
+\]
+Choose the largest $j$ with maximum positive score and copy from $s_{j+1}$. This allows an earlier disagreement inside the window. The rule never sees the expected edit. Both copy rules fill missing proposal slots with the latest accepted ID, including the entire proposal if the search fails.
+
+\paragraph{What verification preserves.}
+At a fixed prefix, let $g$ be the target's greedy decision with a fixed rule for ties. Accept the longest prefix of proposals that agree with successive evaluations of $g$. Return the target's next decision at the first disagreement, or after all $k$ matches. Under exact agreement of target decisions across evaluation shapes, this reproduces greedy decoding until the stop rule fires. Indeed the first accepted ID is the greedy decision. If the first $i$ IDs are greedy, the target sees precisely that prefix when it checks the next. A disagreement terminates the round with the greedy correction. Induction over rounds gives the result. The argument concerns a fixed target. Floating-point changes across shapes and changes to output scoring can alter decisions. We therefore compare token IDs directly.
+
+\section{Design and measurements}
+
+We selected the weighted kernel after an offline screen on earlier answers. We then fixed 24 additional functions, their requested changes and reference texts at a source revision recorded in the archive. There are six tasks each for changing literals, renaming identifiers, inserting code and deleting code. All come from one research project. Each function precedes its instruction. The user asks for the whole function without fences. We count a success only if generation stops naturally and matches the expected string after trimming outer whitespace. We neither execute replies nor infer functional equivalence from similar text.
+
+\paragraph{Engine.}
+We use vLLM 0.36.0 and Qwen3.5-4B AWQ~\cite{model}. For the first comparison, Sprint scores all output IDs with a four-bit projection and corrects the leading 64 scores using original weights. This approximation can change the target's choice. The same block verifier runs for every proposal source. The copy route replaces the proposal call on the GPU only for a greedy request. We disable prefix reuse, relaxed acceptance and concurrent generation. The context limit is 1,536 tokens and the output cap for the new functions is 768. The existing server remains allocated on the card. All comparisons use an isolated process on the same host.
+
+\paragraph{Pairing.}
+The four routes follow balanced rotations across prompts. A second pass shifts each order by two positions. Each route appears equally often in each position. We check the rendered input hash, temperature, seed, cap and request order. We save all accepted IDs, cumulative counts and times. For every copy request a CPU implementation starting from the prompt and first token reconstructs the sequence of block endpoints. This is a check of delivered lengths. Rejected candidate IDs are unobserved. For neural requests we check whether accepted proposals belonged to the permitted vocabulary.
+
+\paragraph{Clocks.}
+The main timer runs from input rendering through final engine output. It includes list adaptation, prefill and detokenization. It excludes process launch, warmup and the outer proposal switch. We repeat the contrast including that switch. The overall rate divides total returned tokens by total elapsed time. The streaming rate excludes the first token and divides by the time from the first token event to the final one. We record the first visible text separately. All rates describe sequential requests on one GPU.
+
+\section{Results on new functions}
+
+\begin{table}[ht]
+\centering\small
+\caption{Two passes over 24 functions. Overall and streaming rates are tokens per second. First text is a median in milliseconds. Exact counts include both passes.}
+\begin{tabular}{lrrrrr}
+\toprule
+Proposal & Seconds & Overall & Streaming & First text & Exact \\
+\midrule
+\SprintTimes
+\bottomrule
+\end{tabular}
+\end{table}
+
+Every route emitted the same 13,354 IDs across 48 requests, with 17 exact answers per pass. The 47.7\% reduction from four neural proposals to eight weighted proposals bundles two changes. To compare proposal sources directly, the primary contrast fixes the length at eight (Table~\ref{tab:contrasts}).
+
+\begin{table}[ht]
+\centering\small
+\caption{The second method is timed relative to the first. Earlier counts pairs with lower elapsed time. Identical counts equal token sequences. Positive values indicate less time. Intervals use 10,000 paired percentile bootstrap draws, sampling 24 functions with replacement and retaining both passes together.}\label{tab:contrasts}
+\begin{tabular}{llrrrr}
+\toprule
+First & Second & Earlier & Identical & Saved (\%) & 95\% interval \\
+\midrule
+\SprintContrasts
+\bottomrule
+\end{tabular}
+\end{table}
+
+Weighted copying saved 23.2\% over the adapted draft. Including the switch reduced the saving to 22.4\%. Omitting the two pairs with a major page fault gave 22.7\%. On the 34 pairs that returned the exact edit it saved 22.5\%. The individual passes each saved just over 23\%. These are sensitivity checks on the same trials. All failures remain in the principal result.
+
+The simpler built-in rule captured most of the gain. Weighted lookup finished earlier in 26 of 48 direct comparisons. Its interval against native lookup includes both a slowdown and a small improvement. We have no clear basis here for requiring the custom kernel.
+
+The four warmup requests took 64.19\,s in total on this shared host. They included first use of the GPU lookup code. Across all 768 timed requests in the four editing panels, GPU memory use peaked at 11,541\,MiB, 5,012\,MiB above the initial reading. Half-second samples reached 77.53\,$^\circ$C without a reported software thermal slowdown. These are card-wide readings. At 77\,$^\circ$C our code pauses between groups of four requests to let the card cool.
+
+\newpage
+\section{Where the time went}
+
+A higher acceptance rate can accompany a slower implementation. The neural draft and weighted lookup verified nearly the same number of blocks (Table~\ref{tab:rounds}). The two copy rules took fewer milliseconds per block.
+
+\begin{table}[ht]
+\centering\small
+\caption{Block counts and elapsed gaps in milliseconds. Advance excludes the first target token per request. The median and 95th percentile use token-bearing events. The final column uses visible text events.}\label{tab:rounds}
+\begin{tabular}{lrrrrr}
+\toprule
+Proposal & Rounds & Advance & Median & 95th & Longest text gap \\
+\midrule
+\SprintRounds
+\bottomrule
+\end{tabular}
+\end{table}
+
+For a fixed set of requests let $F$ be the total time before first tokens, $n$ the number of subsequent token-bearing events, $p$ their mean spacing and $E$ the total time after the final events. Then $T=F+np+E$. With $\Delta$ denoting the first method minus the second and bars denoting the arithmetic mean of the two method values,
+\[
+ \Delta T=\Delta F+\bar p\,\Delta n+\bar n\,\Delta p+\Delta E.
+\]
+This follows by expanding the products. The identity allocates the interaction symmetrically. It is descriptive and cannot identify time inside individual kernels.
+
+\begin{table}[ht]
+\centering\small
+\caption{Post hoc accounting of seconds saved by weighted copying against the adapted eight-token draft. The final tail contributes less than 0.001\,s overall. Each type has six functions. The aggregate uses pooled means, so its two middle components can differ from sums of the corresponding columns.}\label{tab:split}
+\begin{tabular}{lrrrrr}
+\toprule
+Task & Pairs & First token & Round count & Spacing & Total \\
+\midrule
+\TimingSplit
+\bottomrule
+\end{tabular}
+\end{table}
+
+The number of rounds fell from 1,832 to 1,794. Mean spacing fell from 15.96 to 11.78\,ms. The spacing term accounts for 7.58 of the 8.21 seconds saved. For insertions, copying actually required six additional rounds but still saved 1.75\,s (Table~\ref{tab:split}).
+
+\paragraph{Failure analysis.}
+The model made six exact deletions, five literal changes, five insertions and just one rename. In one case it changed a parameter outside the requested rename. In another it changed dictionary keys when asked to rename local variables. A faster draft faithfully reproduced these mistakes. The score is sensitive to formatting, and these six examples per type cannot estimate performance on open-ended edits.
+
+\newpage
+\section{Checking proposals with the original output head}
+
+How much does copying help when we keep the checkpoint's scoring rule? We start a separate vLLM process without the Sprint plugin and inspect the model after loading. The output projection shares the on-device input embedding. Its 248,320 rows of 2,560 two-byte elements require about 1.18\,GiB. The transformer body still uses the same four-bit weights. A single engine handles both a one-token control and several copy lengths. The control retains the overhead of the speculative scheduler. We make no inference about the fastest possible single-token server.
+
+We use the same 24 Python functions, now a follow-up sample. Our primary comparison changes the number of weighted proposals from eight to fifteen. We again run two passes and resample prompts in pairs. The last column below compares generated sequences with the four-proposal Sprint control in the previous experiment. Those runs took place at different times. We compare correctness across processes and measure timing effects within each process.
+
+\begin{table}[ht]
+\centering\small
+\caption{Original tied output head. Times cover 48 replies. Rates are tokens per second, first text is the median in milliseconds, and the last column counts complete token sequences matching Sprint.}
+\begin{tabular}{lrrrrrr}
+\toprule
+Route & Seconds & Overall & Stream & First & Exact & Match \\
+\midrule
+\OriginalHead
+\bottomrule
+\end{tabular}
+\end{table}
+
+Increasing the weighted proposal length reduced elapsed time by 22.5\% (95\% interval 20.3 to 24.6\%). Every paired request finished earlier. The total number of rounds after the first token fell from 1,794 to 1,178. With fifteen proposals, the built-in rule needed 1,190 rounds. The three copy routes produced identical sequences on this panel.
+
+\paragraph{A greedy change.}
+One function gave a different answer in both passes through the single-token control. The user asked for two renames, \texttt{package} to \texttt{target\_pkg} and \texttt{init} to \texttt{init\_file}. Every answer renamed \texttt{dest} in place of \texttt{package}. At token 183 the single-token run continued \texttt{init} with \texttt{\_file}, while the copy runs left it unchanged. All versions therefore failed. Verification used no relaxed acceptance. Different execution shapes can give different numerical results, but the logs contain no competing logits to diagnose this specific change.
+
+\section{Transfer and limits}
+
+The three earlier panels provide further measurements at fixed length. These functions informed the choice of matching rule. The two passes and the related prompts give no additional independent test set.
+
+\begin{table}[ht]
+\centering\small
+\caption{Weighted lookup against the adapted neural draft, both at eight. Each panel contains 24 functions in two orders. Both times are in seconds.}
+\begin{tabular}{lrrrrrr}
+\toprule
+Panel & Neural & Copy & Earlier & Identical & Saved (\%) & 95\% interval \\
+\midrule
+\EarlierPanels
+\bottomrule
+\end{tabular}
+\end{table}
+
+The mechanism assumes that long spans can be copied. On 12 earlier new-code replies, an offline simulator required 9,315 weighted rounds at length eight against a lower bound of 1,070 without proposal errors. The screen holds those replies fixed and provides no timing estimate. It gives us a reason to reserve lookup for edits. Ordinary chat, concurrent traffic, repository-scale changes and different languages require separate measurements. A sample of 24 functions from a single project does not settle those questions.
+
+\paragraph{Reproduction.}
+Run \texttt{python3 -SB scripts/verify.py} from the archive. The \texttt{lookup} directory contains the fixed requests, proposed rules, measured events, bootstrap comparisons and timing decomposition. The host setup and loading delays appear in \texttt{vocabulary/REPLAY.md}. The intervals describe prompt variation in these runs. They do not cover arbitrary changes to hardware, competing jobs or model weights.
+
+\paragraph{Acknowledgment.}
+Codex assisted with implementation, experiments, analysis and writing.
+
+\begingroup\small
+\begin{thebibliography}{6}
+\setlength{\itemsep}{1.2pt}\setlength{\parskip}{0pt}
+\bibitem{vocab} ch55secake. The cost of a missing draft token in single-stream code editing. \textit{Local Inference Notes}, 1, 2026.
+\bibitem{leviathan} Y. Leviathan, M. Kalman and Y. Matias. \href{https://arxiv.org/abs/2211.17192}{Fast inference from transformers via speculative decoding}. ICML, 2023.
+\bibitem{lookup} apoorvumang. \href{https://github.com/apoorvumang/prompt-lookup-decoding}{Prompt lookup decoding}. Software repository.
+\bibitem{efficient} P. Wang et al. \href{https://arxiv.org/abs/2506.02780}{EfficientEdit. Accelerating code editing via edit-oriented speculative decoding}. arXiv:2506.02780, 2025.
+\bibitem{switch} R. Eisenstadt et al. \href{https://arxiv.org/abs/2609.20186}{To copy or not to copy. Controlling speculative decoding via intrinsic model signals}. arXiv:2609.20186, 2026.
+\bibitem{model} cyankiwi. \href{https://huggingface.co/cyankiwi/Qwen3.5-4B-AWQ-4bit/tree/d3e78b50c727b1f34802f440ca84b25781625352}{Qwen3.5-4B-AWQ-4bit}. Hugging Face, revision \texttt{d3e78b50c727}.
+\end{thebibliography}
+\endgroup
+\end{document}

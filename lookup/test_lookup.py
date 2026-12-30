@@ -14,6 +14,7 @@ import head_results
 import original
 import policy
 import selector
+import stability
 import stage_lookup
 import stage_original
 import trial
@@ -59,6 +60,24 @@ def search(source, answer, width, mode):
 
 
 class Replay(unittest.TestCase):
+    def test_positions_across_different_blocks(self):
+        r = {
+            "k": 2,
+            "ids": [4, 3, 2, 1, 5, 8],
+            "chunks": [(0, 1), (1, 4), (2, 5), (3, 6)],
+        }
+        assert [stability.place(r, i)[1] for i in range(7)] == [
+            "first",
+            "inside",
+            "inside",
+            "bonus",
+            "correction",
+            "final",
+            "ended",
+        ]
+        self.assertEqual(stability.place(dict(r, k=0), 1), (3, "single", 1))
+        self.assertEqual(stability.place(r, 3), (1, "bonus", 3))
+
     def test_original_stage(self):
         for width in (8, 12, 15):
             opts, widths, frac = original.options(width)

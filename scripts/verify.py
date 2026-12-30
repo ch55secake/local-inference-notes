@@ -200,6 +200,16 @@ def serial_followups(tmp):
     common = "summary paired cohorts gpu "
     compare("lookup", "results", common + "rounds choice")
     compare("lookup", "factors", "factors")
+    compare(
+        "lookup",
+        "head_results",
+        common + "rounds targets",
+        "--compare",
+        ROOT / "lookup/data",
+        prefix="head_",
+    )
+    compare("lookup", "factors", "factors", "--original", prefix="head_")
+    compare("lookup", "stability", "stability", prefix="head_")
     compare("sampling", "assess", common + "repetition")
 
 
@@ -364,6 +374,7 @@ def build_checks(tmp):
     for script, name in [
         ("tables", "01-prompt-vocabulary"),
         ("clients", "02-command-latency"),
+        ("copying", "03-source-proposals"),
     ]:
         tex = script + ".tex"
         run(f"paper/{script}.py", "--out", tmp / tex)

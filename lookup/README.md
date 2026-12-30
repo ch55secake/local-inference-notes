@@ -4,6 +4,8 @@ A language model can spend several forward passes suggesting a sequence of token
 
 [Protocol](PROTOCOL.md) · [Fixed inputs](tasks.json) · [Screen by task](screen_cases.jsonl) · [GPU hook](selector.py) · [Replay and analysis](results.py)
 
+[Paper](../pdf/03-source-proposals.pdf) · [Original output head and longer copies](ORIGINAL.md) · [First differing token](../explorer.html#single/2/183)
+
 ## Same answers in less time
 
 [![Four proposal sources. On two passes through 24 new functions, the input-adapted neural draft took 35.42 seconds. Native GPU lookup took 27.75 and weighted lookup took 27.21.](../explorer/copy.svg)](../explorer.html#copy/1)

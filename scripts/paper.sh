@@ -32,3 +32,4 @@ typeset_note() {
 
 typeset_note 01-prompt-vocabulary tables
 typeset_note 02-command-latency clients
+typeset_note 03-source-proposals copying

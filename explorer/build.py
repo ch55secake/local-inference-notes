@@ -123,8 +123,12 @@ def pack(key, name, title, labels, description, source, paired):
                 "b": right,
             }
         )
-        if "pieces" in a and a["ids"] == b["ids"]:
-            assert same
+        if "pieces" in a and (a["ids"] == b["ids"] or a.get("divergence")):
+            if a.get("divergence"):
+                cases[-1]["divergence"] = a["divergence"]
+                cases[-1]["other"] = b["pieces"]
+            else:
+                assert same
             cases[-1]["pieces"] = a["pieces"]
             for raw, display in ((a, left), (b, right)):
                 display["absent"] = raw["absent"]
