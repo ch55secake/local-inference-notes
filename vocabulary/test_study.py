@@ -8,6 +8,7 @@ from functools import lru_cache
 from itertools import pairwise, product
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 
 import analyse
 import bank
@@ -126,6 +127,52 @@ class DraftChecks(unittest.TestCase):
         for j in range(4):
             self.assertEqual({r[j] for r in sched}, set(range(4)))
         self.assertEqual(len({pair for r in sched for pair in pairwise(r)}), 12)
+
+    def test_width_choice(self):
+        arms = ["english", "english+input"]
+        options = ["english@4", "english@6", "english+input@6", "english+input@8"]
+        self.assertEqual(engine.settings(options, arms, 4), [8, 6, 4])
+        for invalid in [[], ["english@4", "english"], ["output"], ["english@5"]]:
+            with self.assertRaises(ValueError):
+                engine.settings(invalid, arms, 4)
+        params = SimpleNamespace(extra_args={"study_width": 6})
+        req = SimpleNamespace(sampling_params=params)
+        lookup = [0, 8, 6, 4]
+        obj = SimpleNamespace(
+            num_spec_tokens=8, dynamic_sd_lookup=lookup, requests={"q": req}
+        )
+        for key in [6, 8, 4, 2, 0, True, None, "6"]:
+            params.extra_args["study_width"] = key
+            batch = SimpleNamespace(
+                num_scheduled_tokens={"q": 1},
+                skip_drafts=False,
+                num_spec_tokens_to_schedule=8,
+            )
+            if key in (4, 6, 8):
+                engine.choose_width(obj, batch, lookup)
+                self.assertEqual(batch.num_spec_tokens_to_schedule, key)
+            else:
+                with self.assertRaises(RuntimeError):
+                    engine.choose_width(obj, batch, lookup)
+        batch.skip_drafts = True
+        engine.choose_width(obj, batch, lookup)
+        self.assertEqual(batch.num_spec_tokens_to_schedule, 8)
+        batch.skip_drafts = False
+        batch.num_scheduled_tokens["r"] = 1
+        params.extra_args["study_width"] = 4
+        with self.assertRaises(RuntimeError):
+            engine.choose_width(obj, batch, lookup)
+
+    def test_single_list(self):
+        with TemporaryDirectory() as tmp:
+            for name in ["output", "english"]:
+                dest = Path(tmp) / name
+                stage.stage(dest, 40960, name)
+                lists = json.loads((dest / "swift/rake_swift/orders.json").read_text())
+                self.assertEqual(list(lists), [name])
+                self.assertEqual(lists[name], stage.orders(40960)[name])
+            with self.assertRaises(ValueError):
+                stage.stage(Path(tmp) / "bad", 4096, "output")
 
     def test_fit(self):
         items = screen.records()

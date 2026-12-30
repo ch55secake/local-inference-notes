@@ -19,6 +19,86 @@ CLOCK = time.perf_counter
 WIDTH = 4
 SEED = 17
 BUDGET = 448
+MIB = 1024**2
+
+
+def unpack(label, default):
+    """The legacy labels imply one width. Explicit labels allow mixed lengths."""
+    name, marker, steps = label.partition("@")
+    if marker and steps not in {"2", "3", "4", "6", "8", "10", "12"}:
+        raise ValueError("Unknown draft length")
+    return name, int(steps) if marker else default
+
+
+def settings(choices, available, default):
+    variants = [unpack(label, default) for label in choices]
+    if (
+        not 1 <= len(variants) <= 4
+        or len(variants) != len(set(variants))
+        or not all(arm in available for arm, _ in variants)
+    ):
+        raise ValueError("Expected one to four distinct, available settings")
+    return sorted({k for _, k in variants}, reverse=True)
+
+
+def resources(k):
+    # Budget the recurrent state for all verification positions. One active
+    # sequence. Shorter contexts make room for the larger state at high k.
+    if k <= 4:
+        return BUDGET, 2048, 0.39
+    if k == 6:
+        return 552, 2048, 0.403
+    if k == 8:
+        return 656, 1536, 0.415
+    if k == 10:
+        return 780, 1536, 0.42
+    if k == 12:
+        return 900, 1536, 0.42
+    raise ValueError("Unexpected verification width")
+
+
+def choose_width(owner, batch, lookup):
+    """Override the next proposal length only for a singleton request."""
+    ids = batch.num_scheduled_tokens
+    if batch.skip_drafts or not ids:
+        return
+    if (
+        len(ids) != 1
+        or owner.num_spec_tokens != lookup[1]
+        or owner.dynamic_sd_lookup != lookup
+        or batch.num_spec_tokens_to_schedule != lookup[1]
+    ):
+        raise RuntimeError("Expected one request and the configured vLLM schedule")
+    req = owner.requests[next(iter(ids))]
+    if req.sampling_params is None:
+        raise RuntimeError("Expected generation request")
+    args = req.sampling_params.extra_args or {}
+    value = args.get("study_width")
+    if type(value) is not int or value not in lookup[1:]:
+        raise RuntimeError("Missing or unsupported proposal length")
+    batch.num_spec_tokens_to_schedule = value
+
+
+def schedule(widths):
+    from functools import wraps
+    from inspect import signature
+
+    from vllm.v1.core.sched.scheduler import Scheduler
+
+    original = Scheduler._update_after_schedule
+    if getattr(original, "_study_width", False) or list(
+        signature(original).parameters
+    ) != ["self", "scheduler_output"]:
+        raise RuntimeError("Unknown scheduler interface or another active hook")
+    lookup = [0] + widths
+
+    @wraps(original)
+    def update(self, scheduler_output):
+        choose_width(self, scheduler_output, lookup)
+        return original(self, scheduler_output)
+
+    update._study_width = True
+    Scheduler._update_after_schedule = update
 
 
 def stamp():
@@ -83,7 +163,7 @@ def idle_cooling():
     return temp, mem
 
 
-def start(k):
+def start(widths):
     import vllm
     from vllm.engine.arg_utils import EngineArgs
     from vllm.v1.engine.llm_engine import LLMEngine
@@ -93,15 +173,17 @@ def start(k):
         or os.environ.get("VLLM_ENABLE_V1_MULTIPROCESSING") != "0"
     ):
         raise RuntimeError("Requires pinned vLLM in one process")
+    k = widths[0]
+    budget, context, fraction = resources(k)
     options = {
         "model": str(Path("models/q35-4b").resolve()),
-        "max_model_len": 2048,
+        "max_model_len": context,
         "seed": SEED,
         "tensor_parallel_size": 1,
-        "max_num_seqs": 1,
+        "max_num_seqs": len(widths),
         "max_num_batched_tokens": 640,
         "gpu_memory_utilization": 0.43,
-        "kv_cache_memory_bytes": BUDGET * 1024**2,
+        "kv_cache_memory_bytes": budget * MIB,
         "enable_extensible_kv_cache": False,
         "enable_prefix_caching": False,
         "performance_mode": "interactivity",
@@ -140,13 +222,30 @@ def start(k):
 
     # Leave room for the existing, idle service. A local CUDA OOM must fail
     # this experiment before its allocator can take the full device.
-    torch.cuda.set_per_process_memory_fraction(0.39)
+    torch.cuda.set_per_process_memory_fraction(fraction)
+    if len(widths) > 1:
+        schedule(widths)
+        options["speculative_config"]["num_speculative_tokens_per_batch_size"] = [
+            (i, i, value) for i, value in enumerate(widths, start=1)
+        ]
     engine = LLMEngine.from_engine_args(EngineArgs(**options))
 
     if bank.ACTIVE is None or engine.has_unfinished_requests():
         raise RuntimeError("Expected one empty in-process engine")
     torch.cuda.synchronize()
     return engine, bank.ACTIVE
+
+
+def footprint():
+    import torch
+
+    free, total = torch.cuda.mem_get_info()
+    return {
+        "free_mib": int(free // MIB),
+        "device_mib": int(total // MIB),
+        "peak_allocated_mib": round(torch.cuda.max_memory_allocated() / MIB, 2),
+        "peak_reserved_mib": round(torch.cuda.max_memory_reserved() / MIB, 2),
+    }
 
 
 def render(tokenizer, text):
@@ -175,6 +274,7 @@ def measure(engine, bank, number, row, arm, k):
         max_tokens=row["cap"],
         top_p=1.0,
         top_k=-1,
+        extra_args={"study_width": k},
         output_kind=RequestOutputKind.DELTA,
     )
     tokenizer = engine.get_tokenizer()
@@ -192,7 +292,7 @@ def measure(engine, bank, number, row, arm, k):
     begin = CLOCK()
     ids = render(tokenizer, row["prompt"])
     after_render = CLOCK()
-    if len(ids) + row["cap"] > 2048:
+    if len(ids) + row["cap"] > engine.vllm_config.model_config.max_model_len:
         raise ValueError("Prompt too long")
     with torch.inference_mode():
         updated = bank.apply(arm, ids)
@@ -241,6 +341,9 @@ def measure(engine, bank, number, row, arm, k):
         "cap": row["cap"],
         "epoch": epoch,
         "input_tokens": len(ids),
+        "input_hash": hashlib.sha256(
+            json.dumps(ids, separators=(",", ":")).encode()
+        ).hexdigest(),
         "generated": len(seen),
         "reference_input": row.get("prompt_tokens"),
         "digest": hashlib.sha256(row["prompt"].encode()).hexdigest(),
@@ -298,15 +401,13 @@ def main():
     arms = json.loads(Path("swift/rake_swift/orders.json").read_text())
     available = list(arms) + [a + "+input" for a in arms]
     choices = args.arms.split(",") if args.arms else available
-    if len(choices) != len(set(choices)) or not set(choices) <= set(available):
-        raise ValueError("Unknown arms")
+    widths = settings(choices, available, args.width)
     deck = json.loads(Path("prompts.json").read_text())
     jobs = list(plan(deck, args.groups.split(","), choices, args.repeats))
     print("Jobs", len(jobs), "arms", choices, flush=True)
-    k = args.width
-    engine, bank = start(k)
+    engine, bank = start(widths)
     ready = CLOCK()
-    print("Engine ready", round(ready - initial, 2), "seconds", flush=True)
+    print("Engine ready", round(ready - initial, 2), "seconds", footprint(), flush=True)
     number = 0
     with Path("prime.jsonl").open("x") as primes:
         for temp, kind in ((0, "edits"), (0.7, "chat")):
@@ -316,11 +417,12 @@ def main():
                 cap=48,
                 temperature=temp,
             )
-            for arm in choices:
+            for label in choices:
+                arm, k = unpack(label, args.width)
                 result = measure(engine, bank, number, row, arm, k)
                 print(
                     "Prime",
-                    arm,
+                    label,
                     temp,
                     result["input_tokens"],
                     result["reference_input"],
@@ -337,11 +439,16 @@ def main():
         "engine_s": round(ready - initial, 3),
         "prime_s": round(offset - ready, 3),
         "arms": choices,
-        "width": k,
+        "width": args.width,
+        "captured_widths": widths,
+        "footprint_after_prime": footprint(),
+        "max_model_len": resources(widths[0])[1],
+        "max_num_seqs": len(widths),
+        "allocator_fraction": resources(widths[0])[2],
         "groups": args.groups.split(","),
         "repeats": args.repeats,
         "rows": len(next(iter(arms.values()))),
-        "kv_mib": BUDGET,
+        "kv_mib": resources(widths[0])[0],
         "serial": True,
         "verifier": "block",
         "draft_temperature_scale": 0.8,
@@ -352,7 +459,8 @@ def main():
         for item, order, rep in jobs:
             temp, mem = idle_cooling()
             timings = []
-            for ordinal, arm in enumerate(order):
+            for ordinal, label in enumerate(order):
+                arm, k = unpack(label, args.width)
                 row = measure(engine, bank, number, item, arm, k)
                 row.update(rep=rep, ordinal=ordinal, block_temp=temp, block_mem=mem)
                 print(
@@ -361,9 +469,9 @@ def main():
                     flush=True,
                 )
                 number += 1
-                timings.append(f"{arm} {row['generated']}t {row['e2e_ms']:.0f}ms")
+                timings.append(f"{label} {row['generated']}t {row['e2e_ms']:.0f}ms")
             print("Pair", number, item["case"], ", ".join(timings), flush=True)
-    print("Finished", number, "requests including warmup", flush=True)
+    print("Finished", number, "requests including warmup", footprint(), flush=True)
 
 
 if __name__ == "__main__":

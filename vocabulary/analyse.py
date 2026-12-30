@@ -11,7 +11,7 @@ from pathlib import Path
 from random import Random
 from statistics import median
 
-from engine import plan
+from engine import plan, unpack
 from screen import ARCHIVE
 from stage import prompts
 
@@ -136,8 +136,9 @@ def protocol(path, deck):
         for item, arms, rep in plan(
             deck, meta["groups"], meta["arms"], meta["repeats"]
         ):
-            for ordinal, arm in enumerate(arms):
-                yield item, meta["width"], arm, rep, ordinal
+            for ordinal, label in enumerate(arms):
+                arm, k = unpack(label, meta["width"])
+                yield item, k, arm, rep, ordinal
 
 
 def capture(path, deck, expected):

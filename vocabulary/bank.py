@@ -82,6 +82,7 @@ class Bank:
         self.packed, self.scale = active.storage
         self.select = select
         self.options = {}
+        self.single = len(orders) == 1
         for index, (name, order) in enumerate(orders.items()):
             head, rest = split(order)
             ids = torch.tensor(head + rest, dtype=torch.long, device=select.device)
@@ -89,7 +90,13 @@ class Bank:
             if not index:
                 if not torch.equal(select, ids):
                     raise RuntimeError("The live head differs from its rank file")
-                p, s = self.packed.clone(), self.scale.clone()
+                if self.single:
+                    # There is no other full matrix to swap in. Preserve just
+                    # the original dynamic rows for the static control.
+                    p = self.packed[:, -2 * SLOTS :].clone()
+                    s = self.scale[:, -SLOTS:].clone()
+                else:
+                    p, s = self.packed.clone(), self.scale.clone()
             else:
                 new = build(self.weight.index_select(0, ids), len(order), 4)
                 p, s = new.storage
@@ -108,7 +115,7 @@ class Bank:
 
         key = name.removesuffix("+input")
         head, rest, p, s, ids = self.options[key]
-        if self.current != key:
+        if not self.single and self.current != key:
             self.packed.copy_(p)
             self.scale.copy_(s)
             self.select.copy_(ids)

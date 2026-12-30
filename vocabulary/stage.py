@@ -132,11 +132,16 @@ def prompts():
         yield from json.loads(custom.read_text())
 
 
-def stage(dest, n):
+def stage(dest, n, only=None):
     if dest.exists() or dest.is_symlink():
         raise FileExistsError("Choose a fresh directory")
+    lists = orders(n)
+    if only:
+        if only not in lists:
+            raise ValueError("The requested draft list is unavailable")
+        lists = {only: lists[only]}
     dest.mkdir(mode=0o700)
-    plugin(dest, orders(n))
+    plugin(dest, lists)
     (dest / "prompts.json").write_text(json.dumps(list(prompts()), indent=1) + "\n")
     for file in ("engine.py", "run.sh", "scope.sh"):
         shutil.copyfile(HERE / file, dest / file)
@@ -156,5 +161,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dest", type=Path)
     parser.add_argument("--rows", type=int, default=40960)
+    parser.add_argument("--only", choices=("english", "output", "mixed"))
     args = parser.parse_args()
-    stage(args.dest, args.rows)
+    stage(args.dest, args.rows, args.only)
