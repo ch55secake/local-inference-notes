@@ -160,6 +160,13 @@ def build_checks(tmp):
     page = tmp / "explorer.html"
     print(run("explorer/build.py", "--out", page).strip(), flush=True)
     same(page, ROOT / "explorer.html")
+    run("explorer/figure.py", "--out", tmp / "edits.svg")
+    same(tmp / "edits.svg", ROOT / "explorer/edits.svg")
+    run("paper/tables.py", "--out", tmp / "tables.tex")
+    same(tmp / "tables.tex", ROOT / "paper/tables.tex")
+    pdf = (ROOT / "pdf/01-prompt-vocabulary.pdf").read_bytes()
+    assert pdf.startswith(b"%PDF-") and pdf.rstrip().endswith(b"%%EOF")
+    print("Paper tables and README figure match the observations.", flush=True)
 
 
 if __name__ == "__main__":

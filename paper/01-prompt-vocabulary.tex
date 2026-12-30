@@ -1,0 +1,233 @@
+% Local Inference Notes. Companion files are tables.tex and the replay archive.
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{mathptmx}
+\usepackage{microtype}
+\usepackage[a4paper,hmargin=29mm,top=26mm,bottom=26mm,headheight=14pt,headsep=15pt]{geometry}
+\usepackage{booktabs}
+\usepackage[font=small,labelfont=bf,labelsep=period]{caption}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={The cost of a missing draft token in single-stream code editing},
+ pdfauthor={ch55secake},pdfsubject={Speculative decoding on a 12 GiB RTX 3060}}
+\pdfinfoomitdate=1
+\pdftrailerid{}
+\input{glyphtounicode}
+\pdfgentounicode=1
+\input{tables}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\itshape Local Inference Notes}
+\fancyhead[R]{\small\itshape Draft vocabulary and verification}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\newtheorem{prop}{Proposition}
+\setlength{\parindent}{1.35em}
+\linespread{1.045}
+\setlength{\emergencystretch}{1.25em}
+\renewcommand{\arraystretch}{1.18}
+\setlength{\textfloatsep}{14pt plus 2pt minus 2pt}
+\setlength{\intextsep}{12pt plus 2pt minus 2pt}
+\raggedbottom
+\title{\vspace{-1.2cm}\LARGE\bfseries The cost of a missing draft token\\[2pt]in single-stream code editing}
+\author{ch55secake}
+\date{\normalsize 30 December 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+A speculative decoder with a restricted draft vocabulary cannot propose a missing identifier, even when the identifier appears verbatim in the prompt. We derive a lower bound on the number of verification rounds for a specified output and test the bound using a 4B model on one 12\,GiB RTX~3060. On 24 Python edits, missing tokens accounted for 569 of 651 short, nonfinal blocks. Reserving up to 256 of 40,960 proposal rows for prompt tokens reduced elapsed time by 19.3\%. Changing the fixed list as well raised the reduction to 19.7\%, from 19.78 to 15.88 seconds. All 5,194 generated IDs agreed across the four treatments. The same 18 edits were correct. A different fixed list alone saved 14.3\% on 12 requests for new code. The evidence for faster everyday conversation was much weaker.
+\end{abstract}
+
+\section{Introduction}
+
+Consider a model asked to return a function after changing one default. Most of the answer is already present in the input. Even a small draft model may be able to predict what follows the prefix \texttt{def match}. In the tokenizer used here, the opening parenthesis and the first argument form a single token, \texttt{(expected}. An English frequency list used to accelerate the draft projection omits this token. No prediction within that list can supply it.
+
+In speculative decoding a cheaper model proposes a continuation and a target model checks it in one pass~\cite{leviathan,sun}. Restricting the draft projection can save work on every proposal. An omission then has a second cost. If a token can be supplied only by the target, the current block must end by the time the token is emitted. The decoder has to begin another verification round to go further. An omitted token at an already full block costs nothing extra at that boundary. Counting occurrences alone misses this distinction.
+
+This paper asks how much of the observed excess work is unavoidable given the draft list, whether a small change in membership recovers it, and whether the same intervention helps when a model generates new text. We separate two choices. One changes the fixed ranking from English word frequencies to a list built from model outputs. The other reserves fewer than one percent of the ordinary rows for the current input. Both keep the matrix dimensions fixed.
+
+The measurements concern one request at a time. We compare the same target in every arm and include the cost of preparing the proposal list. The target itself has an approximate output projection. Agreement here is evidence about changing the drafter under that target, with no implication that the original checkpoint would emit the same answers.
+
+Our main comparison fixes both the shape and the number of proposals. A separate length experiment would change the work per round. Here the engine can finish sooner by issuing fewer rounds of essentially the same cost. We record every verification boundary so that the proposed mechanism can be checked independently of elapsed time.
+
+\newpage
+\section{A bound from draft support}
+
+Let \(y_1,\ldots,y_n\) denote the emitted token IDs, including a terminal symbol if one is returned. The first token is generated during prompt processing. Afterwards the decoder proposes at most \(k\) tokens in each round. It can emit an accepted prefix and one additional token from the target. The output may stop partway through the last round. Write \(D\) for the set of IDs that can be proposed during this request, including the always-available special IDs. The following statement uses a fixed set \(D\) and a linear sequence of proposals.
+
+\begin{prop}
+For \(n>1\), let \(b_0 < b_1 < \cdots < b_m\) be the distinct elements of
+\[
+   \{1,n\}\ \cup\ \{i\in\{2,\ldots,n\}: y_i\notin D\}.
+\]
+Every admissible partition of the output after \(y_1\) requires at least
+\begin{equation}
+   B_D(y,k) = \sum_{j=1}^{m}
+      \left\lceil\frac{b_j-b_{j-1}}{k+1}\right\rceil
+   \label{eq:bound}
+\end{equation}
+verification rounds. This lower bound is attained under the sole constraints that a block has at most \(k+1\) tokens and only its last token may lie outside \(D\). For \(n=1\) the bound is zero.
+\end{prop}
+\begin{proof}
+A token outside \(D\) cannot occur in the accepted proposal prefix. It can occur as the final target token of a round. Thus every \(b_j\) is a required boundary. Between consecutive boundaries the length cap requires the indicated number of blocks. Fill each interval from the left with blocks of size \(k+1\) and one shorter block if necessary. Every interior position of an interval belongs to \(D\), so the construction satisfies both constraints and uses exactly the stated number of blocks.
+\end{proof}
+
+The unrestricted minimum is \(B_*(y,k)=\lceil(n-1)/(k+1)\rceil\). For the actual count \(R\), the gap \(R-B_*\) decomposes into \(B_D-B_*\), forced by the list on this output, and \(R-B_D\), the remaining gap. Prediction errors, stopping behavior and implementation details can contribute to the latter. A reduction in \(B_D\) provides an opportunity. It does not by itself predict the time saved.
+
+\begin{figure}[h]
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Position & 1 & 2 & 3 & 4 & 5 & 6\\
+Token & \texttt{def} & \texttt{\,match} & \texttt{(expected} & \texttt{,} & \texttt{\,reply} & \texttt{):}\\
+\midrule
+English & Prefill & \multicolumn{2}{c}{Round 1} & \multicolumn{3}{c}{Round 2 continues}\\
+\cmidrule(lr){3-4}\cmidrule(lr){5-7}
+Output + prompt & Prefill & \multicolumn{5}{c}{Round 1}\\
+\cmidrule(lr){3-7}
+\end{tabular}
+\caption{Start of the first new edit, \texttt{fix-01-match}. The English block ends at position 3. When the missing ID is available, the first block reaches the limit of five. Leading spaces in token labels are abbreviated.}
+\label{fig:case}
+\end{figure}
+
+Removing one required interior boundary merges two intervals of lengths \(a\) and \(b\).
+With \(h=k+1\), the change in the lower bound is
+\[
+\left\lceil a/h\right\rceil + \left\lceil b/h\right\rceil
+    - \left\lceil (a+b)/h\right\rceil \in \{0,1\}.
+\]
+These savings interact. With \(h=5\), three successive intervals of lengths \(1,5,1\) require three rounds. Removing either interior boundary alone still requires three. Removing both reduces the minimum to two. Thus even knowing the value of each boundary in isolation is insufficient for choosing which tokens to add together.
+
+\newpage
+\section{Experimental design}
+
+\paragraph{System.}
+We used a desktop RTX~3060 with 12\,GiB of video memory, a Ryzen~5~3600 and 16\,GiB of DDR4, running Linux, PyTorch~2.14 and vLLM~0.36.0. The model was the AWQ 4-bit release of Qwen3.5-4B~\cite{model}. A single in-process engine handled one text request at a time. Context length was limited to 2,048 tokens, with at most 640 tokens scheduled per iteration. Prefix caching and the thinking prompt were disabled. The weights remained on the GPU throughout generation. Concurrent CPU builds and an idle chat installation shared the machine.
+
+\paragraph{Target and drafts.}
+All conditions used the Sprint target. It keeps the original tied input embedding, computes a full-vocabulary 4-bit output projection and recomputes the best 64 scores in each row with the original embedding weights. This procedure can change the ordering and distribution of scores relative to the checkpoint. Normal block verification checks proposals against this fixed target. We did not use relaxed verification.
+
+The model's multi-token prediction module supplied four proposals per round. Its fully connected projection used eight bits. For the draft head, 40,960 ordinary rows were quantized to four bits in groups of 32 weights with a scale per group. Another 288 rows at the end of the vocabulary remained available separately. The proposal logits were scattered back to the full 248,320 positions. Excluded entries received a score of \(-10{,}000\), which gives zero probability in the floating-point computations used here. The probabilistic draft temperature scale was 0.8.
+
+\paragraph{Four lists.}
+The English list derives from \texttt{wordfreq}~\cite{wordfreq}. The Output list uses the 40,960 IDs published by HyperQwen for Qwen3.8~\cite{hyper}. Sixteen entries overlapped the mandatory tail. We substituted the first unused English IDs to maintain the same number of ordinary rows. The published array is sorted by ID. Its last entries need not be the least frequent.
+
+For each list we tested a static version and a version reserving the last 256 ordinary rows. The adaptive version counts ordinary prompt IDs absent from the fixed prefix of 40,704 rows, including chat formatting. It inserts them by decreasing count, breaking ties by first appearance. It fills unused slots from the reserved rows without duplication. Thus at most 0.625\% of ordinary rows change. A request cannot inherit IDs from a previous one. We repack the selected weights and scales between requests at fixed GPU addresses. At startup we check that repacking the original tail exactly reproduces the static layout.
+
+\paragraph{Tasks and ordering.}
+We used 192 distinct prompts. The earlier material includes Python edits in two instruction placements, code generation, stories, messages and 30 short checks. The last 60 prompts comprise 24 new function edits, 12 requests for new code and 24 everyday messages. Their baseline outputs had already been used to screen coverage and compare draft lengths. These prompts test the new GPU implementation on material outside the original ranking work. They do not constitute a blind evaluation of the research process.
+
+Each prompt received all four settings. The four successive orders were \(ABDC\), \(BCAD\), \(CDBA\) and \(DACB\), with \(A,B\) denoting English and Output and \(C,D\) their adaptive variants. Order restarts in each panel. Each complete set of four balances position and immediate predecessor.
+
+Each response record includes the original generated IDs, the cumulative token count after each event, the draft counters and a digest of the input text. We reconstruct the rendered prompt from the pinned template, checking its token length and the number of replaced rows. The initial study did not log the input IDs directly. The output-side test requires no re-encoding.
+
+\newpage
+\section{Timing and primary results}
+
+\paragraph{Endpoint.}
+Timing starts before formatting the user message. It includes tokenization, draft preparation, request submission, generation and detokenization through engine completion. We report pooled throughput, total generated tokens divided by total elapsed time. Streaming throughput divides tokens after the first event by the interval from the first to last token event, pooling numerators and denominators. Time to first text is the delay until a non-whitespace fragment. Engine loading, eight warmup requests, between-request instrumentation and cooling pauses are separate.
+
+For the new edits the input is a Python function followed by an instruction. Decoding is greedy with a cap of 832 generated tokens. Each expected answer is the original function with the specified strings replaced once. After removing outer whitespace we compare the rest literally. A truncated answer fails. This strict criterion rejects harmless reformatting. We do not execute generated code.
+
+\begin{table}[h]
+\centering\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Draft list & Time (s) & Overall & Stream & First (ms) & Acc.\ (\%) & Exact/min\\
+\midrule
+\TimingRows
+\bottomrule
+\end{tabular}
+\caption{The same 24 new edits in each row. Rates use tokens per second. First text is the median. Acceptance divides accepted draft tokens by all proposals. Exact edits per minute include time spent on the six incorrect edits.}
+\label{tab:edits}
+\end{table}
+
+The Output list with prompt tokens finished sooner on all 24 edits. The median difference was 159.7\,ms. Relative to English the setting saved 19.7\% of elapsed time and raised overall throughput by 24.6\%. All four settings emitted the same 5,194 IDs in the same order, reached a natural stop on every request and passed the same 18 exact checks. The intervention accelerated both successes and failures. Median first text moved by less than a millisecond for this comparison.
+
+Median host time preparing the list was 0.12\,ms for English and 0.95\,ms for Output with prompt tokens. The device can finish queued work asynchronously. Its effect on delivery is included in the first-text and completion measurements.
+
+\begin{table}[h]
+\centering\small
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Draft list & Absent & Short & Forced & \(B_D\) & \(R\) & \(R-B_D\)\\
+\midrule
+\StepRows
+\bottomrule
+\end{tabular}
+\caption{Observed and minimum verification rounds. Absent counts all occurrences outside the proposal list. Short counts nonfinal blocks shorter than five. Forced counts those short blocks ending at an absent ID. The unrestricted minimum \(B_*\) is 1,046.}
+\label{tab:rounds}
+\end{table}
+
+Under English, list membership accounts for \(1{,}366-1{,}046=320\) of the 350 rounds above the unrestricted minimum. Of the 661 omitted occurrences, 92 coincide with the full block limit. The other 569 account for 87.4\% of short, nonfinal blocks. The prompt contains 650 of the omitted occurrences. Adding prompt tokens to English removes 315 rounds from the lower bound and 311 measured rounds. The Output list with prompt tokens covers the entire emitted sequence, but 111 short blocks remain. Other causes of rejection still matter.
+
+\newpage
+\section{Transfer beyond the primary edits}
+
+Table~\ref{tab:panels} reports comparisons selected to distinguish returning existing code from writing new code or prose. All four settings were run on every prompt. We bootstrap the paired prompts within each panel 10,000 times with replacement, computing a ratio of pooled elapsed times in each resample. The intervals are pointwise percentile intervals. They describe variation across these prompts on this machine. Multiple comparisons, sharing of source functions between the earlier edit panels and time-varying host load restrict the inference we can draw.
+
+\begin{table}[h]
+\centering\small
+\setlength{\tabcolsep}{4.6pt}
+\begin{tabular}{@{}lrrcrrrr@{}}
+\toprule
+Panel & \(N\) & List & Same & English (s) & List (s) & Saved (\%) & 95\% interval\\
+\midrule
+\PanelRows
+\bottomrule
+\end{tabular}
+\caption{Paired results relative to English at four proposals. O uses Output. E+P and O+P reserve prompt slots in English and Output. Same counts matching reply text and finish reason. The final three rows use temperature 0.7.}
+\label{tab:panels}
+\end{table}
+
+\paragraph{Edits.}
+The two earlier edit panels used related source material. Each panel showed shorter elapsed time after adding prompt tokens to English, with the same 17 and 14 exact matches respectively. On the new edits, adding prompt slots to Output alone saved a further 6.7\% relative to that fixed list (5.3--8.0\%). The fixed ranking matters less once the source is available to the drafter.
+
+\paragraph{Original code.}
+The fixed Output list covered many tokens absent from English, including common code punctuation. In the new code panel the number of missing occurrences fell from 1,245 to 315. Preparation of prompt slots reduced that to 311 and changed the verification count by one round. The seven naturally terminated requests took 20.19 seconds with English and 17.00 with Output. The remaining five pairs reached the 1,024-token cap and took 22.16 and 19.30 seconds. Neither classification establishes functional correctness. All four settings produced identical ID sequences on all 108 greedy prompts, covering 36,256 tokens per setting.
+
+\paragraph{Sampled answers.}
+For the 24 new messages, Output was earlier in 13 pairs. Twenty English answers and 21 Output answers stopped naturally. The output changed on 22 pairs, despite matched seeds. Sampling may consume randomness differently after a proposal change. Token throughput rose from 190.3 to 194.2 tokens/s, but the elapsed-time interval covers both a slowdown and a gain. The results offer little support for a blanket change to everyday chat. On short copying and structured-answer checks all four arms passed the same 18 of 30. This panel cannot establish general reliability.
+
+\newpage
+\section{Interpretation and limitations}
+
+\paragraph{Evidence for the mechanism.}
+An earlier loopback HTTP measurement on the same functions supplied cumulative counts at stream events. We initially inferred token boundaries by re-encoding the text and allowing one terminal token. A coalesced stream failed the alignment test in the first pass. We retained it for timing only. The repeated, primed pass yielded 1,396 English verification rounds at four drafts. The subsequent in-process experiment returned the actual output IDs and reproduced both that count and all 569 early boundaries attributed to missing tokens. Across 768 requests the in-process audit counted 226,876 output IDs. Of 10,258 missing occurrences, 74 were the initial token and every other occurrence ended a verification block.
+
+\paragraph{Limits of the measurements.}
+The separate engine added 4,824\,MiB to observed device use, with an idle installation already occupying most of the rest. Under constrained disk I/O and simultaneous CPU builds, loading took 1,294.8 seconds and priming 30.8 seconds. Cooling pauses between sets of requests kept recorded board temperatures below 78\(^\circ\)C. One adaptive original-code response had a 1.26-second gap and a major page fault. It remains in the data. In the earlier HTTP run a 25-token prompt waited 9.92 seconds for text before subsequent short prompts took roughly 34\,ms. The draft-list intervention does not address these delays. Its implementation also assumes one active request. A concurrent service would need isolation of the mutable rows.
+
+\paragraph{Relationship to prior work.}
+FR-Spec ranks a reduced draft vocabulary by frequency~\cite{frspec}. DynaSpec selects context-dependent vocabulary subsets~\cite{dynaspec}. NanoSpec initializes a changing vocabulary using prompt tokens and target predictions~\cite{nano}. EfficientEdit studies code editing with edit-oriented speculation~\cite{edit}. Here we isolate a single preparation step per request at constant projection size. The contribution is a trace-level bound, an audit of where missing tokens occur and a measured intervention on a consumer GPU. Prompt-conditioned drafting has clear precedents.
+
+\paragraph{Reproduction.}
+Run \texttt{python3 -SB scripts/verify.py} in the companion repository. Its \texttt{vocabulary} directory includes the raw traces, the token audit (\texttt{proof.py}) and the paired statistics (\texttt{analyse.py}). The replay requires no model weights.
+
+\paragraph{Acknowledgment.}
+Codex assisted with the implementation, experiments, analysis and preparation of the manuscript.
+
+\begingroup
+\small
+\begin{thebibliography}{9}
+\setlength{\itemsep}{1.3pt}
+\setlength{\parskip}{0pt}
+\bibitem{leviathan} Y.~Leviathan, M.~Kalman and Y.~Matias. Fast inference from transformers via speculative decoding. \href{https://arxiv.org/abs/2211.17192}{arXiv:2211.17192}.
+\bibitem{sun} Z.~Sun et al. Block verification accelerates speculative decoding. \href{https://arxiv.org/abs/2403.10444}{arXiv:2403.10444}.
+\bibitem{model} cyankiwi. \href{https://huggingface.co/cyankiwi/Qwen3.5-4B-AWQ-4bit/tree/d3e78b50c727b1f34802f440ca84b25781625352}{Qwen3.5-4B-AWQ-4bit}. Hugging Face, revision \texttt{d3e78b50c727}.
+\bibitem{wordfreq} R.~Speer. \href{https://github.com/rspeer/wordfreq}{wordfreq}, version 3.1.1. English frequency estimates.
+\bibitem{hyper} syv-ai. \href{https://github.com/syv-ai/HyperQwen/blob/main/docs/optimizations.md}{HyperQwen optimization notes} and \href{https://github.com/syv-ai/HyperQwen/blob/main/qwen3.8/prepare/draft_vocab_ids.json}{draft vocabulary}, blob \texttt{d0069e09dabd}.
+\bibitem{frspec} W.~Zhao et al. FR-Spec. Frequency-ranked speculative sampling. \href{https://arxiv.org/abs/2502.14856}{arXiv:2502.14856}.
+\bibitem{dynaspec} J.~Zhang et al. DynaSpec. Context-aware dynamic speculative sampling. \href{https://arxiv.org/abs/2510.13847}{arXiv:2510.13847}.
+\bibitem{nano} Z.~Chen et al. NanoSpec. Minimalist in-context vocabularies. \href{https://arxiv.org/abs/2605.26444v2}{arXiv:2605.26444v2}.
+\bibitem{edit} P.~Wang et al. EfficientEdit. Edit-oriented speculative decoding. \href{https://arxiv.org/abs/2506.02780}{arXiv:2506.02780}.
+\end{thebibliography}
+\endgroup
+\end{document}
