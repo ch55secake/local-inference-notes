@@ -8,14 +8,48 @@ import deck
 import factors
 import followup
 import head_results
+import stability
 import wide
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE / "wide"
 
 
+def controls(rows, labels, out):
+    """Additional checks after seeing the two within-engine comparisons."""
+
+    def index(records, arm):
+        selected = [r for r in records if r["setting"] == arm]
+        pairs = {(r["case"], r["rep"]): r for r in selected}
+        assert len(pairs) == len(selected)
+        return pairs
+
+    aggregates = []
+    for arm in labels:
+        cohort = index(rows, arm)
+        assert len(cohort) == 128
+        aggregates.append({"setting": arm, **followup.summary(cohort)})
+    deck.analyse.write(out / "wide_aggregate.csv", aggregates)
+    prior = head_results.load()[0]
+    changes = []
+    for arm in ("native@15", "weighted@15"):
+        current = index(rows, arm)
+        for key, before in index(prior, arm).items():
+            after = current[key]
+            assert before["seed"] == after["seed"]
+            changes.append(
+                stability.compare(
+                    dict(before, setting="original/" + arm),
+                    dict(after, setting="wide/" + arm),
+                )
+            )
+    assert len(changes) == 192
+    deck.analyse.write(out / "wide_cross.csv", changes)
+
+
 def run(folder, out):
     rows, labels = head_results.run(out, folder, None, wide, "wide_")
+    controls(rows, labels, out)
     for_language = {}
     for row in wide.transfer.load()[0]:
         for_language[row["case"]] = (

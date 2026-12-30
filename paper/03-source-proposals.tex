@@ -183,6 +183,38 @@ Increasing the weighted proposal length reduced elapsed time by 22.5\% (95\% int
 \paragraph{A greedy change.}
 One function gave a different answer in both passes through the single-token control. The user asked for two renames, \texttt{package} to \texttt{target\_pkg} and \texttt{init} to \texttt{init\_file}. Every answer renamed \texttt{dest} in place of \texttt{package}. At token 183 the single-token run continued \texttt{init} with \texttt{\_file}, while the copy runs left it unchanged. All versions therefore failed. Verification used no relaxed acceptance. Different execution shapes can give different numerical results, but the logs contain no competing logits to diagnose this specific change.
 
+\section{How far can we extend the proposal?}
+
+We held out eight Go and eight JavaScript functions from the same project. In each language we changed two literals, renamed two identifiers, inserted two lines and tested two deletions. Each setting saw all 16 prompts in two passes. We also repeated the two Python panels. In this experiment every route uses the original output layer and a context of 1,600 tokens. The primary comparison keeps native lookup and changes only the proposal length.
+
+\paragraph{A memory limit before measurement.}
+We planned to compare fifteen proposals with 31 or, if necessary, 23. The 31-token process exited before warmup. The model has three groups of recurrent layers. With prefix caching disabled each group reserves a state for every speculative position and one for the current prefix. With 31 proposals this requires 96 pages, plus three attention pages and a null page. Each page is 22\,MiB. The attempted allocation of 1,408\,MiB falls far short of the 2,200\,MiB needed.
+
+At 23 proposals the smaller page size still implies a 1,520\,MiB minimum. That would take the projected peak above the experiment's allocation cap alongside the resident server. Before observing any replies we amended the larger width to 19. Its 1,300\,MiB pool includes one spare page. The original and revised protocols are both in the archive. We have no timing data for 23 or 31.
+
+\begin{table}[ht]
+\centering\small
+\caption{Time in seconds at 15 and 19 proposals. Earlier counts pairs where 19 finished first. Same counts pairs with identical token sequences. A negative saving means that 19 took longer.}
+\begin{tabular}{llrrrrrr}
+\toprule
+Panel & Rule & 15 & 19 & Earlier & Same & Saved (\%) & 95\% interval \\
+\midrule
+\LongerBlocks
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{What transferred.}
+Increasing native lookup from fifteen to nineteen proposals reduced the number of verification rounds on Go and JavaScript from 892 to 730. The median interval between blocks increased from 15.89 to 19.74\,ms. The two changes nearly offset one another. Only nine of 32 paired requests finished earlier. Our criterion for recommending a longer block required a positive lower confidence bound and no lost exact edits. It was not met.
+
+A secondary comparison kept the length at fifteen. Weighted alignment reduced the round count to 792, cutting total time by 9.0\% against native lookup (95\% interval 4.1 to 14.0\%). Omitting the one pair with major faults left an 8.3\% saving. Both settings produced all 10,744 IDs in the same order and completed 15 of 16 edits exactly on both passes. This small exploratory contrast is sensitive to the mix of source files and has no correction for multiple comparisons.
+
+\paragraph{One ambiguous instruction.}
+The reference for the only missed Go edit inserts \texttt{// Single request} on its own line. Our instruction did not enclose the desired comment in quotes. Every setting included the phrase \emph{on its own line} in the comment. The measured score therefore combines a formatting requirement with the model's interpretation of the request.
+
+\paragraph{Across configurations.}
+Within the later engine all 256 prompt and setting combinations repeated exactly, and every route produced the same 34,510 IDs across 128 requests. Weighted lookup at length fifteen delivered 552.6 tokens per second overall. Comparing the same two fifteen-token routes to their earlier runs across 48 Python functions revealed a single change. Both routes now continued \texttt{init} with \texttt{\_file} in the earlier example. Context limit and captured shapes changed between launches. The edit still failed. Repetition in one process gives no guarantee of equivalence across configurations.
+
 \section{Transfer and limits}
 
 The three earlier panels provide further measurements at fixed length. These functions informed the choice of matching rule. The two passes and the related prompts give no additional independent test set.
@@ -199,7 +231,7 @@ Panel & Neural & Copy & Earlier & Identical & Saved (\%) & 95\% interval \\
 \end{tabular}
 \end{table}
 
-The mechanism assumes that long spans can be copied. On 12 earlier new-code replies, an offline simulator required 9,315 weighted rounds at length eight against a lower bound of 1,070 without proposal errors. The screen holds those replies fixed and provides no timing estimate. It gives us a reason to reserve lookup for edits. Ordinary chat, concurrent traffic, repository-scale changes and different languages require separate measurements. A sample of 24 functions from a single project does not settle those questions.
+The mechanism assumes that long spans can be copied. On 12 earlier new-code replies, an offline simulator required 9,315 weighted rounds at length eight against a lower bound of 1,070 without proposal errors. The screen holds those replies fixed and provides no timing estimate. It gives us a reason to reserve lookup for edits. Ordinary chat, concurrent traffic and repository-scale changes require separate measurements. All of our functions come from a single project.
 
 \paragraph{Reproduction.}
 Run \texttt{python3 -SB scripts/verify.py} from the archive. The \texttt{lookup} directory contains the fixed requests, proposed rules, measured events, bootstrap comparisons and timing decomposition. The host setup and loading delays appear in \texttt{vocabulary/REPLAY.md}. The intervals describe prompt variation in these runs. They do not cover arbitrary changes to hardware, competing jobs or model weights.

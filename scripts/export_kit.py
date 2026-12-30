@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+import json
 import os
 import shutil
 import subprocess
@@ -30,6 +31,7 @@ is included. Local replay on the laptop requires none of those.
 qwen35.zip             Scripts for the measured HTTP service and chat client
 prompt-english.zip     Separate single-user terminal using the English list
 prompt-output.zip      Same experiment with the output-ranked list
+{editor}
 
 All results describe one 12 GiB RTX 3060. Model answers can be wrong.
 Verify outer file hashes with shasum -a 256 -c SHA256SUMS in this folder.
@@ -104,9 +106,32 @@ def export(dest, linux=False):
             subprocess.run(
                 [sys.executable, "-SB", "scripts/" + tool, *args], cwd=tree, check=True
             )
+        editor = ""
+        tested = tree / "lookup/wide/editor.json"
+        if tested.exists():
+            width = json.loads(tested.with_name("experiment.json").read_text())[
+                "max_width"
+            ]
+            receipt = json.loads(tested.read_text())
+            assert len(receipt) == 4 and all(
+                r["streamed"] and r["k"] == width for r in receipt
+            )
+            subprocess.run(
+                [
+                    sys.executable,
+                    "-SB",
+                    "scripts/export_terminal.py",
+                    package / "prompt-editor.zip",
+                    "--editor",
+                    str(width),
+                ],
+                cwd=tree,
+                check=True,
+            )
+            editor = f"prompt-editor.zip      Edit one function with 15 or {width} proposals and the original output head"
         for paper in sorted((tree / "pdf").glob("*.pdf")):
             shutil.copyfile(paper, package / paper.name)
-        note = GUIDE.format(revision=revision, prefix=PREFIX)
+        note = GUIDE.format(revision=revision, prefix=PREFIX, editor=editor)
         if linux:
             executable = package / "ask-linux-amd64"
             subprocess.run(

@@ -35,11 +35,11 @@ def comparison(r):
     return [
         f"{int(r['sooner'])}/{int(r['pairs'])}",
         f"{int(r['same_ids'])}/{int(r['pairs'])}",
-        number(r, "time_saved_pct"),
+        number(r, "time_saved_pct").replace("-", r"\textminus{}"),
         "["
         + number(r, "save_lo").replace("-", r"\textminus{}")
         + ", "
-        + number(r, "save_hi")
+        + number(r, "save_hi").replace("-", r"\textminus{}")
         + "]",
     ]
 
@@ -171,6 +171,7 @@ def render():
         )
     out += macro("TimingSplit", changes)
     out += projection()
+    out += transfer()
     return out
 
 

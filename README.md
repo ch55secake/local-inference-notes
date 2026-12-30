@@ -6,6 +6,12 @@
 
 ## When the answer is already in the prompt
 
+**553 tokens/s overall on 64 function edits.** The [editor](lookup/EDITOR.md) uses Qwen3.5-4B AWQ with the checkpoint's original output layer. A single stream returned 34,510 tokens over two passes in 62.45 seconds, including the first-token wait. Median first text took 114 ms. Each pass got **50 of 64** edits exactly right. These numbers apply to copying and editing existing code. Ordinary chat has less to copy.
+
+[Inspect the one Go miss](explorer.html#align/11) · [Compare 15 and 19 proposals](explorer.html#wide/5) · [All four routes](lookup/WIDE.md#all-64-functions) · [Export the editor](lookup/WIDE.md#reproduce)
+
+### How we chose the settings
+
 To change one line in a function, a coding assistant can spend most of its time reproducing the lines that stay the same. We let the GPU look for a matching stretch of source and propose the next eight tokens. Qwen checked the proposal and made the final decision at each position.
 
 [![Elapsed time over two passes through 24 functions. Neural drafting took 52.06 seconds with four proposals and 35.42 with eight and prompt adaptation. Native lookup took 27.75 seconds and weighted lookup took 27.21.](explorer/copy.svg)](lookup/README.md)
@@ -14,7 +20,9 @@ On 24 new functions, **vLLM's built-in lookup saved 21.6%** against the eight-to
 
 [Watch 72 become 54](explorer.html#copy/1/118) · [Inspect a failed rename](explorer.html#copy/2) · [Why copying helped](lookup/README.md#which-part-got-faster) · [Try the terminal](vocabulary/TERMINAL.md#copy-a-likely-continuation-for-edits)
 
-**Can we keep Qwen's original output layer?** In a separate [384-request trial](lookup/ORIGINAL.md), increasing the weighted proposals from eight to fifteen cut time by **22.5%** on the same 24 functions. That worked out to **543 tok/s including the initial wait** for a single stream. One function gave a different answer from one-token generation. [See the first difference at token 183](explorer.html#single/2/183). Both versions missed the edit.
+In a separate [384-request trial](lookup/ORIGINAL.md) with the original output projection, increasing the weighted proposals from eight to fifteen cut time by **22.5%** on the same 24 functions. [One function diverged at token 183](explorer.html#single/2/183) compared with one-token generation. Both versions missed the edit.
+
+On [16 Go and JavaScript functions](lookup/WIDE.md), weighted lookup at 15 saved **9.0%** against native lookup at the same length. Both completed 15 of 16 edits correctly. Proposing 19 at once gave no clear gain. These comparisons took place in the same process. The percentages across studies have different baselines.
 
 ## A missing token can end a draft
 
@@ -33,7 +41,8 @@ For [new code](explorer.html#code/1), switching to a list derived from model out
 | Workload | Setting tested | Observed result |
 |---|---|---|
 | Everyday messages | Sprint 4B, normal verification, four drafts | [202.7 tok/s including the wait](rtx3060/qwen35/stride/README.md#ordinary-chat) over 30 naturally stopped replies. Median first text was 33.8 ms. |
-| Edit an existing function | [Foreground terminal](vocabulary/TERMINAL.md), `--interactive --copy native` | [481 tok/s overall](lookup/README.md) on the new edits. Use `:edit` and a specific instruction. Inspect the diff before applying. |
+| Edit an existing function | [Standalone editor](lookup/EDITOR.md), weighted lookup at 15 | [552.6 tok/s overall](lookup/wide_aggregate.csv) on the 64 functions. Review the diff before applying. The GPU must be free to launch this separate tool. |
+| Chat and edit in one terminal | [Foreground terminal](vocabulary/TERMINAL.md), `--interactive --copy native` | [481 tok/s overall](lookup/README.md) on 24 Python edits. Use `:edit` and a specific instruction. |
 | Edit through the installed HTTP client | Greedy, instruction last, six drafts with `--edit` | [24/24 faster](vocabulary/README.md#independent-http-control) than four on a warm repeat. Every reply stayed identical. 18/24 edits were exact. |
 | A longer input | Time prefill separately | [1,024 input tokens](rtx3060/qwen35/stride/README.md#time-to-first-text) took 330 ms of prefill and 340 ms to first text. Four thousand took 1.31 s and 1.32 s. |
 | First request after startup | Wait for all readiness probes | [The first normal request](rtx3060/qwen35/warm/README.md#where-the-33-seconds-went) once waited 14.28 seconds. The repeat waited 34 ms. Priming moves that work into startup. |

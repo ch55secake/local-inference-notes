@@ -31,7 +31,8 @@ printf '%s\n' 'func size() int {' '    return 8' '}' |
 ## Options and limits
 
 * `--language Python` is the default. You can also use `Go` or `JavaScript`. This changes the instruction, with no code parser or interpreter involved.
-* `--copy native` uses vLLM's GPU n-gram proposer. `--copy weighted` uses the last 12 verified tokens to find a position in the prompt. The number of proposed tokens per round is in `width.txt` and is checked by the launcher.
+* The exported console defaults to `--copy weighted --drafts 15`. Weighted lookup uses up to 12 verified tokens to find a position in the prompt. `--copy native` uses vLLM's GPU n-gram proposer. Both work with `--drafts 15` or `--drafts 19`. The file `width.txt` records the maximum graph size of 19.
+* The GPU trial exercised both lengths and both policies in the measurement loop. The separate streaming callback test used 19. The exporter adds the length option and selects 15 by default. The offline tests exercise both lengths with a stand-in engine.
 * The 1,600-token context includes the template, function, instruction, output and space for one verification block. `--max-tokens` defaults to 768. If less space is available, the terminal reduces the output limit. An incomplete one-shot reply exits with status 3. Treat any partial stdout as incomplete.
 * The client includes no draft model, HTTP service, plugin installation, source files or conversations. It reuses the existing compilation cache. Its timing starts when you submit a function and includes prompt preparation. One-shot shell launch and engine startup are separate.
 * Review the proposed function against the original. Identifiers, extra fences, tabs and blank lines can change. Never pipe generated output straight into a source file.

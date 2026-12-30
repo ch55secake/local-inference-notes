@@ -88,6 +88,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
                     "longcopy",
                     "single",
                     "wide",
+                    "align",
                 )
             )
             if value == "copy":

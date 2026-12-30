@@ -1,0 +1,52 @@
+{
+  "engine_s": 744.353,
+  "prime_s": 20.934,
+  "arms": [
+    [
+      "native",
+      15
+    ],
+    [
+      "native",
+      19
+    ],
+    [
+      "weighted",
+      15
+    ],
+    [
+      "weighted",
+      19
+    ]
+  ],
+  "max_width": 19,
+  "max_model_len": 1600,
+  "groups": [
+    "transfer",
+    "unseen",
+    "new-edits"
+  ],
+  "repeats": 2,
+  "footprint_after_prime": {
+    "free_mib": 412,
+    "device_mib": 11922,
+    "peak_allocated_mib": 4645.04,
+    "peak_reserved_mib": 4722.0
+  },
+  "kv_mib": 1300,
+  "allocator_fraction": 0.415,
+  "output": {
+    "model": "Qwen3_5ForConditionalGeneration",
+    "head": "VocabParallelEmbedding",
+    "tied": true,
+    "dtype": "torch.bfloat16",
+    "shape": [
+      248320,
+      2560
+    ],
+    "bytes": 1271398400
+  },
+  "serial": true,
+  "verifier": "standard",
+  "method": "ngram_gpu"
+}

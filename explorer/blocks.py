@@ -39,6 +39,25 @@ def strings():
                 yield row["ids"], row["reply"] + suffix
 
 
+def split_bytes(path, labels):
+    """Invert the tokenizer's ByteLevel alphabet for partial UTF-8 units."""
+    direct = {*range(33, 127), *range(161, 173), *range(174, 256)}
+    inverse = {chr(n): n for n in direct}
+    rest = [n for n in range(256) if n not in direct]
+    inverse.update({chr(256 + i): n for i, n in enumerate(rest)})
+    missing = {t for t, value in labels.items() if "\ufffd" in value}
+    for encoded, idx in json.loads(path.read_text())["model"]["vocab"].items():
+        if idx in missing:
+            labels[idx] = [inverse[c] for c in encoded]
+    assert all(type(labels[t]) is list for t in missing)
+
+
+def decode(values):
+    return b"".join(
+        t.encode() if isinstance(t, str) else bytes(t) for t in values
+    ).decode()
+
+
 def lexicon(path=None):
     data = list(strings())
     seen = sorted({t for ids, _ in data for t in ids})
@@ -52,11 +71,14 @@ def lexicon(path=None):
         if hasattr(tok, "compile"):
             tok = tok.compile()
         labels = {t: tok.decode([t], skip_special_tokens=False) for t in seen}
+        split_bytes(path, labels)
     else:
         labels = {int(k): v for k, v in json.loads(WORDS.read_text()).items()}
     assert list(labels) == seen
     for ids, text in data:
-        assert "".join(labels[t] for t in ids) == text
+        assert decode(labels[t] for t in ids) == text
+        if path is not None:
+            assert tok.decode(ids, skip_special_tokens=False) == text
     if path is not None:
         WORDS.write_text(json.dumps(labels, indent=1, ensure_ascii=True) + "\n")
     return labels
@@ -87,7 +109,7 @@ def corrections(r, prompt, labels):
 
 def decorate(row, ids, labels):
     row["pieces"] = ["" if t == EOS else labels[t] for t in row["ids"]]
-    assert "".join(row["pieces"]) == row["reply"]
+    assert decode(row["pieces"]) == row["reply"]
     row["absent"] = []
     if row["arm"] in ("native", "weighted"):
         row["corrected"] = corrections(row, ids, labels)

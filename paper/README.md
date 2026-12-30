@@ -10,7 +10,7 @@ The second paper measures a caller's wait across [fresh commands and open client
 
 [Copying or predicting the next block in a code edit](../pdf/03-source-proposals.pdf) · [LaTeX source](03-source-proposals.tex) · [Generated tables](copying.tex)
 
-The third paper compares [neural proposals and source lookup](../lookup/README.md). It separates the number of rounds from their duration. It also examines proposals verified with the checkpoint's original output projection.
+The third paper compares [neural proposals and source lookup](../lookup/README.md). It separates the number of rounds from their duration. The follow-ups retain the checkpoint's original output projection and extend the test to [Go and JavaScript](../lookup/WIDE.md).
 
 ## Build
 
@@ -20,6 +20,7 @@ Run the following commands at the repository root. The data replay needs Python 
 python3 -SB scripts/verify.py
 python3 -SB paper/tables.py
 python3 -SB paper/clients.py
+python3 -SB paper/copying.py
 bash scripts/paper.sh
 ```
 

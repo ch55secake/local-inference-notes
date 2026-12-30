@@ -146,7 +146,7 @@ class Stub:
         self.maximum=k
     def measure(self, model, number, row, setting, emit):
         policy,k=setting
-        assert row["temperature"]==0 and k==self.maximum and row["seed"]==17
+        assert row["temperature"]==0 and k in (15,self.maximum) and row["seed"]==17
         assert policy in ("native","weighted")
         if number:
             assert "edited "+language+" function" in row["prompt"]
@@ -183,17 +183,31 @@ def check_editor(app, width):
         "--interactive",
     )
     assert r.returncode == 0 and "too little room" in r.stderr, r.stderr
-    assert r.stdout == f"demo native {width}\n"
+    assert r.stdout == "demo weighted 15\n"
     assert r.stderr.count("finish stop") == 1
     for lang in ("Go", "JavaScript"):
-        r = call("fn\n", "--edit", "Change 8 to 12.", "--copy", "weighted", lang=lang)
-        assert r.returncode == 0 and r.stdout == f"demo weighted {width}\n", r.stderr
+        for requested in (15, width):
+            for policy in ("native", "weighted"):
+                r = call(
+                    "fn\n",
+                    "--edit",
+                    "Change 8 to 12.",
+                    "--copy",
+                    policy,
+                    "--drafts",
+                    str(requested),
+                    lang=lang,
+                )
+                assert (
+                    r.returncode == 0 and r.stdout == f"demo {policy} {requested}\n"
+                ), r.stderr
     r = call("fn", "--edit", "change", "--max-tokens", "2")
     assert r.returncode == 3 and "Incomplete output" in r.stderr
     for body, flags in [
         ("x", []),
         (" ", ["--edit", "new"]),
         ("x", ["--edit", " "]),
+        ("x", ["--edit", "change", "--drafts", "31"]),
         ("x", ["--interactive", "--edit", "new"]),
     ]:
         r = call(body, *flags)

@@ -356,6 +356,7 @@ function selectItem(i){
     $("legend-round").textContent=copy?
         "Orange marks a corrected copy"+(c.a.absent.length?" or a token missing from the neural draft":"")+". Candidate copies are reconstructed from the prompt and verified prefix.":
         "An orange token was missing from the draft list, so only the target could supply it.";
+    if(c.pieces.some(Array.isArray)||c.other?.some(Array.isArray))$("legend-round").textContent+=" A character can span multiple tokens. Brackets show its individual UTF-8 bytes in hexadecimal.";
     $("jump").textContent=copy?"Next correction →":"Next forced end →";
     $("cursor").value=c.divergence || events[0] || 2;
     $("jump").disabled=!events.length;
@@ -409,6 +410,7 @@ function stops(c){
  return Array.from(new Set([...Object.keys(c.a.corrected||{}), ...Object.keys(c.b.corrected)])).map(Number).filter(n=>n<=Math.min(c.a.count,c.b.count)).sort((x,y)=>x-y);
 }
 function tokenText(raw){
+ if(Array.isArray(raw))return "["+raw.map(n=>n.toString(16).padStart(2,"0").toUpperCase()).join(" ")+"]";
  return raw?raw.replaceAll(" ","·").replaceAll("\n","↵").replaceAll("\t","⇥"):"stop";
 }
 function readBlock(){

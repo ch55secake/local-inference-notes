@@ -1,0 +1,38 @@
+[
+  {
+    "language": "Python",
+    "policy": "native",
+    "k": 19,
+    "reply": "def size(n=12):\n    return n",
+    "streamed": true,
+    "finish": "stop",
+    "report": "45 ms to first text, 12 tokens in 0.105 s, 114.4 tok/s overall, longest text gap 19.3 ms, native with 19 drafts, finish stop"
+  },
+  {
+    "language": "Go",
+    "policy": "weighted",
+    "k": 19,
+    "reply": "func size() int {\n\treturn 12\n}",
+    "streamed": true,
+    "finish": "stop",
+    "report": "58 ms to first text, 13 tokens in 0.156 s, 83.2 tok/s overall, longest text gap 38.5 ms, weighted with 19 drafts, finish stop"
+  },
+  {
+    "language": "JavaScript",
+    "policy": "native",
+    "k": 19,
+    "reply": "function size(){\n return 12;\n}",
+    "streamed": true,
+    "finish": "stop",
+    "report": "50 ms to first text, 12 tokens in 0.109 s, 109.9 tok/s overall, longest text gap 19.3 ms, native with 19 drafts, finish stop"
+  },
+  {
+    "language": "Python",
+    "policy": "weighted",
+    "k": 19,
+    "reply": "def size(n=12):\n    return n",
+    "streamed": true,
+    "finish": "stop",
+    "report": "58 ms to first text, 12 tokens in 0.157 s, 76.4 tok/s overall, longest text gap 38.8 ms, weighted with 19 drafts, finish stop"
+  }
+]

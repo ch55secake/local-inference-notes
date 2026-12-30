@@ -213,6 +213,31 @@ def terminal_receipt():
         assert r["report"].endswith(f"{name} with {r['width']} drafts, finish stop")
 
 
+def editor_receipt():
+    folder = ROOT / "lookup/wide"
+    width = json.loads((folder / "experiment.json").read_text())["max_width"]
+    tests = json.loads((folder / "editor.json").read_text())
+    assert width == 19
+    assert [(t["language"], t["policy"]) for t in tests] == [
+        ("Python", "native"),
+        ("Go", "weighted"),
+        ("JavaScript", "native"),
+        ("Python", "weighted"),
+    ]
+    assert [t["reply"] for t in tests] == [
+        "def size(n=12):\n    return n",
+        "func size() int {\n\treturn 12\n}",
+        "function size(){\n return 12;\n}",
+        "def size(n=12):\n    return n",
+    ]
+    for t in tests:
+        assert t["finish"] == "stop"
+        assert t["streamed"] and t["k"] == width and t["reply"].strip()
+        assert t["report"].endswith(
+            f"{t['policy']} with {width} drafts, finish {t['finish']}"
+        )
+
+
 def serial_followups(tmp):
     def compare(folder, program, sheets, *args, prefix=""):
         dest = tmp / (prefix + program)
@@ -235,6 +260,13 @@ def serial_followups(tmp):
     )
     compare("lookup", "factors", "factors", "--original", prefix="head_")
     compare("lookup", "stability", "stability", prefix="head_")
+    compare(
+        "lookup",
+        "wide_results",
+        common + "rounds factors language language_pairs aggregate cross",
+        prefix="wide_",
+    )
+    compare("lookup", "stability", "stability", "--wide", prefix="wide_")
     compare("sampling", "assess", common + "repetition")
     compare("dflash", "replay", common + "rounds")
 
@@ -243,6 +275,7 @@ def build_checks(tmp):
     import test_console
 
     terminal_receipt()
+    editor_receipt()
 
     stage_checks(tmp)
     out = tmp / "chat.zip"

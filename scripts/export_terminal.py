@@ -73,6 +73,28 @@ def edit_bundle(folder, width):
     if width not in wide.RESOURCES:
         raise ValueError("Unknown long-block configuration")
     wide.stage(folder)
+    # Keep the archival stage intact. The packaged UI also exposes the
+    # narrower graph exercised by half of the timed requests.
+    edit = folder / "editor.py"
+    stage.replace(
+        edit,
+        "    k = switch.maximum",
+        '    k = getattr(switch, "interactive_width", switch.maximum)',
+    )
+    stage.replace(
+        edit,
+        "    args = p.parse_args()",
+        """    p.add_argument("--drafts", type=int, choices=(15,19), default=15)
+    args = p.parse_args()""",
+    )
+    stage.replace(edit, 'default="native"', 'default="weighted"')
+    stage.replace(
+        edit,
+        "    model, switch = original.start(width)",
+        """    model, switch = original.start(width)
+    switch.interactive_width = args.drafts""",
+    )
+    stage.replace(edit, "{width} proposals", "{args.drafts} proposals")
     bundle = {
         n: (folder / n).read_bytes()
         for n in (
@@ -130,7 +152,7 @@ if __name__ == "__main__":
         type=int,
         choices=[19],
         metavar="LENGTH",
-        help="Build the dedicated edit terminal with 19 proposals.",
+        help="Build the dedicated edit terminal with 15 and 19 proposals.",
     )
     args = parser.parse_args()
     export(args.target, "editor" if args.editor else args.list, args.editor)
