@@ -63,7 +63,10 @@ Sprint uses a quantized output projection and recomputes the top 64 scores from 
 
 ## Replay on a laptop
 
-Open [explorer.html](explorer.html) from a local checkout. It works offline with no server. Select a comparison, search by prompt and move across the plot to read both token counts. The top figures summarize the whole comparison. In the first study, select **Only missed edits** to see the [lines that differ from the reference](explorer.html#edits/7). Select **Next forced end** to inspect a token the drafter could not propose.
+Open [explorer.html](explorer.html) from a local checkout. It works offline with no server. Select a comparison, search by prompt and move across the plot to read both token counts. The top figures summarize the whole comparison.
+
+* Select **Only changed answers** in a writing comparison to [find the first difference](explorer.html#proposals/9). The explorer counts identical token IDs at the start of the two outputs when both traces contain them. It highlights the first changed character in the visible text.
+* In the first study, select **Only missed edits** to see the [lines that differ from the reference](explorer.html#edits/7). Select **Next forced end** to inspect a token the drafter could not propose.
 
 ```sh
 python3 -SB scripts/verify.py

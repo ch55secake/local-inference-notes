@@ -102,6 +102,9 @@ summary span{color:var(--faint);font-size:12px;margin-left:auto;font-weight:400}
 .body{padding:0 20px 20px;min-width:0}
 .responses{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(335px,100%),1fr))}
 .answer{min-width:0}
+#snips .answer{background:#f4f7f5;border-radius:8px;padding:12px 14px}
+#snips mark{background:#ffdfa7;color:#5e3916;font-weight:700;border-radius:3px;box-shadow:0 0 0 1px #edbc69}
+#snips pre{font-size:13px;line-height:1.7}
 pre{margin:0;font:12.5px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;color:#1a383e;tab-size:4}
 pre.prose{font:15px/1.63 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
 pre.code{background:#f4f7f5;border-radius:7px;padding:14px}
@@ -192,6 +195,11 @@ footer p{max-width:750px}
 </div>
 <div class="data-grid" id="metrics"></div></div>
 <p id="observation"></p></article>
+<details class="panel" id="split" open hidden>
+<summary>Where the replies diverge<span id="common"></span></summary>
+<div class="body"><p class="how">The first different character is highlighted. A dot marks a space at that position and ↵ marks a line break. A token can contain more than one character.</p>
+<div class="responses" id="snips"></div></div>
+</details>
 <details class="panel" id="difference" open hidden>
 <summary>Where the edit missed<span id="diff-count"></span></summary>
 <div class="body"><p class="how">Only differing lines are shown. Each version has its own line numbers after trimming outer whitespace. Dots show spaces at the edges of a change.</p><div id="changes"></div></div>
@@ -342,6 +350,7 @@ function selectItem(i){
    card.append(line,make("pre",c.expected||r.text.includes("```")?"code":"prose",r.text));$("replies").append(card);
  });
  $("reference").hidden=!c.expected;$("wanted").textContent=c.expected||"";
+ renderSplit(c);
  renderDifference(c);
  $("rounds").hidden=!c.pieces;
  if(c.pieces){
@@ -364,6 +373,25 @@ function selectItem(i){
  }
  try{history.replaceState(null,"","#"+series.id+"/"+(i+1))}catch{}
  draw();
+}
+function renderSplit(c){
+ const panel=$("split"),box=$("snips");
+ box.replaceChildren();
+ panel.hidden=c.same||!!c.expected;
+ if(panel.hidden)return;
+ const paths=[Array.from(c.a.text),Array.from(c.b.text)];
+ let i=0;
+ while(i<paths[0].length&&paths[0][i]===paths[1][i])i++;
+ $("common").textContent=c.shared===undefined?num(i)+" matching characters":
+    c.shared===0?"Different first token":num(c.shared)+" matching token"+(c.shared===1?"":"s");
+ paths.forEach((text,j)=>{
+    const card=make("section","answer"),snippet=make("pre");
+    const edge=n=>text.slice(n<0?Math.max(i+n,0):i+1,n<0?i:i+n+1).join("").replaceAll("\n","↵").replaceAll("\t","⇥");
+    const here=text[i],glyph=here===undefined?"⟨end⟩":here===" "?"·":here==="\n"?"↵":here==="\t"?"⇥":here;
+    snippet.append((i>50?"…":"")+edge(-50),make("mark","",glyph),edge(72)+(text.length>i+73?"…":""));
+    card.append(make("div","titleline series "+(j?"b":"a"),series.labels[j]),snippet);
+    box.append(card);
+ });
 }
 function renderDifference(c){
  const panel=$("changes");

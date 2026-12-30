@@ -112,6 +112,15 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
                 pg.locator("#jump").click()
                 pg.locator("#change-token").click()
                 assert pg.url.endswith("#single/2/183")
+            if value in ("parallel", "proposals", "heads"):
+                pg.locator("#narrow").check()
+                if pg.locator("#choices button").count():
+                    assert pg.locator("#split").is_visible()
+                    highlights = pg.locator("#snips mark").all_text_contents()
+                    assert len(highlights) == 2 and all(highlights)
+                    assert "token" in pg.locator("#common").inner_text()
+                    assert pg.evaluate("document.body.scrollWidth") <= w
+                pg.locator("#narrow").uncheck()
             pg.locator("#choices button").last.click()
             assert pg.url.endswith("/" + str(length))
             if value == "command":

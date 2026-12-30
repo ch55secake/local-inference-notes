@@ -6,7 +6,7 @@ import re
 import sys
 from collections import defaultdict
 from difflib import SequenceMatcher
-from itertools import pairwise
+from itertools import pairwise, zip_longest
 from pathlib import Path
 
 import caller
@@ -123,6 +123,11 @@ def pack(key, name, title, labels, description, source, paired):
                 "b": right,
             }
         )
+        if not same and not expected and "ids" in a and "ids" in b:
+            ids = zip_longest(a["ids"], b["ids"])
+            index = next((i for i, (x, y) in enumerate(ids) if x != y), None)
+            if index is not None:
+                cases[-1]["shared"] = index
         if "pieces" in a and (a["ids"] == b["ids"] or a.get("divergence")):
             if a.get("divergence"):
                 cases[-1]["divergence"] = a["divergence"]
