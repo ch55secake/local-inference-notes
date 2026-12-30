@@ -176,6 +176,11 @@ def build_checks(tmp):
         for name in outputs:
             same(tmp / (name + ".csv"), ROOT / "vocabulary" / (name + ".csv"))
     run("-m", "unittest", "test_study", folder=ROOT / "vocabulary")
+    run("-m", "unittest", "test_lookup", folder=ROOT / "lookup")
+    run("lookup/simulations.py", "--out", tmp)
+    for sheet in ("screen.csv", "screen_cases.jsonl"):
+        same(tmp / sheet, ROOT / "lookup" / sheet)
+    print("Copy proposals, source edits and request isolation passed.", flush=True)
     run("residency/analyse.py", "--out", tmp)
     for sheet in ("controls.csv", "idle.csv"):
         same(tmp / sheet, ROOT / "residency" / sheet)
