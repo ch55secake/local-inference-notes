@@ -1,0 +1,11 @@
+run,index,case,k,prompt_tokens,token_ms,text_ms,wall_ms,api_major,engine_major,read_mib,io_stall_ms,memory_stall_ms,swap_delta_mib
+installed,0,prime-0-6,6,25,9921.4518,9921.4518,10220.4411,81,442,59.4844,5351.192,2184.982,0.0
+installed,1,prime-0-4,4,25,34.4925,34.4925,344.1374,0,0,0.0,0.0,0.0,0.0
+installed,2,prime-0.7-4,4,25,33.5146,33.5146,382.915,0,0,0.0,0.0,0.0,0.0
+installed,3,fix-01-match,4,187,5015.8896,5015.8896,5555.8394,0,45,5.2383,2953.853,1175.131,0.0
+installed-reverse,0,prime-0-6,6,25,42.9646,42.9646,379.6082,0,0,0.0,0.0,0.0,0.0
+installed-reverse,1,prime-0-4,4,25,31.7645,31.7645,341.9379,0,0,0.0,0.0,0.0,0.0
+installed-reverse,2,prime-0.7-4,4,25,32.4858,32.4858,380.9885,0,0,0.0,0.0,0.0,0.0
+installed-reverse,3,long-4,4,417,150.5087,150.5087,376.0209,0,0,0.0,0.0,0.0,0.0
+installed-reverse,4,long-6,6,417,150.4281,150.4281,375.6637,0,0,0.0,0.0,0.0,0.0
+installed-reverse,5,fix-01-match,6,187,76.5262,76.5262,543.3196,0,0,0.0,0.0,0.0,0.0

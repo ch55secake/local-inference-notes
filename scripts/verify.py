@@ -145,6 +145,11 @@ def build_checks(tmp):
         for name in outputs:
             same(tmp / (name + ".csv"), ROOT / "vocabulary" / (name + ".csv"))
     run("-m", "unittest", "test_study", folder=ROOT / "vocabulary")
+    run("residency/analyse.py", "--out", tmp)
+    for sheet in ("controls.csv", "idle.csv"):
+        same(tmp / sheet, ROOT / "residency" / sheet)
+    if os.name == "posix":
+        run("-m", "unittest", "test_pages", folder=ROOT / "residency")
     print(
         "Token coverage, step bounds, paired intervals and request order passed.",
         flush=True,

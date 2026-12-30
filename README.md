@@ -54,6 +54,7 @@ For a separate copy of the scripts, run `python3 -SB scripts/export_chat.py /pat
 | Can the draft use the identifiers in the input? | [Vocabulary and block endings](vocabulary/README.md) · [Fresh prompts](vocabulary/fresh.json) |
 | How many tokens should the model propose? | [Draft length and instruction placement](rtx3060/qwen35/stride/README.md) · [33 runs](rtx3060/qwen35/stride/REPLAY.md) |
 | Can we make first use predictable? | [Warmup and the 4B projection](rtx3060/qwen35/warm/README.md) · [Timing data](rtx3060/qwen35/warm/requests.csv) |
+| Why is the first word slow after idle time? | [Process counters and library residency](residency/README.md) · [Idle probes](residency/idle.csv) |
 | What causes gaps in streaming? | [9B under host memory pressure](rtx3060/qwen35/latency/README.md) · [Stalls](rtx3060/qwen35/latency/stalls.csv) |
 | How much does output scoring matter? | [4B and 9B](rtx3060/qwen35/boost/README.md) · [9B sweep](rtx3060/qwen35/speed/README.md) |
 | What did the earlier models teach us? | [Qwen3.5 baseline](rtx3060/qwen35/README.md) · [Ordinary messages](rtx3060/prose/README.md) · [Copy-heavy code edits](rtx3060/FASTER.md) |
