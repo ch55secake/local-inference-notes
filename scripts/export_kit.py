@@ -29,6 +29,8 @@ running installation. No model, engine, virtual environment or endpoint
 is included. Local replay on the laptop requires none of those.
 
 qwen35.zip             Scripts for the measured HTTP service and chat client
+long.zip               Recommended 131,072-token service with a BF16 cache
+extended.zip           Experimental 262,144-token service with an INT8 cache
 prompt-english.zip     Separate single-user terminal using the English list
 prompt-output.zip      Same experiment with the output-ranked list
 {editor}
@@ -100,6 +102,8 @@ def export(dest, linux=False):
         for tool, *args in [
             ["verify.py"],
             ["export_chat.py", package / "qwen35.zip"],
+            ["export_long.py", package / "long.zip"],
+            ["export_long.py", package / "extended.zip", "--extended"],
             ["export_terminal.py", package / "prompt-english.zip"],
             ["export_terminal.py", package / "prompt-output.zip", "--list", "output"],
         ]:

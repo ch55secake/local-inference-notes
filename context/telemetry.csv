@@ -1,0 +1,12 @@
+profile,run,samples,peak_mib,min_free_mib,peak_c,peak_watts,thermal_slowdown_samples
+aligned,extra,209,11369,554,76.38,169.7,0
+aligned,stage,457,11369,554,76.09,170.18,0
+expanded,native,651,11417,506,77.91,169.98,0
+expanded,stage,179,11417,506,72.0,166.19,0
+fa2,ceiling,344,11359,564,73.62,170.2,0
+fi,stage,181,11679,244,71.06,162.61,0
+int8a,native,1175,10969,954,77.94,171.9,0
+int8a,stage,174,10969,954,73.47,167.3,0
+mix3,stage,163,11169,754,71.19,164.31,0
+triton,stage,171,11155,768,71.91,167.06,0
+tuned,stage,183,11169,754,72.16,163.06,0

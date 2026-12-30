@@ -16,6 +16,10 @@ The third paper compares [neural proposals and source lookup](../lookup/README.m
 
 The fourth paper compares two changes. The [DFlash experiment](../dflash/README.md) makes the proposal model score fewer tokens. The [output layer experiment](../projection/README.md) changes the scores used for verification and measures the difference on identical hidden states.
 
+[When can the second question skip the file?](../pdf/05-long-context.pdf) · [LaTeX source](05-long-context.tex) · [Generated tables](windows.tex)
+
+The fifth paper separates prefill from streaming and compares two ways of preserving a common input. [Inspect the twelve paired files](../context/explorer.html) or [replay the study](../context/README.md) on an already prepared host.
+
 ## Build
 
 Run the following commands at the repository root. The data replay needs Python 3.11 or newer and Bash. The last command also needs pdfLaTeX. The reference build used TeX Live 2025. The script disables shell escape and puts intermediate TeX files in a temporary directory.
@@ -26,6 +30,7 @@ python3 -SB paper/tables.py
 python3 -SB paper/clients.py
 python3 -SB paper/copying.py
 python3 -SB paper/projections.py
+python3 -SB paper/windows.py
 bash scripts/paper.sh
 ```
 

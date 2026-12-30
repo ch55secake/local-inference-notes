@@ -9,13 +9,30 @@
 
 Each row measures one stream, including the initial wait. Chat uses the HTTP service and Sprint's approximate output scores. The editor runs in process with the checkpoint's original output layer. It can reuse unchanged code from the prompt. Neither rate includes model loading.
 
-**Start here** &nbsp; [Read the cheese essay with all four client timings](explorer.html#command/25) · [Watch a function change one token at a time](explorer.html#copy/1/118) · [Choose a setting](#what-to-use)
+**Start here** &nbsp; [Compare first reads and follow-ups](context/explorer.html) · [Read the cheese essay with all four client timings](explorer.html#command/25) · [Watch a function change one token at a time](explorer.html#copy/1/118) · [Choose a setting](#what-to-use)
 
 The archive includes code, timing traces, model replies and the papers. Open `explorer.html` locally to use the interactive comparisons offline. No model weights are included.
 
-**Papers** &nbsp; [Draft vocabulary](pdf/01-prompt-vocabulary.pdf) · [Command latency](pdf/02-command-latency.pdf) · [Copying code](pdf/03-source-proposals.pdf) · [Scoring costs](pdf/04-scoring-costs.pdf)
+**Papers** &nbsp; [Draft vocabulary](pdf/01-prompt-vocabulary.pdf) · [Command latency](pdf/02-command-latency.pdf) · [Copying code](pdf/03-source-proposals.pdf) · [Scoring costs](pdf/04-scoring-costs.pdf) · [Long context](pdf/05-long-context.pdf)
 
 **Tools** &nbsp; [Explore the traces](explorer.html) · [Replay](#replay-on-a-laptop) · [Use the client](#on-the-gpu-host) · [Check model fit](hardware/README.md)
+
+## How long until the next answer?
+
+The new [chat service](context/CHAT.md) expands the window from 4,096 to **131,072 tokens** on one 12 GiB card. It keeps the attention cache in BF16. The optional 262,144-token service uses an 8-bit cache. Both keep the model on the GPU.
+
+| First input | First text | Different question on the same file | Writing after the read |
+|---:|---:|---:|---:|
+| 8,192 tokens | 2.91 s | 128 ms | 170 tok/s |
+| 32,768 tokens | 14.22 s | 187 ms | 129 tok/s |
+| 130,048 tokens | 98.36 s | 401 ms | 69 tok/s |
+| 260,096 tokens, optional INT8 | 314.61 s | 833 ms | 37 tok/s |
+
+The last row uses [a different cache precision](context/README.md#the-optional-larger-window) and a shorter writing cap. The two follow-ups per file ask about different release tickets. Writing speed measures a separate streamed answer after the first chunk. On 30 short messages the new service averaged **206 tok/s overall**. It wrote more than the old service and took slightly longer in total.
+
+A different question can prevent the model from reusing a large file. On twelve fresh files, a hint about where to save state let the first follow-up reuse work on **12 of 12** files, up from 2. Both questions together took **43% less time** across the sample. All 48 answers were correct.
+
+[Explore each size](context/explorer.html) · [See all twelve pairs](context/holdout.csv) · [Compare identical output](context/copies.csv) · [Methods and limitations](context/README.md) · [Paper](pdf/05-long-context.pdf)
 
 ## How much does Sprint change an answer?
 
@@ -71,6 +88,7 @@ For [new code](explorer.html#code/1), switching to a list derived from model out
 | Edit an existing function | [Standalone editor](lookup/EDITOR.md), weighted lookup at 15 | [552.6 tok/s overall](lookup/wide_aggregate.csv) on the 64 functions. Review the diff before applying. The GPU must be free to launch this separate tool. |
 | Chat and edit in one terminal | [Foreground terminal](vocabulary/TERMINAL.md), `--interactive --copy native` | [481 tok/s overall](lookup/README.md) on 24 Python edits. Use `:edit` and a specific instruction. |
 | Edit through the installed HTTP client | Greedy, instruction last, six drafts with `--edit` | [24/24 faster](vocabulary/README.md#independent-http-control) than four on a warm repeat. Every reply stayed identical. 18/24 edits were exact. |
+| Chat about a file | [Long context](context/CHAT.md), `--context FILE --chat --gaps` | The first read of 18 Python files took 11.07 s. Eight independent follow-ups with the same file took a median 163 ms to first text. |
 | A longer input | Time prefill separately | [1,024 input tokens](rtx3060/qwen35/stride/README.md#time-to-first-text) took 330 ms of prefill and 340 ms to first text. Four thousand took 1.31 s and 1.32 s. |
 | First request after startup | Wait for all readiness probes | [The first normal request](rtx3060/qwen35/warm/README.md#where-the-33-seconds-went) once waited 14.28 seconds. The repeat waited 34 ms. Priming moves that work into startup. |
 | Qwen4 | Check the complete footprint | [Seven Qwen4 releases](hardware/README.md) need at least 14.60 GiB for the language weights alone, even after separating the lookup tables. Extra system RAM leaves the 12 GiB GPU limit in place. |
@@ -94,23 +112,29 @@ To bundle a clean Git checkout, run `python3 -SB scripts/export_kit.py ../my-inf
 
 ## On the GPU host
 
-The [chat client](rtx3060/qwen35/stride/CHAT.md) is a version-specific research tool for Linux, vLLM 0.36.0, the measured [4B checkpoint](rtx3060/qwen35/warm/models.json) and a systemd user session. The following commands assume a prepared installation. Use two terminals. Only start a server if the GPU is free.
+The [long-context client](context/CHAT.md) and [original client](rtx3060/qwen35/stride/CHAT.md) are version-specific research tools for Linux, vLLM 0.36.0, the measured [4B checkpoint](rtx3060/qwen35/warm/models.json) and a systemd user session. The following commands assume a prepared installation. Use two terminals. Only start a server if the GPU is free.
 
 ```sh
-cd ~/qwen35/stride
+cd ~/qwen35/long
 bash chat9.sh demo
 ```
 
 ```sh
-cd ~/qwen35/stride
+cd ~/qwen35/long
 python3 -SB status9.py demo --wait --memory
+python3 -SB ask9.py demo --chat --gaps
+```
+
+Enter one question per line. Type `:reset` to start over or press Ctrl-D to leave the client. For independent one-shot commands, stay in this directory.
+
+```sh
 printf '%s\n' 'Explain why clouds look flat underneath.' | python3 -SB ask9.py demo --gaps
 printf '%s\n' 'def size(n=8):' '    return n' | python3 -SB ask9.py demo --edit 'Change the default to 12.' --gaps
 ```
 
-For a separate copy of the scripts, run `python3 -SB scripts/export_chat.py /path/to/qwen35.zip` from the repository. The [installation notes](rtx3060/qwen35/warm/REPLAY.md) cover the dependencies and model staging on the GPU host. The ZIP excludes the runtime, private endpoint files and model. The [launcher](rtx3060/qwen35/warm/install/serve.sh) binds to loopback.
+Stop the server with `bash stop.sh demo` in the same directory. To prepare another host, export the base client with `python3 -SB scripts/export_chat.py /path/to/qwen35.zip` and the extension with `python3 -SB scripts/export_long.py /path/to/long.zip`. Extract the extension under `qwen35/` after preparing the base. The [installation notes](rtx3060/qwen35/warm/REPLAY.md) cover the dependencies and model staging on the GPU host. The ZIP excludes the runtime, private endpoint files and model. The [launcher](rtx3060/qwen35/warm/install/serve.sh) binds to loopback.
 
-For a series of messages, keep `python3 -SB ask9.py demo --interactive` open. For separate shell commands, the [optional Go client](client/README.md) cut the median wait for first text from **73.9 to 35.5 ms**. All 60 short pairs returned identical replies on the same server. Both clients spent about 26 ms in prefill.
+For independent requests without turn history, use `python3 -SB ask9.py demo --interactive`. The original Stride client was also used to compare command overhead. For separate shell commands, the [optional Go client](client/README.md) cut the median wait for first text from **73.9 to 35.5 ms**. All 60 short pairs returned identical replies on the same server. Both clients spent about 26 ms in prefill.
 
 [![Median wait from a fresh command or an open client to visible text on 28 longer messages](client/latency.svg)](client/README.md)
 
@@ -120,6 +144,7 @@ On the [28 longer messages](client/open_cases.csv), keeping Python open got the 
 
 | Question | Evidence |
 |---|---|
+| When does a follow-up skip a long file? | [Time by context length](context/windows.csv) · [Matched requests](context/paired.csv) · [GPU telemetry](context/telemetry.csv) |
 | What does Sprint's output layer change? | [Original and approximate scores](projection/README.md#results) · [Same prompt and seed](explorer.html#heads/3) · [Scores compared directly](projection/diagnostics.csv) |
 | Can we propose unchanged code directly from the input? | [Source lookup](lookup/README.md) · [24 new edits](lookup/tasks.json) · [Time by component](lookup/factors.csv) |
 | Does greedy verification always give the same text? | [Original output head](lookup/ORIGINAL.md) · [Inspect two replies](explorer.html#single/2/183) · [Every change and repeat](lookup/head_stability.csv) |

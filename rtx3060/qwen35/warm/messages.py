@@ -27,7 +27,7 @@ def cases():
             )
 
 
-def request(cfg, turns, temp, seed, limit, *, quick=False, params=None):
+def request(cfg, turns, temp, seed, limit, *, quick=False, params=None, timeout=120):
     body = {
         "model": "bench",
         "messages": turns,
@@ -47,7 +47,7 @@ def request(cfg, turns, temp, seed, limit, *, quick=False, params=None):
         "Authorization": "Bearer " + cfg["key"],
         "Content-Type": "application/json",
     }
-    conn = http.client.HTTPConnection("127.0.0.1", cfg["port"], timeout=120)
+    conn = http.client.HTTPConnection("127.0.0.1", cfg["port"], timeout=timeout)
     raw = json.dumps(body).encode()
     conn.connect()
     chunks = []

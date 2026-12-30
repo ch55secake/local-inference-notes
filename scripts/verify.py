@@ -409,6 +409,30 @@ def build_checks(tmp):
     run("-m", "unittest", "test_sampling", folder=ROOT / "sampling")
     run("-m", "unittest", "test_stage", folder=ROOT / "dflash")
     run("-m", "unittest", "test_heads", folder=ROOT / "projection")
+    run("-m", "unittest", "test_context", folder=ROOT / "context")
+    context = tmp / "context"
+    run("context/report.py", "--out", context)
+    if {p.name for p in context.glob("*.csv")} != {
+        p.name for p in (ROOT / "context").glob("*.csv")
+    }:
+        raise ValueError("The context summary inventory changed")
+    for summary in context.glob("*.csv"):
+        same(summary, ROOT / "context" / summary.name)
+    run("context/view.py", "--out", context / "explorer.html")
+    same(context / "explorer.html", ROOT / "context/explorer.html")
+    first, second = context / "long.zip", context / "rebuild.zip"
+    print(run("scripts/export_long.py", first).strip(), flush=True)
+    run("scripts/export_long.py", second)
+    same(first, second)
+    big = context / "extended.zip"
+    print(run("scripts/export_long.py", big, "--extended").strip(), flush=True)
+    with ZipFile(big) as z:
+        assert b"--max-model-len 262144" in z.read("extended/serve.sh")
+        assert b"--kv-cache-dtype int8_per_token_head" in z.read(
+            "extended/swift/launch.sh"
+        )
+        assert z.testzip() is None
+    print("Long-context timings, paired trials and client match.", flush=True)
     run("lookup/transfer.py")
     run("explorer/blocks.py")
     run("lookup/simulations.py", "--out", tmp)
@@ -437,6 +461,7 @@ def build_checks(tmp):
         ("clients", "02-command-latency"),
         ("copying", "03-source-proposals"),
         ("projections", "04-scoring-costs"),
+        ("windows", "05-long-context"),
     ]:
         tex = script + ".tex"
         run(f"paper/{script}.py", "--out", tmp / tex)

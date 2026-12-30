@@ -1,0 +1,3 @@
+arm,files,hits,correct,first_ms,next_ms,total_s,saving_pct,low_pct,high_pct
+plain,12,4,24,2996.2019,2589.4425,59.846,0,0,0
+hint,12,12,24,3027.7514,308.2165,39.3337,34.2752,22.9252,42.0019

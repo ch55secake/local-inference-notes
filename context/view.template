@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Long context on a 3060 · Local Inference Notes</title>
+<style>
+:root{--ink:#182634;--soft:#4c5c67;--paper:#faf9f5;--card:#fff;--line:#d4d9d8;--teal:#086960;--base:#485d78;--accent:#b45023;--bar:#e9eeeb}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1100px;margin:auto;padding:0 36px 40px}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
+header,footer{font-size:13px;color:var(--soft);padding:20px 0;border-bottom:1px solid var(--line)}
+footer{border-bottom:0;border-top:1px solid var(--line);margin-top:38px}h1,h2,h3,p{margin:0}h1,h2{font-family:Georgia,serif;letter-spacing:-.028em;font-weight:500;line-height:1.12}
+h1{font-size:clamp(39px,6vw,62px);margin:29px 0 12px;max-width:920px}h2{font-size:clamp(25px,4vw,34px)}h3{font-size:16px;line-height:1.4}
+p{color:var(--soft);max-width:810px}a{color:var(--teal);text-underline-offset:3px}a:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.label{font-size:11px;text-transform:uppercase;letter-spacing:.125em;font-weight:700;color:var(--soft)}
+nav{display:flex;flex-wrap:wrap;gap:6px;padding:7px;background:#e5eae6;border-radius:12px;width:fit-content;margin:23px 0}
+button,select{color:var(--ink);background:transparent;border:0;padding:9px 15px;border-radius:7px;cursor:pointer;line-height:1.3;font-family:inherit;font-weight:600;font-size:14px}button[aria-pressed=true]{background:var(--ink);color:white}button[aria-pressed=false]:hover{background:#f2f6f2}
+select{border:1px solid var(--line);background:var(--card);padding:11px;font-size:15px;max-width:100%}
+.panel,.box{border:1px solid var(--line);background:var(--card);border-radius:15px;padding:22px 24px}.panel{margin-top:10px}.box{border-radius:12px;padding:20px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:14px}.grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+strong{font-weight:660}.metric{font-size:clamp(30px,4vw,42px);font-weight:580;line-height:1.2;letter-spacing:-.045em;color:var(--teal);margin:6px 0 11px}.sub{font-size:14px;color:var(--soft)}
+.bars{margin:15px 0 0}.barline{display:grid;grid-template-columns: minmax(110px,1.1fr) 3fr 82px;gap:12px;align-items:center;font-size:14px;padding:6px 0}.barline b{text-align:right;font-weight:580}
+.bar{height:14px;background:var(--bar);border-radius:3px;overflow:hidden}.bar i{height:100%;background:var(--teal);display:block;border-radius:3px}
+.barline.base i{background:var(--base)}.barline.active{color:var(--teal);font-weight:650}
+.explain{font-size:14px;color:var(--soft);margin:16px 0 0;line-height:1.6}.hgroup{margin:29px 0 13px}.lead{font-size:17px}.tag{display:inline-block;font-size:12px;color:var(--teal);background:#e5f3ed;padding:6px 10px;border-radius:8px;font-weight:600}
+.small{font-size:12px}.scroll{overflow:auto}table{font-size:14px;width:100%;border-collapse:collapse;white-space:nowrap}td,th{text-align:right;border-bottom:1px solid #e3e6e4;padding:10px 9px}th{color:var(--soft);font-size:12px;font-weight:620;text-transform:uppercase;letter-spacing:.04em}td:first-child,th:first-child{text-align:left}tr:last-child td{border-bottom:none}tr.hot{background:#f1f8f5;color:var(--teal);font-weight:600}
+.fine{font-size:13px;color:var(--soft);margin-top:12px}summary{cursor:pointer;padding:12px 0;font-weight:600}
+@media(max-width:770px){main{padding:0 17px 25px}.panel{padding:17px}.grid,.grid.two{grid-template-columns:1fr;gap:10px}.box{padding:16px}.row{gap:10px}header{gap:8px;padding:15px 0}.barline{grid-template-columns:96px minmax(35px,1fr) 70px;gap:8px;font-size:13px}.label{font-size:10px}nav{padding:5px;gap:2px}button{font-size:13px;padding:9px 10px}.lead{font-size:16px}h1{margin-top:21px}select{width:100%}}
+</style>
+<main>
+<header><strong>Local Inference Notes &nbsp; / &nbsp; 05</strong><span>RTX 3060 &nbsp;·&nbsp; 12 GiB &nbsp;·&nbsp; Qwen3.5-4B AWQ</span></header>
+<h1>How long until the next answer?</h1>
+<p class="lead">One warm vLLM server, one request at a time. Compare reading a file, asking a new question about it, and streaming a longer reply.</p>
+<nav aria-label="Study">
+<button data-tab="context" aria-pressed="true">Input length</button><button data-tab="reuse" aria-pressed="false">File reuse</button><button data-tab="chat" aria-pressed="false">Short chat</button>
+</nav>
+<section id="content" aria-live="polite"></section>
+<noscript>Open the adjacent CSV files to read the measurements without JavaScript.</noscript>
+<footer><span>ch55secake &nbsp;·&nbsp; Research assistance by Codex</span><span>30 December 2026 &nbsp;·&nbsp; Measurements stored in this page</span></footer>
+</main>
+<script id="measurements" type="application/json">{{DATA}}</script>
+<script>
+"use strict";
+const d=JSON.parse(document.getElementById("measurements").textContent);
+const names={fa2:"FlashAttention 2",fi:"FlashInfer",triton:"Triton",mix3:"Mixed",aligned:"Mixed + cache",int8a:"INT8 cache",expanded:"INT8 + FA2",tuned:"Tile test",control:"FA2 control",stride:"Stride 4K"};
+const $=s=>document.querySelector(s);
+const fmt=(x,n=0)=>x.toLocaleString("en-GB",{minimumFractionDigits:n,maximumFractionDigits:n});
+const title=(s,tag="")=>'<div class="row hgroup"><h2>'+s+'</h2>'+(tag?'<span class="tag">'+tag+'</span>':'')+'</div>';
+function card(label,value,desc){return '<div class="box"><h3>'+label+'</h3><div class="metric">'+value+'</div><p class="sub">'+desc+'</p></div>'}
+const grid=items=>'<div class="grid'+(items.length===2?' two':'')+'">'+items.join("")+'</div>';
+function bars(items,unit,n=0){
+ const max=Math.max(...items.map(r=>r[1]));
+ return '<div class="bars">'+items.map(([label,v,on])=>'<div class="barline '+(on?'active':'base')+'"><span>'+label+'</span><div class="bar"><i style="width:'+100*v/max+'%"></i></div><b>'+fmt(v,n)+unit+'</b></div>').join("")+'</div>'
+}
+function table(headers,rows,selected){const row=r=>'<tr'+(selected===r[0]?' class="hot"':'')+'>'+r.map(c=>'<td>'+c+'</td>').join("")+'</tr>';return '<div class="scroll"><table><thead><tr>'+headers.map(x=>'<th scope="col">'+x+'</th>').join("")+'</tr></thead><tbody>'+rows.map(row).join("")+'</tbody></table></div>'}
+const bySize=[...new Set(d.measurements.map(r=>r.input))].sort((a,b)=>a-b);
+let size=32768;
+function context(){
+ const rows=d.measurements.filter(r=>r.input===size);
+ const main=rows.find(r=>r.profile===d.primary)||rows.find(r=>r.profile==="expanded")||rows[rows.length-1];
+ const compare=(field,unit,n)=>bars(rows.map(r=>[names[r.profile],r[field],r===main]),unit,n);
+ const options=bySize.map(k=>'<option value="'+k+'"'+(k===size?' selected':'')+'>'+fmt(k)+' input tokens</option>').join("");
+ const replies=main.finish==='stop'?'It stopped naturally.':'It hit the output cap.';
+ const controls=d.copies.filter(r=>r.width===4&&r.tokens===size+137);
+ let out='<div class="row"><label for="size" class="label">First request, including chat template</label><select id="size">'+options+'</select></div>';
+ out+=grid([card("Read a new file",fmt(main.first_s,2)+" s",fmt(main.prefill_s,2)+" s in server prefill. The rest includes the client and first token."),card("Ask a different question",fmt(main.cached_ms)+" ms","Median first text on two questions. Both reused at least "+fmt(main.min_reuse)+" input tokens."),card("Stream a note",fmt(main.note_streaming,1)+" tok/s",fmt(main.note_tokens)+" output tokens. "+replies)]);
+ out+='<p class="fine">'+names[main.profile]+' · '+main.correct+'/3 ticket numbers retrieved from near the start, middle and end. The writing prompt adds seven tokens to the input.</p>';
+ out+=title("Timing by attention backend",rows.length+" measured settings");
+ out+=grid(['<div class="box"><h3>First text on a new file</h3><p class="sub">Seconds · shorter is quicker</p>'+compare('first_s',' s',2)+'</div>', '<div class="box"><h3>Writing after the file is cached</h3><p class="sub">Tokens/s · longer is quicker</p>'+compare('note_streaming','',1)+'</div>']);
+ out+='<div class="panel">'+table(["Setting","Next text","Note overall","Longest note gap","Output","Tickets"],rows.map(r=>[names[r.profile],fmt(r.cached_ms)+" ms",fmt(r.note_overall,1)+" tok/s",fmt(r.max_note_gap_ms,1)+" ms",fmt(r.note_tokens)+(r.finish==="length"?" (cap)":""),r.correct+"/3"]),names[main.profile])+'</div>';
+ out+='<p class="explain">Each writing sample uses the same question and seed across settings at a given length. The generated words can change. Streaming excludes the first chunk. Overall note rate includes the delay for that request. The 8-bit cache changes precision.</p>';
+ if(controls.length>=2)out+=title("Same input and same output",fmt(size+137)+" tokens")+'<div class="panel"><p>Copying two paragraphs took the same 123 output tokens on each run. These rates pool two greedy repeats with four speculative proposals.</p>'+bars(controls.map(r=>[names[r.profile],r.streaming,r.profile!=="control"]),"",1)+'<p class="fine">Streaming tokens/s. Copying is easier to predict than writing new text.</p></div>';
+ $("#content").innerHTML=out;
+ $("#size").onchange=e=>{size=Number(e.target.value);context();$("#size").focus({preventScroll:true})};
+}
+function reuse(){
+ const [base,hint]=d.summary;
+ $("#content").innerHTML=title("Same file, different question","12 new files")+grid([card("First follow-up reused work",base.hits+" → "+hint.hits,"Files with a cache hit out of 12. Both settings got all 24 answers right."),card("Follow-up first text",fmt(hint.next_ms)+" ms","Median with the file hint, down from "+fmt(base.next_ms/1000,2)+" seconds."),card("Total time saved",fmt(hint.saving_pct,1)+"%","Both questions on every file, including the cost of measuring each question.")])+
+ '<div class="panel"><h3>Total time for 24 answers</h3>'+bars([["Usual caching",base.total_s,false],["File hint",hint.total_s,true]]," s",2)+'<p class="explain">Both arms used the same server and the same 64-token matching setting. The hint asks the server to save a reusable state just before the question. It still has to match the input tokens.</p></div>'+
+ title("First text for the second question")+'<div class="panel">'+table(["File","Input¹","Standard","File hint","Time saved","Reused with hint"],d.paired.map(r=>[fmt(r.pair+1),fmt(r.size),fmt(r.plain_next_ms)+" ms",fmt(r.hint_next_ms)+" ms",fmt(r.plain_next_ms-r.hint_next_ms)+" ms",fmt(r.hint_reused)]))+'<p class="fine">¹ Target token count with the short reference question. First questions used 0–15 extra instructions. The two conditions alternated order and used independent cache keys.</p></div>'+
+ '<p class="explain">The paired bootstrap interval for total time saved was '+fmt(hint.low_pct,1)+'–'+fmt(hint.high_pct,1)+'%. It reflects variability over these synthetic files. Editing a file or losing its cache entry can require another full read.</p>'+
+ title("Same twelve files on the 8-bit service","262,144-token setting")+'<div class="panel"><p>With the hint, first follow-up hits rose from '+d.large[0].hits+' to '+d.large[1].hits+' and total time fell by '+fmt(d.large[1].saving_pct,1)+'%. Both conditions returned every ticket correctly.</p>'+bars([["Usual caching",d.large[0].total_s,false],["File hint",d.large[1].total_s,true]]," s",2)+'</div>';
+}
+function chat(){
+ const main=d.chats.find(r=>r.profile===d.primary);
+ $("#content").innerHTML=title("Everyday messages","30 requests per setting")+grid([card("Overall rate",fmt(main.overall,1)+" tok/s","All generated tokens divided by summed request time."),card("Median first text",fmt(main.first_ms,1)+" ms","The model was already loaded. No prompt tokens were reused."),card("Natural stops",main.stopped+" / "+main.n,fmt(main.output)+" output tokens in "+fmt(main.seconds,2)+" seconds.")])+
+ '<div class="panel">'+table(["Setting","First text","Overall tok/s","Stream tok/s","Output","Same as Stride"],d.chats.map(r=>[names[r.profile],fmt(r.first_ms,1)+" ms",fmt(r.overall,1),fmt(r.streaming,1),fmt(r.output),r.identical+"/30"]),names[d.primary])+'</div>'+
+ '<p class="explain">Sampling can produce different words and lengths with the same seed. Overall rates compare these workloads. They do not show a time saving for an identical answer.</p>'+title("Short correctness checks","30 questions × two seeds")+'<div class="panel">'+table(["Setting","Passed","Same verdict as FA2","Identical text"],d.quality.map(r=>[names[r.profile],r.correct+"/60",r.agreed+"/60",r.identical+"/60"]),names[d.primary])+'<p class="explain">These are short, automatically graded tasks. They give limited evidence about quality on long documents. All profiles use Sprint’s approximate output layer with normal block verification.</p></div>';
+}
+for(const b of document.querySelectorAll("nav button"))b.onclick=()=>{for(const other of document.querySelectorAll("nav button"))other.setAttribute("aria-pressed",String(other===b));({context,reuse,chat})[b.dataset.tab]()};
+context();
+</script>
+</html>

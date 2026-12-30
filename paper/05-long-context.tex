@@ -1,0 +1,220 @@
+% Local Inference Notes. Companion files are windows.tex and the replay archive.
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{mathptmx}
+\usepackage{microtype}
+\usepackage[a4paper,hmargin=29mm,top=26mm,bottom=26mm,headheight=14pt,headsep=15pt]{geometry}
+\usepackage{booktabs}
+\usepackage[font=small,labelfont=bf,labelsep=period]{caption}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={When can the second question skip the file?},
+ pdfauthor={ch55secake},pdfsubject={Long inputs and prefix caching on one 12 GiB GPU}}
+\pdfinfoomitdate=1
+\pdftrailerid{}
+\input{glyphtounicode}
+\pdfgentounicode=1
+\input{windows}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\itshape Local Inference Notes}
+\fancyhead[R]{\small\itshape Reusing long inputs}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\newtheorem{prop}{Proposition}
+\setlength{\parindent}{1.35em}
+\linespread{1.045}
+\setlength{\emergencystretch}{1.25em}
+\renewcommand{\arraystretch}{1.18}
+\setlength{\textfloatsep}{14pt plus 2pt minus 2pt}
+\setlength{\intextsep}{12pt plus 2pt minus 2pt}
+\raggedbottom
+\title{\vspace{-1.1cm}\LARGE\bfseries When can the second question skip the file?}
+\author{ch55secake}
+\date{\normalsize 30 December 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+A long context window solves a capacity problem. Its usefulness in conversation depends on the time to read an input, the cost of generating each token, and how much of the first read survives a change of question. We study these quantities on one 12\,GiB RTX 3060 running Qwen3.5-4B through vLLM. With a BF16 attention cache, a 130,048-token input took 98.36 seconds to first text. Two other questions reached first text in about 401 milliseconds. In a separate control with identical output, using different attention kernels for prompt processing and short queries raised streaming throughput from 130 to 266 tokens/s at 32,905 input tokens. On twelve new files, a hint about where to save a recurrent state increased first follow-up cache hits from two to twelve. Total time for both questions fell from 66.00 to 37.51 seconds. All 48 ticket numbers were correct. We distinguish these tests from the harder problem of judging long answers.
+\end{abstract}
+
+\section{What the user waits for}
+
+Consider an engineer who pastes a deployment log, asks for a ticket number, and then asks about a different release. The two answers are short. Reading the file twice may dominate the cost. A benchmark that starts after the first generated token will miss most of the difference.
+
+We use three clocks. Let $F$ denote the time from the start of a warm HTTP request to its first non-whitespace text, $E$ the time to finish the stream, and $t_i$ the arrival time of chunk $i$ with cumulative token count $n_i$. On a collection of requests we report
+\[
+ R_{\rm all}=\frac{\sum n_{\rm last}}{\sum E}, \qquad
+ R_{\rm stream}=\frac{\sum(n_{\rm last}-n_1)}
+                         {\sum(t_{\rm last}-t_1)} .
+\]
+A chunk may contain several tokens. We exclude the entire first chunk in the second rate. Server prefill time comes from the change in vLLM's request-level prefill counter. We add the measured cost of the extra question-length query in the paired experiment. Reading a local file, generating test fixtures and starting the model are outside the request timers.
+
+\paragraph{Scope.}
+We run one active request on a warm, private, loopback service. The checkpoint and active cache reside on the GPU. We use an AWQ checkpoint of Qwen3.5-4B~\cite{checkpoint} with the Sprint scorer from the previous note~\cite{scorer}. It ranks candidates with a four-bit projection and rescores the leading 64 with the original weights. This approximation can change the distribution. In every timed condition we retain block verification of draft proposals~\cite{block}. We disable thinking and relaxed verification.
+
+\section{Which part of attention should change?}
+
+The starting service allowed 4096 tokens shared by prompt and reply. We first raised the limit to 131,072, increased the GPU memory budget and enabled prefix caching. The model's published limit is larger still~\cite{qwen}. We test capacity with requests near the configured limit. The long prompts contain synthetic deployment logs with six-digit release tickets inserted near 5, 50 and 95 percent of the records.
+
+The three single-backend trials exposed a trade-off. At 32,768 tokens, FlashAttention 2 reached first text in 14.13 seconds and Triton took 17.71. Yet the subsequent writing samples streamed at 67.9 and 118.7 tokens/s respectively. FlashInfer took 14.01 seconds and then streamed at 128.9 tokens/s. Its short-message workload ran at 173.7 tokens/s overall. The same workload on the short original service ran at 203.6 tokens/s.
+
+We implemented a private vLLM attention backend with one BF16 paged cache. Triton owns the page layout, metadata and updates. For a query of at most nine tokens, including speculative verification, the backend uses the Triton path. For longer causal queries it passes views of the same cache to FlashAttention 2. The choice depends on the number of queries in the current step, even when the keys cover an entire book. We restrict dispatch to the tested head geometry, data type and attention features.
+
+\begin{table}[ht]
+\centering\small
+\caption{Time to first text and streaming rate. The first four numeric columns after the input describe the mixed service with finer cache matching. Reuse is the smaller hit of two follow-ups. Next is their median first text. The final columns measure a writing task on the cached file.}
+\label{read}
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+Input & Prefill (s) & First (s) & Reuse & Next (ms) & FA2 (tok/s) & Mixed (tok/s)\\
+\midrule
+\ReadingRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+All 18 ticket probes succeeded in each of the two settings in Table~\ref{read}. The first question asks for the middle release. The next two ask separately about the beginning and end. Each file has a new tag to prevent accidental hits from the previous size. The writing prompt adds seven tokens and asks for a 250-word engineering note. It uses temperature 0.7, seed 359 and a 512-token budget. One mixed sample reached this cap at 65,536 tokens. The two columns include different sampled prose. They describe experienced speeds and cannot by themselves isolate a kernel effect.
+
+\subsection{A control with exactly the same answer}
+
+We held the scheduler, memory budget, output scorer and cache policy fixed and changed just the attention backend. We placed the same two paragraphs at the end of each input and requested an exact transcription. Each condition returned the same 123 tokens at temperature zero. Both servers used five request slots, a memory fraction of 0.88 and the default page matching. Only one request ran at a time. At each length the first pass used widths four then three, and the second reversed the order.
+
+\begin{table}[ht]
+\centering\small
+\caption{Exact transcription. Streaming rates pool two runs. Times are for the second pass, including first text, with the input already present. The factor compares streaming rates.}
+\label{copy}
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+Input & Drafts & FA2 (tok/s) & Mixed (tok/s) & Factor & FA2 (ms) & Mixed (ms)\\
+\midrule
+\CopyRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+At 32,905 tokens with four proposals, the cached request took 1.057 seconds on FA2 and 0.602 on the mixed backend. Both passes of the latter streamed faster than either FA2 pass. At 166 tokens the difference shrank to about one percent. Transcription can accept more draft tokens per verification round than original prose. The comparison establishes a gain for fixed output under this particular workload.
+
+\paragraph{Tuning only the verification launch.}
+We replayed a single layer on a randomly permuted BF16 cache with CUDA graphs. The 234 timing records include repeats of the original kernel. With five queries and 32,768 keys, a 32-row tile, a 64-token key tile and 32 reduction segments reduced the median launch time from 526 to 432 microseconds. At 1536 keys the same choice raised it from 37 to 42 microseconds. The full model also has recurrent layers, a draft model and a vocabulary projection. The experimental service reached 274.3 tokens/s on the 32,905-token transcription and 205.0 tokens/s on short chat. Some shorter writing samples slowed. We kept the simpler mixed backend.
+
+\section{Why an unchanged file can be expensive}
+
+For ordinary prefix caching, identical starting tokens can avoid recomputing part of the prompt~\cite{prefix}. The hybrid model used here also needs a recurrent state at the proposed point of resumption~\cite{hybrid}. Its state after the first question includes the words of that question. If the next question differs, this state may already be too late.
+
+Let $P$ be a file and $q_1,q_2$ the variable suffixes. Let $c$ be the length of the longest common token prefix of the complete templated requests, and let $\mathcal S$ contain the positions where all required cache state is available. A valid starting offset $r$ obeys
+\[
+             r \leq \max\left(\{0\}\cup\{s\in\mathcal S:s\le c\}\right).
+\]
+Finer hashing can locate a shared prefix without ensuring that a state exists at that point on the first follow-up. Later queries can benefit once the engine has seen the divergence.
+
+\paragraph{A write hint.}
+The client reads the file once and counts the changing question through the local tokenizer endpoint. Let $L$ be the templated request length, and $h$ equal $L$ minus that count and two margin tokens. The scheduler considers a checkpoint at $576\lfloor h/576\rfloor$, a physical page boundary in this BF16 configuration. If the usual last 64-token checkpoint already falls at or before $h$, we leave it alone. We skip the hint on resumed requests, existing boundaries, divergence and external cache transfers. We leave the blocks and the number of matched tokens returned by the lookup unchanged. An imprecise estimate of the file boundary can only request a different place to store state. The engine still checks the prefix on the next read.
+
+\begin{table}[ht]
+\centering\small
+\caption{Development experiment. Each of twelve files generated five questions. Hits refer to the first different question. The two time columns are median times to first text for the first and second follow-ups. Edited hits count reuse after a release ticket changed.}
+\label{development}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Rule & Hits & Next (ms) & Later (ms) & Edited hits & Correct of 60\\
+\midrule
+\BranchRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+The development set crossed four input lengths around page boundaries with three first-question lengths. Each sequence asked for a middle ticket, an early ticket, a late ticket, a changed middle ticket in an edited file, and the old ticket after restoring the original. The partial-boundary variant used the 64-token match unit. The next variant used a physical page and required a full page of space after the checkpoint. The final rule removed that restriction and retained an adequate existing tail. These tests informed the choice of rule. Table~\ref{development} includes a change in cache settings as well as in the algorithm.
+
+\section{An isolated experiment on new files}
+
+We fixed the final rule, drew twelve new target lengths uniformly from 4096 through 12,288 tokens and varied the first question with zero to fifteen extra instructions. We used one service with 64-token matching and the shared-state feature enabled throughout. We alternated which condition came first. Each file and condition received its own cache salt. The file, question, seed, sampling settings and answer key within each pair were identical. The trace verifier checks that the first request in every arm started with zero cached tokens.
+
+\begin{table}[ht]
+\centering\small
+\caption{Only the client hint varies. Hits count the twelve second requests. The latency columns report medians. Elapsed time sums all 24 requests per arm and includes the extra tokenizer call when enabled.}
+\label{paired}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Setting & Hits & First (ms) & Next (ms) & Elapsed (s) & Correct of 24\\
+\midrule
+\FollowRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+Let $E_{ia}$ be the summed elapsed time for both requests on file $i$ under condition $a$. The saving $1-\sum_i E_{i,\mathrm{hint}}/\sum_i E_{i,\mathrm{usual}}$ was 43.2\%. A percentile bootstrap over 10,000 resamples of whole file pairs gave a 95\% interval of 36.6--46.6\%. The interval describes sensitivity to the sampled files. It does not cover different models, servers or file distributions.
+
+\begin{table}[ht]
+\centering\small
+\caption{First follow-up by file. Length is the input size with the short reference question. Extra counts instructions appended to the first request. Order denotes the arm run first. Reuse reports tokens read from cache with the hint.}
+\label{individual}
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+File & Length & Extra & Order & Usual (ms) & Hint (ms) & Reuse\\
+\midrule
+\FileRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+The two files for which automatic reuse already worked are informative. Their second requests cost about two additional milliseconds with the hint. A deployment dominated by such cases has little to gain. The largest benefits came from avoiding a second read of several thousand tokens.
+
+\subsection{A source-code example}
+
+We concatenated 18 Python files from this repository (94,117 bytes). Nine independent questions asked for exact values or names, each with a 28-token budget. The first prompt contained 26,806 tokens. The ordinary FA2 service reached first text in 11.01 seconds. The mixed service with the final checkpoint rule took 11.07 seconds. For the other eight questions the median delays were 210.5 and 162.5 milliseconds. The client reported these times from the generation request. Whole sessions, including the client and any extra tokenizer calls, took 14.07 and 13.11 seconds.
+
+Both settings returned seven required answers as standalone lines and stopped naturally on those seven. One response included extra explanation, and another reached the token limit before finishing. The two systems also differ in their backends and match units, so this example illustrates the complete settings. Table~\ref{paired} isolates the hint itself.
+
+\section{How much does ordinary chat change?}
+
+We used 30 existing messages with fixed seeds, temperature 0.7, four proposals and a 1536-token output cap. Each input was new to the cache. All 30 answers stopped naturally under each of the original and mixed settings. The mixed service generated longer replies in aggregate. Despite a somewhat higher token rate, its 30 requests took more time in total.
+
+\begin{table}[ht]
+\centering\small
+\caption{Warm single-stream chat. Rate includes the wait for the first token. Same counts exact text matches against the 4096-token service, over 30 answers. First gives the median delay to visible text.}
+\label{daily}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Service & Output & Time (s) & Rate (tok/s) & First (ms) & Same\\
+\midrule
+\EverydayRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+On a separate set of 30 short questions at two seeds, FA2 and the mixed backend each passed 37 of 60 automatic checks. All pass and fail decisions agreed and 56 replies were textually identical. These small checks cannot establish unchanged accuracy for general conversation or long-range reasoning. Exact ticket retrieval is also substantially easier than summarizing a large source tree.
+
+\section{Capacity and reproducibility}
+
+The BF16 service allocated capacity for 149,653 tokens under the engine's accounting. We set the limit to 131,072 including the reply. During the long-input sweep the device reported a peak 11,369\,MiB used and a minimum 554\,MiB free at half-second sampling intervals. A second simultaneous request of similar length would exceed the measured capacity. Eviction can remove a useful prefix even in sequential use.
+
+\paragraph{A lower-precision cache.}
+With per-token, per-head INT8 keys and values, the same GPU accommodated a configured limit of 262,144 tokens. On the first 260,096-token request, first text took 558.15 seconds. Two more questions each reused 259,200 tokens and took 3.61 seconds at the median. All three tickets were correct. A separate note streamed at 35.9 tokens/s and reached its shorter 192-token cap. This run used Triton for prefill and generation, a 2304-token chunk limit, and 1152-token physical pages. Precision, kernel and scheduling all differ from the BF16 run. We do not attribute the measured times to precision alone.
+\paragraph{One layer at a time.}
+A second INT8 setup retained the compressed cache and expanded a single attention layer into reusable BF16 storage for long prompt chunks. For each head we gather the logical page sequence, multiply the signed values by their per-token scales in FP32 and round to BF16. We use FlashAttention 2 on that temporary view and return to the compressed Triton path for short queries. A separate GPU test checked 36 combinations of layouts, keys and values, full pages and partial tails against a direct gather and conversion. All values matched, and unused slots remained unchanged.
+
+On the same 260,096-token input, the revised service reached first text in 314.61 seconds, a reduction of 43.6\%. The next two questions each reused 260,032 tokens with a median 833 milliseconds to first text. All three tickets were correct. The writing sample streamed at 36.9 tokens/s and reached the same 192-token cap. Peak usage was 11,417\,MiB. These two runs also differ in cache matching, capture slots and memory budget. We report a whole-service comparison from a single trial per setting. The shorter source bundle gave a median of 261 milliseconds after its first request. Repeating the twelve file pairs on the revised INT8 service raised the number of first follow-up hits from four to twelve and reduced elapsed time from 59.85 to 39.33 seconds. All 48 answers were correct. We prefer the BF16 configuration when the input fits.
+
+We used vLLM 0.36.0, an RTX 3060 with 12\,GiB of memory and a Ryzen 5 3600 host with 16\,GiB of RAM. The server ran in a memory-limited scope with swap disabled for that scope. Each instrumented request checked the request-count delta and verified that the engine reported as many verified tokens as draft proposals. This detects overlapping work and some accounting errors. The software relies on private interfaces whose signatures can change between releases.
+
+Run \texttt{python3 -SB scripts/verify.py} in the source archive to replay the tables, tests and figures without a model. The \texttt{context} directory includes the service builder, comparison profiles, workload generators, response traces and timing calculations. A separate offline explorer allows inspection of each input size and the individual paired results.
+
+\paragraph{Acknowledgment.}
+Codex assisted with implementation, experiments, analysis and writing.
+
+\begingroup\small
+\begin{thebibliography}{7}
+\setlength{\itemsep}{1.2pt}\setlength{\parskip}{0pt}
+\bibitem{checkpoint} cyankiwi. \href{https://huggingface.co/cyankiwi/Qwen3.5-4B-AWQ-4bit}{Qwen3.5-4B-AWQ-4bit}. Hugging Face, revision \texttt{d3e78b50c727}.
+\bibitem{scorer} ch55secake. Two costs of vocabulary scoring in speculative decoding. \textit{Local Inference Notes}, 4, 2026.
+\bibitem{block} Z. Sun et al. \href{https://arxiv.org/abs/2403.10444}{Block verification accelerates speculative decoding}. arXiv:2403.10444.
+\bibitem{qwen} Qwen Team. \href{https://huggingface.co/Qwen/Qwen3.5-4B}{Qwen3.5-4B}. Model card.
+\bibitem{prefix} vLLM contributors. \href{https://docs.vllm.ai/en/latest/features/automatic_prefix_caching/}{Automatic prefix caching}. vLLM documentation.
+\bibitem{hybrid} vLLM contributors. \href{https://docs.vllm.ai/en/latest/design/hybrid_kv_cache_manager/}{Hybrid KV cache manager}. vLLM design documentation.
+\end{thebibliography}
+\endgroup
+\end{document}
