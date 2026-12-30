@@ -122,10 +122,27 @@ def stage_checks(tmp):
     history = ROOT / "provenance"
     combined = tmp / "combined"
     run("lookup/stage_lookup.py", combined, "--sampling")
-    same(combined / "SHA256SUMS", history / "combined.sha256")
+    source = (history / "combined.sha256").read_text().splitlines()
+    assert len(source) == 22
+    git = shutil.which("git")
+    if git:
+        subprocess.run(
+            [git, "apply", "--no-index", str(history / "before-copy.patch")],
+            cwd=combined,
+            check=True,
+        )
+    assert [s.split("  ", 1)[1] for s in source] == [
+        s.split("  ", 1)[1] for s in (combined / "SHA256SUMS").read_text().splitlines()
+    ]
+    for line in source:
+        digest, name = line.split("  ", 1)
+        if name == "terminal.py" and not git:
+            continue
+        assert (combined / name).resolve().is_relative_to(combined.resolve())
+        assert hashlib.sha256((combined / name).read_bytes()).hexdigest() == digest
     # The older measurement predates support for custom widths. Restore the
     # exact source in this temporary directory only. No staged code is run.
-    if not shutil.which("git"):
+    if not git:
         print("Git unavailable. Skipping the historical source patch.", flush=True)
         return
     first = tmp / "first"
@@ -144,8 +161,43 @@ def stage_checks(tmp):
     print("The original and combined stages match their recorded sources.", flush=True)
 
 
+def terminal_receipt():
+    path = ROOT / "vocabulary/data/lengths/terminal.json"
+    rows = json.loads(path.read_text())
+    assert [(r["mode"], r["width"], r["inserted"]) for r in rows] == [
+        ("chat", 4, 0),
+        ("edit", 6, 2),
+        ("edit", 8, 2),
+        ("code", 4, 0),
+        ("chat", 4, 0),
+    ]
+    assert rows[0]["reply"] == rows[-1]["reply"] == "Apple"
+    assert rows[1]["reply"] == rows[2]["reply"] == "def size(n=12):\n    return n"
+    assert rows[3]["reply"] == "`count = 12`"
+    for r in rows:
+        name = "english+input" if r["mode"] == "edit" else "english"
+        assert r["report"].endswith(f"{name} with {r['width']} drafts, finish stop")
+
+
+def serial_followups(tmp):
+    def compare(folder, program, sheets, *args, prefix=""):
+        dest = tmp / (prefix + program)
+        dest.mkdir()
+        print(run(f"{folder}/{program}.py", "--out", dest, *args).strip(), flush=True)
+        for sheet in sheets.split():
+            name = prefix + sheet + ".csv"
+            same(dest / name, ROOT / folder / name)
+
+    common = "summary paired cohorts gpu "
+    compare("lookup", "results", common + "rounds choice")
+    compare("lookup", "factors", "factors")
+    compare("sampling", "assess", common + "repetition")
+
+
 def build_checks(tmp):
     import test_console
+
+    terminal_receipt()
 
     stage_checks(tmp)
     out = tmp / "chat.zip"
@@ -166,12 +218,12 @@ def build_checks(tmp):
         )
         prefix = f"prompt-{mode}/"
         with ZipFile(target) as z:
-            assert len(z.namelist()) == 17
+            assert len(z.namelist()) == 19
             for name in z.namelist():
                 assert name.startswith(prefix) and ".." not in Path(name).parts
                 assert Path(name).suffix not in BLOCKED
             manifest = z.read(prefix + "SHA256SUMS").decode().splitlines()
-            assert len(manifest) == 16
+            assert len(manifest) == 18
             for line in manifest:
                 digest, rel = line.split("  ", 1)
                 assert hashlib.sha256(z.read(prefix + rel)).hexdigest() == digest
@@ -240,10 +292,13 @@ def build_checks(tmp):
     run("-m", "unittest", "test_lookup", folder=ROOT / "lookup")
     run("-m", "unittest", "test_sampling", folder=ROOT / "sampling")
     run("-m", "unittest", "test_stage", folder=ROOT / "dflash")
+    run("lookup/transfer.py")
+    run("explorer/blocks.py")
     run("lookup/simulations.py", "--out", tmp)
     for sheet in ("screen.csv", "screen_cases.jsonl"):
         same(tmp / sheet, ROOT / "lookup" / sheet)
     print("Copy proposals, source edits and request isolation passed.", flush=True)
+    serial_followups(tmp)
     run("residency/analyse.py", "--out", tmp)
     for sheet in ("controls.csv", "idle.csv"):
         same(tmp / sheet, ROOT / "residency" / sheet)
@@ -258,6 +313,8 @@ def build_checks(tmp):
     same(page, ROOT / "explorer.html")
     run("explorer/figure.py", "--out", tmp / "edits.svg")
     same(tmp / "edits.svg", ROOT / "explorer/edits.svg")
+    run("explorer/figure.py", "--copy", "--out", tmp / "copy.svg")
+    same(tmp / "copy.svg", ROOT / "explorer/copy.svg")
     for script, name in [
         ("tables", "01-prompt-vocabulary"),
         ("clients", "02-command-latency"),

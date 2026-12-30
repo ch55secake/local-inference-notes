@@ -1,0 +1,37 @@
+{
+  "engine_s": 959.668,
+  "prime_s": 9.122,
+  "arms": [
+    "english@4",
+    "english@6",
+    "english+input@6",
+    "english+input@8"
+  ],
+  "width": 4,
+  "captured_widths": [
+    8,
+    6,
+    4
+  ],
+  "footprint_after_prime": {
+    "free_mib": 468,
+    "device_mib": 11922,
+    "peak_allocated_mib": 4499.98,
+    "peak_reserved_mib": 4640.0
+  },
+  "max_model_len": 1536,
+  "max_num_seqs": 3,
+  "allocator_fraction": 0.415,
+  "groups": [
+    "new-edits",
+    "edits",
+    "last"
+  ],
+  "repeats": 2,
+  "rows": 40960,
+  "kv_mib": 656,
+  "serial": true,
+  "verifier": "block",
+  "draft_temperature_scale": 0.8,
+  "seed": 17
+}

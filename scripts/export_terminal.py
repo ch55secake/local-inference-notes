@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import os
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -41,8 +42,21 @@ def assemble(folder, name):
         "swift/rake_swift/SOURCES.md",
     ]
     bundle = {n: (folder / n).read_bytes() for n in names}
+    bundle["selector.py"] = (ROOT / "lookup/selector.py").read_bytes()
+    bundle["rake_align.py"] = (ROOT / "rtx3060/rake_align.py").read_bytes()
     bundle["console.sh"] = launcher()
-    bundle["README.md"] = (V / "TERMINAL.md").read_bytes()
+    # References outside the standalone ZIP remain identifiable as source paths.
+    guide = (V / "TERMINAL.md").read_text()
+
+    def source_path(link):
+        label, name = link.groups()
+        path = (V / name).resolve()
+        assert path.is_file()
+        return f"{label} (`{path.relative_to(ROOT)}` in the source archive)"
+
+    bundle["README.md"] = re.sub(
+        r"\[([^]]+)\]\((?!https?://)([^)]+)\)", source_path, guide
+    ).encode()
     bundle["list.txt"] = (name + "\n").encode()
     bundle["SHA256SUMS"] = "".join(
         f"{hashlib.sha256(bundle[k]).hexdigest()}  {k}\n" for k in sorted(bundle)

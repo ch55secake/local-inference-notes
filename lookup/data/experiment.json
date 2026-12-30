@@ -1,0 +1,31 @@
+{
+  "prime_s": 64.192,
+  "arms": [
+    "english@4",
+    "english+input@8",
+    "native@8",
+    "weighted@8"
+  ],
+  "groups": [
+    "unseen",
+    "new-edits",
+    "edits",
+    "last"
+  ],
+  "repeats": 2,
+  "native_min": 1,
+  "native_max": 5,
+  "alignment_window": 12,
+  "gaps": false,
+  "max_model_len": 1536,
+  "serial": true,
+  "verifier": "block",
+  "target": "Sprint 4B W4 top64",
+  "shares_engine": "lengths",
+  "footprint_after_prime": {
+    "free_mib": 406,
+    "device_mib": 11922,
+    "peak_allocated_mib": 4530.52,
+    "peak_reserved_mib": 4702.0
+  }
+}

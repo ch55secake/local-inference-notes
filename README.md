@@ -4,11 +4,21 @@
 
 [Code editing](pdf/01-prompt-vocabulary.pdf) · [Command latency](pdf/02-command-latency.pdf) · [Explore the traces](explorer.html) · [Replay](#replay-on-a-laptop) · [Use the client](#on-the-gpu-host) · [Check model fit](hardware/README.md)
 
+## When the answer is already in the prompt
+
+To change one line in a function, a coding assistant can spend most of its time reproducing the lines that stay the same. We let the GPU look for a matching stretch of source and propose the next eight tokens. Qwen checked the proposal and made the final decision at each position.
+
+[![Elapsed time over two passes through 24 functions. Neural drafting took 52.06 seconds with four proposals and 35.42 with eight and prompt adaptation. Native lookup took 27.75 seconds and weighted lookup took 27.21.](explorer/copy.svg)](lookup/README.md)
+
+On 24 new functions, **vLLM's built-in lookup saved 21.6%** against the eight-token neural draft. Our weighted lookup saved **23.2%**. The difference between the two copy rules was inconclusive. All four settings generated the same 13,354 tokens over two passes. The model got 17 of the 24 edits exactly right. It missed five of the six renames.
+
+[Watch 72 become 54](explorer.html#copy/1/118) · [Inspect a failed rename](explorer.html#copy/2) · [Why copying helped](lookup/README.md#which-part-got-faster) · [Try the terminal](vocabulary/TERMINAL.md#copy-a-likely-continuation-for-edits)
+
 ## A missing token can end a draft
 
 When Qwen rewrites a Python function, the input already contains many names and symbols it will need. Letting the draft model propose those tokens reduced total time on 24 edits by **19.3%**. Changing its fixed list as well saved **19.7%**. Every answer stayed identical, including the six incorrect edits.
 
-[![A comparison of four draft lists on the same 24 edits. Total time fell from 19.78 to 15.88 seconds.](explorer/edits.svg)](vocabulary/README.md)
+The [four-list comparison](explorer/edits.svg) holds the number of proposals fixed. In a [separate test on those same edits](vocabulary/LENGTHS.md), using the input and proposing eight tokens saved 27.2% against the existing six-token edit setting.
 
 For [new code](explorer.html#code/1), switching to a list derived from model output saved **14.3%** on 12 prompts. Five pairs reached their length cap. For [everyday messages](explorer.html#messages/1), the timing difference was inconclusive. These results use one in-process engine. The installed chat client is a separate HTTP control.
 
@@ -19,7 +29,8 @@ For [new code](explorer.html#code/1), switching to a list derived from model out
 | Workload | Setting tested | Observed result |
 |---|---|---|
 | Everyday messages | Sprint 4B, normal verification, four drafts | [202.7 tok/s including the wait](rtx3060/qwen35/stride/README.md#ordinary-chat) over 30 naturally stopped replies. Median first text was 33.8 ms. |
-| Return an edited function | Greedy, instruction last, six drafts on the installed client | [24/24 faster](vocabulary/README.md#independent-http-control) than four on a warm repeat. Every reply stayed identical. 18/24 edits were exact. |
+| Edit an existing function | [Foreground terminal](vocabulary/TERMINAL.md), `--interactive --copy native` | [481 tok/s overall](lookup/README.md) on the new edits. Use `:edit` and a specific instruction. Inspect the diff before applying. |
+| Edit through the installed HTTP client | Greedy, instruction last, six drafts with `--edit` | [24/24 faster](vocabulary/README.md#independent-http-control) than four on a warm repeat. Every reply stayed identical. 18/24 edits were exact. |
 | A longer input | Time prefill separately | [1,024 input tokens](rtx3060/qwen35/stride/README.md#time-to-first-text) took 330 ms of prefill and 340 ms to first text. Four thousand took 1.31 s and 1.32 s. |
 | First request after startup | Wait for all readiness probes | [The first normal request](rtx3060/qwen35/warm/README.md#where-the-33-seconds-went) once waited 14.28 seconds. The repeat waited 34 ms. Priming moves that work into startup. |
 | Qwen4 | Check the complete footprint | [Seven Qwen4 releases](hardware/README.md) need at least 14.60 GiB for the language weights alone, even after separating the lookup tables. Extra system RAM leaves the 12 GiB GPU limit in place. |
@@ -66,7 +77,10 @@ On the [28 longer messages](client/open_cases.csv), keeping Python open got the 
 
 | Question | Evidence |
 |---|---|
+| Can we propose unchanged code directly from the input? | [Source lookup](lookup/README.md) · [24 new edits](lookup/tasks.json) · [Time by component](lookup/factors.csv) |
+| Should chat proposals be cooler? | [Keep the default](sampling/README.md#results) · [48 pairs of answers](explorer.html#proposals/1) · [30 short challenges at two seeds](sampling/paired.csv) |
 | Can the draft use the identifiers in the input? | [Vocabulary and block endings](vocabulary/README.md) · [Fresh prompts](vocabulary/fresh.json) |
+| Does a longer proposal help a neural draft? | [Six versus eight](vocabulary/LENGTHS.md) · [Try it](vocabulary/TERMINAL.md) |
 | How much of the delay comes from the command? | [Python and Go](client/README.md) · [Matched command timings](client/paired.csv) |
 | How many tokens should the model propose? | [Draft length and instruction placement](rtx3060/qwen35/stride/README.md) · [33 runs](rtx3060/qwen35/stride/REPLAY.md) |
 | Can we make first use predictable? | [Warmup and the 4B projection](rtx3060/qwen35/warm/README.md) · [Timing data](rtx3060/qwen35/warm/requests.csv) |

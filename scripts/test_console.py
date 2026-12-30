@@ -11,18 +11,34 @@ import sys
 CLI = r"""
 import sys
 from types import SimpleNamespace as Obj
+import selector
 import terminal
 called = []
+def compatible(engine):
+    class Draft:
+        def propose(self, batch):
+            raise AssertionError("copy hook missing")
+    target=Draft()
+    engine.target=target
+    return target,{k:lambda batch,method=k,**kw: method for k in selector.COPY}
+selector.compatible=compatible
 def start(widths):
     assert widths == [8, 6, 4]
     print("Stub engine loaded.")
-    engine = Obj(get_tokenizer=lambda:None, vllm_config=Obj(model_config=Obj(max_model_len=1536)))
+    engine = Obj(get_tokenizer=lambda:None, vllm_config=Obj(model_config=Obj(max_model_len=1536)),
+                 has_unfinished_requests=lambda:False)
     return engine, Obj(options={open("list.txt").read().strip():None})
 def measure(engine, bank, number, row, arm, k, emit):
     assert not called or number > called[-1]
     called.append(number)
     assert row["temperature"] == (0.7 if row["group"] == "chat" else 0)
-    assert (row["group"]=="edit") == arm.endswith("+input")
+    assert (row["group"]=="edit") == (arm.endswith("+input") or arm in selector.COPY)
+    if arm in selector.COPY:
+        assert k==8 and row["temperature"]==0
+        assert bank.apply(arm,[7,7])==0
+        assert engine.target.propose(Obj(num_reqs=1),num_speculative_tokens=k)==arm
+    elif hasattr(engine,"target"):
+        assert "propose" not in vars(engine.target)
     assert row["cap"] <= 1536 - k - 2
     text = row["group"] + " " + str(k)
     emit(text[:1])
@@ -91,6 +107,29 @@ def check_stream(app):
     assert result.stderr.count("finish stop") == 4
     result = call("def size(): return 1\n", "--edit", "Change 1 to 2.", "--drafts", "6")
     assert result.returncode == 0 and result.stdout == "edit 6\n"
+    for policy in ("weighted", "native"):
+        result = call(
+            "hello\n:edit change the default\nx = 8\n:end\n:code one\nlast\n:quit\n",
+            "--interactive",
+            "--copy",
+            policy,
+        )
+        assert result.returncode == 0, result.stderr
+        assert result.stdout == "chat 4\nedit 8\ncode 4\nchat 4\n"
+        assert result.stderr.count(f"{policy} with 8 drafts") == 1
+        result = call("x = 1\n", "--edit", "Change 1 to 2.", "--copy", policy)
+        assert result.returncode == 0, result.stderr
+        assert (
+            result.stdout == "edit 8\n" and f"{policy} with 8 drafts" in result.stderr
+        )
+    for args in (
+        ("--code",),
+        (),
+        ("--edit", "change", "--drafts", "6"),
+        ("--edit", "change", "--max-tokens", "1"),
+    ):
+        result = call("x\n", "--copy", "weighted", *args)
+        assert result.returncode != 0 and "Stub engine" not in result.stderr
     empty = call(" ", "--code")
     assert empty.returncode != 0 and "Stub engine" not in empty.stderr
 

@@ -21,6 +21,35 @@ The standard library is sufficient to replay the design from the root of this re
 ```sh
 python3 -SB sampling/writing.py
 (cd sampling && python3 -SB -m unittest test_sampling)
+python3 -SB sampling/assess.py
 ```
 
 Pass `--sampling` to `python3 -SB lookup/stage_lookup.py /path/to/fresh-stage` for this optional third phase of the [combined GPU experiment](../lookup/README.md#reproduce). Run only on the [prepared Linux host](../vocabulary/REPLAY.md#live-in-process-engine). Each request requires a single idle in-process engine. The program resets the scale between requests and refuses to run with a copy hook or relaxed verifier active. No settings persist in the installed server.
+
+## Results
+
+**Keep the 0.8 multiplier.** The default won the pilot. The best alternative, 0.65, also lost on the held-out requests. Every writing reply changed with the new multiplier despite pairing seeds and keeping the target temperature fixed.
+
+| Pilot scale | Draft temperature | Tokens per round after prefill | Overall tok/s |
+|---|---:|---:|---:|
+| 0.50 | 0.350 | 2.424 | 190.0 |
+| 0.65 | 0.455 | 2.487 | 195.9 |
+| 0.80 | 0.560 | 2.558 | 201.7 |
+| 1.00 | 0.700 | 2.474 | 194.7 |
+
+| Confirmation on 24 messages with two seeds | Default | Alternative |
+|---|---:|---:|
+| Overall tok/s | 211.5 | 206.8 |
+| Streaming tok/s | 213.8 | 209.2 |
+| Median first text | 28.4 ms | 28.6 ms |
+| Total elapsed | 118.95 s | 115.41 s |
+| Tokens | 25,158 | 23,870 |
+| Natural stops | 38/48 | 39/48 |
+| Replies above 10% repeated 12-word spans | 2/48 | 1/48 |
+| Short checks exact, separate panel | 36/60 | 36/60 |
+
+The alternative produced 1,288 fewer tokens, so its lower total duration is misleading. Its overall rate fell **2.21%** (95% paired interval −4.02 to −0.38%). It finished sooner in 24 of 48 pairs. In the 37 pairs where both replies stopped naturally, the default and alternative delivered 202.3 and 199.1 tok/s. The short checks changed six replies but no pass decisions. The wording and factual quality of the writing remain ungraded.
+
+The [creative prompt](../explorer.html#proposals/23) accounts for all three highly repetitive answers. Dropping both seeds for that prompt left rates of 208.5 and 205.1 tok/s. The [card monitor](gpu.csv) had one gap of 19.82 seconds overlapping the first pair on message 15. The application recorded every token event. Excluding that prompt at both seeds left 210.9 and 206.3 tok/s. These checks were added after seeing the results. Host load was variable and the study cannot exclude smaller improvements on other requests.
+
+[Compare replies](../explorer.html#proposals/1) · [All requests](data/result.jsonl) · [Pilot digest](data/experiment.json) · [Rates](summary.csv) · [Paired intervals](paired.csv) · [Subsets](cohorts.csv) · [Repetition by reply](repetition.csv)

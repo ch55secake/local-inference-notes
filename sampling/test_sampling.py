@@ -20,6 +20,16 @@ class State:
 
 
 class Tests(unittest.TestCase):
+    def test_sensor_gap(self):
+        from assess import missing_samples
+
+        rows = [
+            {"case": key, "epoch": start, "e2e_ms": 500}
+            for key, start in [("a", 0), ("b", 0.6), ("b", 3.5), ("c", 5)]
+        ]
+        self.assertEqual(missing_samples(rows, [(0,), (1,), (5,), (5.5,)]), {"b"})
+        self.assertFalse(missing_samples(rows, [(0,), (1,), (3,), (5,), (5.5,)]))
+
     def test_repeated(self):
         from assess import repeated
 

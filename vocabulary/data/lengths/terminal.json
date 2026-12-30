@@ -1,0 +1,37 @@
+[
+  {
+    "mode": "chat",
+    "reply": "Apple",
+    "width": 4,
+    "inserted": 0,
+    "report": "55 ms to first text, 2 tokens in 0.064 s, 31.2 tok/s overall, longest text gap 0.0 ms, english with 4 drafts, finish stop"
+  },
+  {
+    "mode": "edit",
+    "reply": "def size(n=12):\n    return n",
+    "width": 6,
+    "inserted": 2,
+    "report": "45 ms to first text, 12 tokens in 0.088 s, 135.7 tok/s overall, longest text gap 14.5 ms, english+input with 6 drafts, finish stop"
+  },
+  {
+    "mode": "edit",
+    "reply": "def size(n=12):\n    return n",
+    "width": 8,
+    "inserted": 2,
+    "report": "55 ms to first text, 12 tokens in 0.104 s, 115.5 tok/s overall, longest text gap 16.4 ms, english+input with 8 drafts, finish stop"
+  },
+  {
+    "mode": "code",
+    "reply": "`count = 12`",
+    "width": 4,
+    "inserted": 0,
+    "report": "779 ms to first text, 8 tokens in 0.802 s, 10.0 tok/s overall, longest text gap 12.1 ms, english with 4 drafts, finish stop"
+  },
+  {
+    "mode": "chat",
+    "reply": "Apple",
+    "width": 4,
+    "inserted": 0,
+    "report": "39 ms to first text, 2 tokens in 0.051 s, 39.6 tok/s overall, longest text gap 0.0 ms, english with 4 drafts, finish stop"
+  }
+]

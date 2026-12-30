@@ -1,0 +1,2 @@
+requests,cases,window_s,samples,largest_gap_s,initial_mib,peak_mib,added_mib,median_c,max_c,median_w,max_w,median_util_pct,median_mhz,thermal_slowdown
+336,84,446.25661,853,19.821,6529,11541,5012,76.12,77.44,159.36,162.09,100,1905,0

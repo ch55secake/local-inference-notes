@@ -177,7 +177,7 @@ footer p{max-width:750px}
 <details class="panel" id="rounds" open hidden>
 <summary>Inside the verifier<span id="round-count"></span></summary>
 <div class="body">
-<p class="how">Move along the identical output to compare the two blocks containing that token. Each chip is one token. A dot marks a space and ↵ marks a line break. An orange token was missing from the draft list, so only the target could supply it.</p>
+<p class="how">Move along the identical output to compare the two blocks containing that token. Each chip is one token. A dot marks a space and ↵ marks a line break. <span id="legend-round"></span></p>
 <div class="scrub"><label for="cursor" id="cursor-label">Token</label><input id="cursor" type="range" min="2" step="1" aria-label="Select an output token"><button id="jump" type="button">Next forced end →</button></div>
 <div id="blocks" aria-live="polite"></div>
 </div></details>
@@ -208,7 +208,7 @@ function stats(){
    both?[dt>=0?"Less time":"More time",Math.abs(dt).toFixed(1)+"%",sec(a.ms)+" → "+sec(b.ms)]:[gain>=0?"Higher rate":"Lower rate",Math.abs(gain).toFixed(1)+"%",Math.round(a.rate)+" → "+Math.round(b.rate)+" tok/s"],
    ["Finished sooner",before+" / "+n,series.labels[1]+" vs. "+series.labels[0].toLowerCase()],
    ["Same answer",matched+" / "+n,"Byte-identical text"],
-   c[0].a.exact!==null?["Exact edits",a.good===b.good?a.good+" / "+n:a.good+" → "+b.good,a.good===b.good?"In each setting":"Out of "+n+" functions"]:["Natural stops",a.stop+" → "+b.stop,"Out of "+n+" prompts"]
+   c[0].a.exact!==null?["Exact edits",a.good===b.good?a.good+" / "+n:a.good+" → "+b.good,a.good===b.good?"In each setting":"Out of "+n+" requests"]:["Natural stops",a.stop+" → "+b.stop,"Out of "+n+" replies"]
  ];
  $("stats").replaceChildren(...stats.map(([label,val,small])=>{const b=make("div","stat");b.append(make("div","caption",label),make("strong","",val),make("p","",small));return b}));
  $("criterion").textContent=mode==="miss"?"Only missed edits":"Only changed answers";
@@ -290,8 +290,13 @@ function selectItem(i){
  if(c.pieces){
     $("round-count").textContent=c.a.steps+" → "+c.b.steps+" rounds";
     $("cursor").max=c.pieces.length;
-    $("cursor").value=forced(c.a)[0] || 2;
-    $("jump").disabled=!forced(c.a).length;
+    const copy=!!c.b.corrected, events=stops(c);
+    $("legend-round").textContent=copy?
+        "Orange marks when a copy needed correction or the neural draft lacked a token. Candidate copies are reconstructed from the prompt and verified prefix.":
+        "An orange token was missing from the draft list, so only the target could supply it.";
+    $("jump").textContent=copy?"Next correction →":"Next forced end →";
+    $("cursor").value=events[0] || 2;
+    $("jump").disabled=!events.length;
     readBlock();
  }
  try{history.replaceState(null,"","#"+series.id+"/"+(i+1))}catch{}
@@ -337,6 +342,13 @@ function forced(row){
    return j>0&&j<edges.length-1&&x-edges[j-1][1]<row.k+1;
  });
 }
+function stops(c){
+ if(!c.b.corrected)return forced(c.a);
+ return Array.from(new Set([...Object.keys(c.a.corrected||{}), ...Object.keys(c.b.corrected)])).map(Number).sort((x,y)=>x-y);
+}
+function tokenText(raw){
+ return raw?raw.replaceAll(" ","·").replaceAll("\n","↵").replaceAll("\t","⇥"):"stop";
+}
 function readBlock(){
  const pos=Number($("cursor").value);
  $("cursor-label").textContent="Token "+num(pos)+" / "+num(current.pieces.length);
@@ -350,22 +362,34 @@ function readBlock(){
     const list=make("div","tokens");
     for(let k=start+1;k<=end;k++){
         const raw=current.pieces[k-1];
-        const val=raw?raw.replaceAll(" ","·").replaceAll("\n","↵").replaceAll("\t","⇥"):"stop";
-        const p=make("span",(row.absent.includes(k)?"absent ":"")+(pos===k?"selected":""),val);
-        p.title="Token "+k+(row.absent.includes(k)?" · excluded from the draft":"");
+        const val=tokenText(raw);
+        const mismatch=row.corrected?.[k]!==undefined;
+        const p=make("span",(mismatch||row.absent.includes(k)?"absent ":"")+(pos===k?"selected":""),val);
+        p.title="Token "+k+(mismatch?" · copy corrected":row.absent.includes(k)?" · excluded from the draft":"");
         list.append(p);
     }
     const missing=row.absent.includes(end);
     const last=j===edges.length-1;
-    const reason=last?(row.stop?"The reply ended.":"The length limit was reached."):n===cap?"The block reached its maximum length.":missing?"A missing token forced this block to end early.":"The block ended early with all tokens available.";
-    card.append(hdr,list,make("p","","Tokens "+(start+1)+(n===1?"":"–"+end)+" · "+n+" of "+cap+" · "+dur(edges[j][0])+" elapsed"),make("p",missing&&n<cap&&!last?"emph":"",reason));
+    const replacement=row.corrected?.[end];
+    const reason=replacement!==undefined?"Replay proposed “"+tokenText(replacement)+"”. Qwen returned “"+tokenText(current.pieces[end-1])+"”.":
+        last?(row.stop?"The reply ended.":"The length limit was reached."):
+        row.k===0?"One target decision without a proposal.":
+        n===cap?"The block reached its maximum length.":
+        missing?"A missing token forced this block to end early.":"The block ended early with all tokens available.";
+    card.append(hdr,list,make("p","",(n===1?"Token ":"Tokens ")+(start+1)+(n===1?"":"–"+end)+" · "+n+" of "+cap+" · "+dur(edges[j][0])+" elapsed"),make("p",replacement!==undefined||missing&&n<cap&&!last?"emph":"",reason));
     $("blocks").append(card);
  });
 }
-$("cursor").oninput=readBlock;
+function showToken(pos){
+ if(!current.pieces||!Number.isInteger(pos)||pos<2||pos>current.pieces.length)return;
+ $("cursor").value=pos;
+ readBlock();
+ try{history.replaceState(null,"","#"+series.id+"/"+(index+1)+"/"+pos)}catch{}
+}
+$("cursor").oninput=()=>showToken(Number($("cursor").value));
 $("jump").onclick=()=>{
- const events=forced(current.a);
- if(events.length){$("cursor").value=events.find(x=>x>Number($("cursor").value))||events[0];readBlock()}
+ const events=stops(current);
+ if(events.length)showToken(events.find(x=>x>Number($("cursor").value))||events[0]);
 };
 function svg(tag,attrs,text){
  const e=document.createElementNS("http://www.w3.org/2000/svg",tag);
@@ -430,7 +454,11 @@ $("prev").onclick=()=>move(-1);$("next").onclick=()=>move(1);
 $("search").oninput=filter;$("narrow").onchange=filter;
 $("study").onchange=()=>chooseStudy($("study").value);
 $("clear").onclick=()=>chooseStudy(series.id);
-function route(){const [id,idx]=location.hash.slice(1).split("/");chooseStudy(id,Number(idx)-1)}
+function route(){
+ const [id,idx,token]=location.hash.slice(1).split("/");
+ chooseStudy(id,Number(idx)-1);
+ if(token&&id===series.id&&Number(idx)===index+1)showToken(Number(token));
+}
 window.addEventListener("hashchange",route);route();
 new ResizeObserver(draw).observe($("plot"));
 </script></body></html>

@@ -6,6 +6,7 @@ import json
 import re
 import sys
 from collections import Counter
+from itertools import pairwise
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -79,8 +80,20 @@ def load(folder=DATA):
     return rows, meta["candidate"]
 
 
+def missing_samples(rows, readings, threshold=2.0):
+    """Whole prompts touched by gaps in device telemetry, across both seeds."""
+    times = [r[0] for r in readings]
+    gaps = [(a, b) for a, b in pairwise(times) if b - a > threshold]
+    return {
+        r["case"]
+        for r in rows
+        if any(r["epoch"] < b and r["epoch"] + r["e2e_ms"] / 1000 > a for a, b in gaps)
+    }
+
+
 def run(out, folder, sensors):
     rows, candidate = load(folder)
+    affected = missing_samples(rows, followup.device.samples(sensors / "samples.gpu"))
     summary = []
     paired = []
     subsets = []
@@ -127,6 +140,34 @@ def run(out, folder, sensors):
                 paired.append({**fields, **body})
                 for name, part in parts:
                     subsets.append({**fields, "subset": name, **part})
+                if group == "writing":
+                    # Descriptive sensitivity checks. The pilot-selected
+                    # comparison above keeps every request.
+                    for name, excluded in [
+                        ("no-sample-gap", affected),
+                        (
+                            "no-high-repeat",
+                            {
+                                r["case"]
+                                for r in rows
+                                if r["group"] == group
+                                and r["repetition"]["repeat_pct"] > 10
+                            },
+                        ),
+                    ]:
+                        obs = [
+                            (arms["stock"][key], other)
+                            for key, other in data.items()
+                            if key[0] not in excluded
+                        ]
+                        if obs:
+                            subsets.append(
+                                {
+                                    **fields,
+                                    "subset": name,
+                                    **followup.cohorts.describe(obs),
+                                }
+                            )
     sheets = [
         summary,
         paired,

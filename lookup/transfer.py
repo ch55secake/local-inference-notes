@@ -147,7 +147,7 @@ def functions():
             ["git", "show", SOURCE + ":" + file], cwd=ROOT
         ).decode()
         pattern = r"^(?:func (?:\([^\)]+\) )?|function )(\w+)\([^\n]*?\{[^\n]*\n(?:(?!^\}).*\n)*^\}"
-        for m in re.finditer(pattern, text, re.M):
+        for m in re.finditer(pattern, text, re.MULTILINE):
             yield m[1], (file, m[0])
 
 

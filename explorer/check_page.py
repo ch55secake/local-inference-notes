@@ -75,8 +75,32 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
             assert length > 0
             assert pg.locator("#rounds").is_visible() == (
                 value
-                in ("edits", "prompt", "code", "longer", "shortlist", "six", "eight")
+                in (
+                    "edits",
+                    "prompt",
+                    "code",
+                    "longer",
+                    "shortlist",
+                    "six",
+                    "eight",
+                    "copy",
+                    "similar",
+                    "longcopy",
+                    "single",
+                    "wide",
+                )
             )
+            if value == "copy":
+                assert pg.locator("#jump").inner_text().startswith("Next correction")
+                pg.locator("#jump").click()
+                assert pg.url.endswith("#copy/1/118")
+                pg.reload()
+                pg.locator("#blocks .emph").first.wait_for()
+                assert pg.locator("#cursor").input_value() == "118"
+                assert "proposed “7”" in pg.locator("#blocks").inner_text()
+                assert "returned “5”" in pg.locator("#blocks").inner_text()
+                pg.locator("#jump").click()
+                assert pg.url.endswith("#copy/1/119")
             pg.locator("#choices button").last.click()
             assert pg.url.endswith("/" + str(length))
             pg.locator("#plot").focus()

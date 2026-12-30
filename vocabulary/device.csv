@@ -1,4 +1,5 @@
 run,requests,engine_s,prime_s,requests_s,window_s,samples,max_sampling_gap_s,initial_mib,peak_window_mib,peak_entire_run_mib,added_window_mib,median_c,max_c,median_w,max_w,median_util_pct,median_mhz,sw_thermal_samples
 installed,84,,,150.58415,154.69843,309,0.501,6467,6529,6529,,66.81,70.0,149.11,154.73,100,1927,0
 installed-reverse,48,,,38.44924,40.93623,82,0.501,6529,6529,6529,,65.12,67.28,144.325,149.72,100.0,1927.0,0
+lengths,576,959.668,9.122,425.87576,436.55829,872,0.51,6529,11517,11541,4988,73.09,76.12,157.34,165.04,100.0,1920.0,0
 lists,768,1294.839,30.841,965.17879,1008.32722,2016,0.503,6529,11353,11353,4824,74.25,77.69,158.025,162.1,100.0,1912.0,0

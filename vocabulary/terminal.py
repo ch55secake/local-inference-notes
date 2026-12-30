@@ -56,6 +56,7 @@ def request(
     width=8,
     seed=17,
     proposal="english",
+    lookup=None,
 ):
     start = time.perf_counter()
     if mode not in {"chat", "code", "edit"} or (mode == "edit") != (
@@ -90,7 +91,16 @@ def request(
         if first is None and t.strip():
             first = (time.perf_counter() - start) * 1000
 
-    result = lab.measure(engine, bank, number, row, arm, k, emit)
+    if mode == "edit" and lookup is not None:
+        if width != 8 or cap < 2:
+            raise InputError(
+                "Copy needs eight proposals and room for two output tokens."
+            )
+        switch, policy = lookup
+        with switch.choose(policy, k, row["temperature"]):
+            result = lab.measure(engine, switch, number, row, policy, k, emit)
+    else:
+        result = lab.measure(engine, bank, number, row, arm, k, emit)
     result["terminal_ms"] = (time.perf_counter() - start) * 1000
     result["terminal_first_ms"] = first
     return result
@@ -200,6 +210,11 @@ def main():
         default=8,
         help="Proposals per edit round",
     )
+    p.add_argument(
+        "--copy",
+        choices=("weighted", "native"),
+        help="Copy proposals for edits only. Requires eight drafts.",
+    )
     p.add_argument("--seed", type=int, default=17)
     args = p.parse_args()
     if not 1 <= args.max_tokens <= 1535 or not 0 <= args.seed <= 2**31 - 1:
@@ -207,6 +222,13 @@ def main():
     interact = args.interactive or (
         sys.stdin.isatty() and not args.code and args.edit is None
     )
+    if args.copy:
+        if not interact and args.edit is None:
+            p.error("Use --copy with --edit or --interactive.")
+        if args.drafts != 8 or args.max_tokens < 2:
+            p.error("Copy requires --drafts 8 and at least two output tokens.")
+        from selector import Select
+
     if not interact:
         body = sys.stdin.read()
         try:
@@ -226,6 +248,7 @@ def main():
     proposal = next(iter(bank.options))
     if len(bank.options) != 1:
         raise ValueError("Only one base vocabulary may be selected for the terminal")
+    lookup = (Select(engine, bank), args.copy) if args.copy else None
     for n, k in enumerate((4, 6, 8)):
         if k == 4:
             request(
@@ -251,6 +274,7 @@ def main():
                 k,
                 17,
                 proposal,
+                lookup if k == 8 else None,
             )
     print(
         f"Ready in {time.perf_counter() - begun:.1f} s. Independent requests, "
@@ -271,6 +295,7 @@ def main():
                 args.drafts,
                 args.seed,
                 proposal,
+                lookup,
             )
         except InputError as exc:
             if not interact:

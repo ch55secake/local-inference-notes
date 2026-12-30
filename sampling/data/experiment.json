@@ -1,0 +1,16 @@
+{
+  "candidate": "mid",
+  "scales": {
+    "stock": 0.8,
+    "cool": 0.5,
+    "mid": 0.65,
+    "same": 1.0
+  },
+  "width": 4,
+  "temperature": 0.7,
+  "pilot_requests": 120,
+  "pilot_hash": "e98dfbf0bef4557da87964fafe98372a8da3ef73adf44661e9ee9895470fdd0e",
+  "confirmation_seed_delta": 100003,
+  "verifier": "block",
+  "shares_engine": "lengths"
+}

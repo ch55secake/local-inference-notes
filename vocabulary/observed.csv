@@ -1,4 +1,16 @@
 run,group,arm,k,requests,tokens,missing,missing_first,missing_last,short,short_missing,steps,bound,unrestricted,forced_extra,above_bound,forced_pct
+lengths,new-edits,english,4,48,10388,1322,0,0,1302,1138,2792,2732,2092,640,60,87.40399
+lengths,new-edits,english,6,48,10388,1322,0,0,1518,1240,2310,2196,1498,698,114,81.68643
+lengths,new-edits,english+input,8,48,10388,22,0,0,638,22,1394,1184,1172,12,210,3.44828
+lengths,new-edits,english+input,6,48,10388,22,0,0,422,20,1650,1510,1498,12,140,4.73934
+lengths,edits,english,4,48,11130,1352,0,0,1340,1190,2976,2898,2232,666,78,88.80597
+lengths,edits,english,6,48,11130,1352,0,0,1552,1276,2470,2342,1610,732,128,82.21649
+lengths,edits,english+input,8,48,11130,2,0,0,552,2,1440,1254,1254,0,186,0.36232
+lengths,edits,english+input,6,48,11130,2,0,0,360,2,1724,1610,1610,0,114,0.55556
+lengths,last,english,4,48,12242,1444,0,0,1548,1282,3266,3148,2458,690,118,82.81654
+lengths,last,english,6,48,12242,1444,0,0,1826,1350,2746,2538,1758,780,208,73.93209
+lengths,last,english+input,8,48,12242,18,0,0,800,18,1678,1384,1374,10,294,2.25
+lengths,last,english+input,6,48,12242,18,0,0,556,18,1952,1768,1758,10,184,3.23741
 lists,edits,english,4,24,5565,676,0,0,670,595,1488,1449,1116,333,39,88.80597
 lists,edits,output,4,24,5565,259,0,0,302,226,1261,1235,1116,119,26,74.83444
 lists,edits,output+input,4,24,5565,0,0,0,80,0,1140,1116,1116,0,24,0.0

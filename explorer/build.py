@@ -105,7 +105,8 @@ def pack(key, name, title, labels, description, source, paired):
                 right.pop("diff", None)
         cases.append(
             {
-                "title": item_name(a),
+                "title": (f"Pass {a['pass_label']} · " if "pass_label" in a else "")
+                + item_name(a),
                 "prompt": prompt,
                 "alt": b_prompt,
                 "expected": expected,
@@ -120,6 +121,10 @@ def pack(key, name, title, labels, description, source, paired):
             for raw, display in ((a, left), (b, right)):
                 display["absent"] = raw["absent"]
                 display["k"] = raw["k"]
+                if "corrected" in raw:
+                    display["corrected"] = raw["corrected"]
+                if raw["k"] == 0:
+                    display["steps"] = len(raw["chunks"]) - 1
     assert cases
     return {
         "id": key,
@@ -311,6 +316,9 @@ def render():
             ),
         )
     )
+    import extra
+
+    out.extend(extra.panels(pack, paired_engine, deck, ref))
     return out
 
 

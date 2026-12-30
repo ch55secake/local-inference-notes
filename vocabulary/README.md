@@ -87,3 +87,7 @@ The HTTP client recorded cumulative token counts. The original generation IDs we
 The distinction between copying a source and writing new code matters. Supplying the input pieces recovers nearly all the missing tokens for edits. For new code it still leaves 1,184 misses with the English list. On edits alone, **512 ordinary rows** including the prompt slots cover 99.63%. This result motivated a separate reduced-width test. English prose needs broader vocabulary.
 
 [Discovery screen](coverage.csv) · [New prompt screen](holdout.csv) · [Boundary details](boundary_cases.csv) · [Exact tasks and changes](fresh.json)
+
+## Longer blocks and copy proposals
+
+On the same 24 edited functions, [combining eight proposals with prompt adaptation](LENGTHS.md) saved 27.2% against the six-proposal edit setting. Then we asked whether the draft model itself was necessary for small edits. The [GPU lookup comparison](../lookup/README.md) uses 24 different functions to test that question. The [foreground terminal](TERMINAL.md) offers both approaches for a prepared GPU host.
