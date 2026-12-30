@@ -109,6 +109,17 @@ pre+.titleline{margin-top:15px}
 .titleline{margin:3px 0 10px;font-size:13px;font-weight:600;flex-wrap:wrap}
 .pill{font:600 11px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;background:var(--tint);color:var(--green);border-radius:5px;padding:3px 7px}
 .pill.fail{background:var(--warm-tint);color:var(--warm)}
+.patch{border:1px solid var(--line);border-radius:7px;overflow:hidden;margin-bottom:14px}
+.patch-row{display:grid;grid-template-columns:104px minmax(0,1fr);background:#edf8f1}
+.patch-row.got{background:#fff2e9}
+.patch-row+.patch-row{border-top:1px solid #132c3710}
+.patch-row b{padding:7px 8px;text-align:right;color:#14704e;font:600 12px/1.68 var(--mono);background:#0c775509}
+.patch-row.got b{background:#903a1d09;color:#994420}
+.patch pre{padding:7px 9px}
+.patch .delta{background:#afe5c9;border-radius:2px}
+.patch .got .delta{background:#ffcfaf}
+#changes .titleline{margin-top:8px}
+#changes .patch:last-child{margin-bottom:0}
 footer{color:var(--faint);font-size:12px;display:flex;align-items:start;justify-content:space-between;gap:20px;padding-block:0 40px}
 footer p{max-width:750px}
 [hidden]{display:none!important}
@@ -159,6 +170,10 @@ footer p{max-width:750px}
 <div id="probe"><span id="elapsed"></span><strong id="read-a" class="a"></strong><strong id="read-b" class="b"></strong><span class="hint">Move across the plot to inspect a moment</span></div>
 <div class="data-grid" id="metrics"></div></div>
 <p id="observation"></p></article>
+<details class="panel" id="difference" open hidden>
+<summary>Where the edit missed<span id="diff-count"></span></summary>
+<div class="body"><p class="how">Only differing lines are shown. Each version has its own line numbers after trimming outer whitespace. Dots show spaces at the edges of a change.</p><div id="changes"></div></div>
+</details>
 <details class="panel" id="rounds" open hidden>
 <summary>Inside the verifier<span id="round-count"></span></summary>
 <div class="body">
@@ -270,6 +285,7 @@ function selectItem(i){
    card.append(line,make("pre",c.expected||r.text.includes("```")?"code":"prose",r.text));$("replies").append(card);
  });
  $("reference").hidden=!c.expected;$("wanted").textContent=c.expected||"";
+ renderDifference(c);
  $("rounds").hidden=!c.pieces;
  if(c.pieces){
     $("round-count").textContent=c.a.steps+" → "+c.b.steps+" rounds";
@@ -280,6 +296,39 @@ function selectItem(i){
  }
  try{history.replaceState(null,"","#"+series.id+"/"+(i+1))}catch{}
  draw();
+}
+function renderDifference(c){
+ const panel=$("changes");
+ panel.replaceChildren();
+ let blocks=0;
+ [c.a,c.b].forEach((r,j)=>{
+   if(!r.diff?.length)return;
+   panel.append(make("div","titleline",c.same?"Both settings":series.labels[j]));
+   r.diff.forEach(([first,second,want,got])=>{
+     const box=make("div","patch");blocks++;
+     [want,got].forEach((lines,side)=>{
+       lines.forEach((value,i)=>{
+         const row=make("div","patch-row"+(side?" got":"")), pre=make("pre");
+         const caption=side?"Reply":"Expected", n=(side?second:first)+i;
+         row.setAttribute("aria-label",caption+" line "+n);
+         const marker=make("b","",caption+" "+n);marker.title=caption+" line "+n;
+         row.append(marker,pre);
+         let l=0,h=value.length;
+         if(want.length===got.length){
+           const alt=(side?want:got)[i];
+           while(l<value.length&&value[l]===alt[l])l++;
+           while(h>l&&alt.length-value.length+h>l&&value[h-1]===alt[alt.length-value.length+h-1])h--;
+         }
+         const mid=value.slice(l,h).replace(/^ +| +$/g,s=>"·".repeat(s.length)).replaceAll("\t","⇥").replaceAll("\r","␍");
+         pre.append(value.slice(0,l),make("span","delta",value?mid:"↵"),value.slice(h));
+         box.append(row);
+       });
+     });
+     panel.append(box);
+   });
+ });
+ $("difference").hidden=!blocks;
+ $("diff-count").textContent=blocks+(blocks===1?" location":" locations");
 }
 function forced(row){
  const edges=row.chunks;

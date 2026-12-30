@@ -28,13 +28,13 @@ Sprint uses a quantized output projection and recomputes the top 64 scores from 
 
 ## Replay on a laptop
 
-Open [explorer.html](explorer.html) from a local checkout. It works offline with no server. Select a comparison, search by prompt and move across the plot to read both token counts. The top figures summarize the whole comparison. For the new code traces, select **Next forced end** to inspect an individual token that the drafter could not propose.
+Open [explorer.html](explorer.html) from a local checkout. It works offline with no server. Select a comparison, search by prompt and move across the plot to read both token counts. The top figures summarize the whole comparison. In the first study, select **Only missed edits** to see the [lines that differ from the reference](explorer.html#edits/7). Select **Next forced end** to inspect a token the drafter could not propose.
 
 ```sh
 python3 -SB scripts/verify.py
 ```
 
-Use Python 3.11 or newer and Bash. This command checks the evidence, regenerates tables and the explorer in temporary directories, and compares both clients against the [installed inventory](provenance/README.md). The [vocabulary replay guide](vocabulary/REPLAY.md) includes the token-ID checks.
+Use Python 3.11 or newer and Bash. This command checks the evidence, regenerates tables and the explorer in temporary directories, and compares both clients against the [installed inventory](provenance/README.md). The [vocabulary replay guide](vocabulary/REPLAY.md) includes the token-ID checks. To exercise the explorer in a browser, run `python3 -B explorer/check_page.py` with Playwright and its Chromium executable installed. Set `BROWSER_BIN` to use an existing Chromium binary.
 
 ## On the GPU host
 

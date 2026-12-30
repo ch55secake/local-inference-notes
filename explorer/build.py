@@ -5,6 +5,7 @@ import json
 import re
 import sys
 from collections import defaultdict
+from difflib import SequenceMatcher
 from itertools import pairwise
 from pathlib import Path
 
@@ -66,6 +67,23 @@ def point(r):
     }
 
 
+def missed(expected, actual):
+    """Only differing lines, with independent one-based reference and reply numbers."""
+    left = expected.strip().split("\n")
+    right = actual.strip().split("\n")
+    diffs = []
+    replay = left.copy()
+    for tag, a, b, c, d in SequenceMatcher(
+        None, left, right, autojunk=False
+    ).get_opcodes():
+        if tag == "equal":
+            continue
+        diffs.append([a + 1, c + 1, left[a:b], right[c:d]])
+        replay[c : c + b - a] = right[c:d]
+    assert replay == right
+    return diffs
+
+
 def pack(key, name, title, labels, description, source, paired):
     cases = []
     for a, b in paired:
@@ -77,8 +95,14 @@ def pack(key, name, title, labels, description, source, paired):
             expected = json.dumps(expected)
         left, right = point(a), point(b)
         same = left["text"] == right["text"]
+        if expected:
+            for display in (left, right):
+                if display["exact"] is False:
+                    display["diff"] = missed(expected, display["text"])
         if same:
             right.pop("text")
+            if left.get("diff") == right.get("diff"):
+                right.pop("diff", None)
         cases.append(
             {
                 "title": item_name(a),
