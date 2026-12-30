@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -117,9 +118,36 @@ def same(a, b):
         raise ValueError(f"Regenerated {a.name} differs from committed copy")
 
 
+def stage_checks(tmp):
+    history = ROOT / "provenance"
+    combined = tmp / "combined"
+    run("lookup/stage_lookup.py", combined, "--sampling")
+    same(combined / "SHA256SUMS", history / "combined.sha256")
+    # The older measurement predates support for custom widths. Restore the
+    # exact source in this temporary directory only. No staged code is run.
+    if not shutil.which("git"):
+        print("Git unavailable. Skipping the historical source patch.", flush=True)
+        return
+    first = tmp / "first"
+    run("vocabulary/stage.py", first)
+    subprocess.run(
+        ["git", "apply", "--no-index", str(history / "first-run.patch")],
+        cwd=first,
+        check=True,
+    )
+    lines = (history / "lists.sha256").read_text().splitlines()
+    assert len(lines) == 15
+    for line in lines:
+        digest, name = line.split("  ", 1)
+        assert (first / name).resolve().is_relative_to(first.resolve())
+        assert hashlib.sha256((first / name).read_bytes()).hexdigest() == digest
+    print("The original and combined stages match their recorded sources.", flush=True)
+
+
 def build_checks(tmp):
     import test_console
 
+    stage_checks(tmp)
     out = tmp / "chat.zip"
     print(run("scripts/export_chat.py", out).strip(), flush=True)
     with ZipFile(out) as z:
@@ -175,6 +203,7 @@ def build_checks(tmp):
             sum(v["parts"].values()) > 0 and v["bytes"] > 0 for v in x["files"].values()
         )
     for job, outputs in [
+        ("analyse", ["summary", "paired"]),
         ("screen", ["coverage"]),
         ("generalize", ["holdout"]),
         ("boundaries", ["boundaries", "boundary_cases"]),

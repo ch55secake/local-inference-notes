@@ -8,4 +8,13 @@ The experimental directories use the earlier measurement bundles as inclusion li
 
 No checkpoint, model cache, server credential, live endpoint, user conversation archive or virtual environment is required for the offline replay. Some recorded model answers contain incorrect information. Treat all replies as untrusted text.
 
+## Reconstructing the experiments
+
+Two sets of checksums identify the files transferred before starting each engine. These manifests cover the application code, fixed prompts, rank lists, and attribution files. They exclude the Python environment, runtime caches and models. Each digest was checked on the Linux host after transfer.
+
+* [First vocabulary study](lists.sha256) contains 15 stage files. Since that run, the current launcher has gained adjustable draft lengths, a terminal interface, and updated resource checks. [The historical patch](first-run.patch) restores the four changed files in an empty, temporary build of the current stage. The additional `terminal.py` was absent in the first study. Keep the updated launcher for live runs. See [the launch notes](../vocabulary/REPLAY.md#live-in-process-engine) for differences in host conditions.
+* [Combined study](combined.sha256) contains 22 files, produced by `lookup/stage_lookup.py` with `--sampling`. It adds the lookup and temperature drivers to the single-list study.
+
+Run `python3 -SB scripts/verify.py` from the repository root to rebuild and compare the stages. It uses Git when available to apply the historical patch in a temporary directory. It never starts a staged GPU process.
+
 See [the token index credits](../rtx3060/qwen35/warm/SOURCES.md) for the English list, derived from wordfreq. Upstream models and dependencies have their own terms.

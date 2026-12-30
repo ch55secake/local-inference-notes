@@ -1,0 +1,366 @@
+--- a/engine.py
++++ b/engine.py
+@@ -19,86 +19,6 @@
+ WIDTH = 4
+ SEED = 17
+ BUDGET = 448
+-MIB = 1024**2
+-
+-
+-def unpack(label, default):
+-    """The legacy labels imply one width. Explicit labels allow mixed lengths."""
+-    name, marker, steps = label.partition("@")
+-    if marker and steps not in {"2", "3", "4", "6", "8", "10", "12"}:
+-        raise ValueError("Unknown draft length")
+-    return name, int(steps) if marker else default
+-
+-
+-def settings(choices, available, default):
+-    variants = [unpack(label, default) for label in choices]
+-    if (
+-        not 1 <= len(variants) <= 4
+-        or len(variants) != len(set(variants))
+-        or not all(arm in available for arm, _ in variants)
+-    ):
+-        raise ValueError("Expected one to four distinct, available settings")
+-    return sorted({k for _, k in variants}, reverse=True)
+-
+-
+-def resources(k):
+-    # Budget the recurrent state for all verification positions. One active
+-    # sequence. Shorter contexts make room for the larger state at high k.
+-    if k <= 4:
+-        return BUDGET, 2048, 0.39
+-    if k == 6:
+-        return 552, 2048, 0.403
+-    if k == 8:
+-        return 656, 1536, 0.415
+-    if k == 10:
+-        return 780, 1536, 0.42
+-    if k == 12:
+-        return 900, 1536, 0.42
+-    raise ValueError("Unexpected verification width")
+-
+-
+-def choose_width(owner, batch, lookup):
+-    """Override the next proposal length only for a singleton request."""
+-    ids = batch.num_scheduled_tokens
+-    if batch.skip_drafts or not ids:
+-        return
+-    if (
+-        len(ids) != 1
+-        or owner.num_spec_tokens != lookup[1]
+-        or owner.dynamic_sd_lookup != lookup
+-        or batch.num_spec_tokens_to_schedule != lookup[1]
+-    ):
+-        raise RuntimeError("Expected one request and the configured vLLM schedule")
+-    req = owner.requests[next(iter(ids))]
+-    if req.sampling_params is None:
+-        raise RuntimeError("Expected generation request")
+-    args = req.sampling_params.extra_args or {}
+-    value = args.get("study_width")
+-    if type(value) is not int or value not in lookup[1:]:
+-        raise RuntimeError("Missing or unsupported proposal length")
+-    batch.num_spec_tokens_to_schedule = value
+-
+-
+-def schedule(widths):
+-    from functools import wraps
+-    from inspect import signature
+-
+-    from vllm.v1.core.sched.scheduler import Scheduler
+-
+-    original = Scheduler._update_after_schedule
+-    if getattr(original, "_study_width", False) or list(
+-        signature(original).parameters
+-    ) != ["self", "scheduler_output"]:
+-        raise RuntimeError("Unknown scheduler interface or another active hook")
+-    lookup = [0] + widths
+-
+-    @wraps(original)
+-    def update(self, scheduler_output):
+-        choose_width(self, scheduler_output, lookup)
+-        return original(self, scheduler_output)
+-
+-    update._study_width = True
+-    Scheduler._update_after_schedule = update
+ 
+ 
+ def stamp():
+@@ -163,7 +83,7 @@
+     return temp, mem
+ 
+ 
+-def start(widths):
++def start(k):
+     import vllm
+     from vllm.engine.arg_utils import EngineArgs
+     from vllm.v1.engine.llm_engine import LLMEngine
+@@ -173,17 +93,15 @@
+         or os.environ.get("VLLM_ENABLE_V1_MULTIPROCESSING") != "0"
+     ):
+         raise RuntimeError("Requires pinned vLLM in one process")
+-    k = widths[0]
+-    budget, context, fraction = resources(k)
+     options = {
+         "model": str(Path("models/q35-4b").resolve()),
+-        "max_model_len": context,
++        "max_model_len": 2048,
+         "seed": SEED,
+         "tensor_parallel_size": 1,
+-        "max_num_seqs": len(widths),
++        "max_num_seqs": 1,
+         "max_num_batched_tokens": 640,
+         "gpu_memory_utilization": 0.43,
+-        "kv_cache_memory_bytes": budget * MIB,
++        "kv_cache_memory_bytes": BUDGET * 1024**2,
+         "enable_extensible_kv_cache": False,
+         "enable_prefix_caching": False,
+         "performance_mode": "interactivity",
+@@ -222,30 +140,13 @@
+ 
+     # Leave room for the existing, idle service. A local CUDA OOM must fail
+     # this experiment before its allocator can take the full device.
+-    torch.cuda.set_per_process_memory_fraction(fraction)
+-    if len(widths) > 1:
+-        schedule(widths)
+-        options["speculative_config"]["num_speculative_tokens_per_batch_size"] = [
+-            (i, i, value) for i, value in enumerate(widths, start=1)
+-        ]
++    torch.cuda.set_per_process_memory_fraction(0.39)
+     engine = LLMEngine.from_engine_args(EngineArgs(**options))
+ 
+     if bank.ACTIVE is None or engine.has_unfinished_requests():
+         raise RuntimeError("Expected one empty in-process engine")
+     torch.cuda.synchronize()
+     return engine, bank.ACTIVE
+-
+-
+-def footprint():
+-    import torch
+-
+-    free, total = torch.cuda.mem_get_info()
+-    return {
+-        "free_mib": int(free // MIB),
+-        "device_mib": int(total // MIB),
+-        "peak_allocated_mib": round(torch.cuda.max_memory_allocated() / MIB, 2),
+-        "peak_reserved_mib": round(torch.cuda.max_memory_reserved() / MIB, 2),
+-    }
+ 
+ 
+ def render(tokenizer, text):
+@@ -261,7 +162,7 @@
+     return ids
+ 
+ 
+-def measure(engine, bank, number, row, arm, k, emit=None):
++def measure(engine, bank, number, row, arm, k):
+     import torch
+     from vllm import SamplingParams
+     from vllm.sampling_params import RequestOutputKind
+@@ -274,7 +175,6 @@
+         max_tokens=row["cap"],
+         top_p=1.0,
+         top_k=-1,
+-        extra_args={"study_width": k},
+         output_kind=RequestOutputKind.DELTA,
+     )
+     tokenizer = engine.get_tokenizer()
+@@ -292,7 +192,7 @@
+     begin = CLOCK()
+     ids = render(tokenizer, row["prompt"])
+     after_render = CLOCK()
+-    if len(ids) + row["cap"] > engine.vllm_config.model_config.max_model_len:
++    if len(ids) + row["cap"] > 2048:
+         raise ValueError("Prompt too long")
+     with torch.inference_mode():
+         updated = bank.apply(arm, ids)
+@@ -312,8 +212,6 @@
+                 parts.append(obj.text)
+                 if obj.text.strip():
+                     visible.append(mark)
+-                if emit is not None:
+-                    emit(obj.text)
+             if delta.finished:
+                 finish = obj.finish_reason
+     end = CLOCK()
+@@ -343,9 +241,6 @@
+         "cap": row["cap"],
+         "epoch": epoch,
+         "input_tokens": len(ids),
+-        "input_hash": hashlib.sha256(
+-            json.dumps(ids, separators=(",", ":")).encode()
+-        ).hexdigest(),
+         "generated": len(seen),
+         "reference_input": row.get("prompt_tokens"),
+         "digest": hashlib.sha256(row["prompt"].encode()).hexdigest(),
+@@ -396,7 +291,6 @@
+     p = argparse.ArgumentParser()
+     p.add_argument("--groups", default="edits,last,functions,stories,chat,checks")
+     p.add_argument("--arms")
+-    p.add_argument("--check-terminal", action="store_true")
+     p.add_argument("--repeats", type=int, choices=(1, 2, 3, 4), default=1)
+     p.add_argument("--width", type=int, choices=(2, 4, 6, 8), default=WIDTH)
+     args = p.parse_args()
+@@ -404,13 +298,15 @@
+     arms = json.loads(Path("swift/rake_swift/orders.json").read_text())
+     available = list(arms) + [a + "+input" for a in arms]
+     choices = args.arms.split(",") if args.arms else available
+-    widths = settings(choices, available, args.width)
++    if len(choices) != len(set(choices)) or not set(choices) <= set(available):
++        raise ValueError("Unknown arms")
+     deck = json.loads(Path("prompts.json").read_text())
+     jobs = list(plan(deck, args.groups.split(","), choices, args.repeats))
+     print("Jobs", len(jobs), "arms", choices, flush=True)
+-    engine, bank = start(widths)
++    k = args.width
++    engine, bank = start(k)
+     ready = CLOCK()
+-    print("Engine ready", round(ready - initial, 2), "seconds", footprint(), flush=True)
++    print("Engine ready", round(ready - initial, 2), "seconds", flush=True)
+     number = 0
+     with Path("prime.jsonl").open("x") as primes:
+         for temp, kind in ((0, "edits"), (0.7, "chat")):
+@@ -420,12 +316,11 @@
+                 cap=48,
+                 temperature=temp,
+             )
+-            for label in choices:
+-                arm, k = unpack(label, args.width)
++            for arm in choices:
+                 result = measure(engine, bank, number, row, arm, k)
+                 print(
+                     "Prime",
+-                    label,
++                    arm,
+                     temp,
+                     result["input_tokens"],
+                     result["reference_input"],
+@@ -442,16 +337,11 @@
+         "engine_s": round(ready - initial, 3),
+         "prime_s": round(offset - ready, 3),
+         "arms": choices,
+-        "width": args.width,
+-        "captured_widths": widths,
+-        "footprint_after_prime": footprint(),
+-        "max_model_len": resources(widths[0])[1],
+-        "max_num_seqs": len(widths),
+-        "allocator_fraction": resources(widths[0])[2],
++        "width": k,
+         "groups": args.groups.split(","),
+         "repeats": args.repeats,
+         "rows": len(next(iter(arms.values()))),
+-        "kv_mib": resources(widths[0])[0],
++        "kv_mib": BUDGET,
+         "serial": True,
+         "verifier": "block",
+         "draft_temperature_scale": 0.8,
+@@ -462,8 +352,7 @@
+         for item, order, rep in jobs:
+             temp, mem = idle_cooling()
+             timings = []
+-            for ordinal, label in enumerate(order):
+-                arm, k = unpack(label, args.width)
++            for ordinal, arm in enumerate(order):
+                 row = measure(engine, bank, number, item, arm, k)
+                 row.update(rep=rep, ordinal=ordinal, block_temp=temp, block_mem=mem)
+                 print(
+@@ -472,13 +361,9 @@
+                     flush=True,
+                 )
+                 number += 1
+-                timings.append(f"{label} {row['generated']}t {row['e2e_ms']:.0f}ms")
++                timings.append(f"{arm} {row['generated']}t {row['e2e_ms']:.0f}ms")
+             print("Pair", number, item["case"], ", ".join(timings), flush=True)
+-    print("Finished", number, "requests including warmup", footprint(), flush=True)
+-    if args.check_terminal:
+-        from terminal import check
+-
+-        check(engine, bank, number)
++    print("Finished", number, "requests including warmup", flush=True)
+ 
+ 
+ if __name__ == "__main__":
+--- a/run.sh
++++ b/run.sh
+@@ -4,14 +4,7 @@
+ umask 077
+ cd "$(dirname "$0")"
+ [[ $EUID -ne 0 && ! -e result.jsonl && ! -e engine.log && ! -e samples.gpu ]]
+-# Prefer reclaiming this disposable benchmark over other work on a shared host.
+-if (( $(cat /proc/$$/oom_score_adj) < 750 )); then
+-    echo 750 > /proc/$$/oom_score_adj
+-fi
+-# Resolve the environment directory, keeping bin/python inside the venv.
+-# An ephemeral prefix would create a separate tree of Python bytecode.
+-venv=$(realpath .venv)
+-export PATH="$venv/bin:/usr/local/bin:/usr/bin:/bin"
++export PATH="$PWD/.venv/bin:/usr/local/bin:/usr/bin:/bin"
+ export RAKE_PROFILE=sprint4 VLLM_ENABLE_V1_MULTIPROCESSING=0
+ export VLLM_NO_USAGE_STATS=1 DO_NOT_TRACK=1 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1
+ export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 TOKENIZERS_PARALLELISM=false
+@@ -41,4 +34,4 @@
+ }
+ trap cleanup EXIT
+ trap 'exit 130' INT TERM HUP
+-"$venv/bin/python" engine.py "$@" >engine.log 2>&1
++.venv/bin/python engine.py "$@" >engine.log 2>&1
+--- a/scope.sh
++++ b/scope.sh
+@@ -8,14 +8,8 @@
+ [[ "$base" == /* && -x "$base/.venv/bin/python" && -d "$base/models/q35-4b" ]]
+ sha256sum -c --status SHA256SUMS
+ [[ ! -e started && ! -L started ]]
+-# Some drivers return fractional temperatures. Do not use Bash integer math.
+-if ! nvidia-smi --query-gpu=memory.free,utilization.gpu,temperature.gpu --format=csv,noheader,nounits |
+-    awk -F ',[[:space:]]*' '
+-        NF == 3 && $1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]+$/ && $3 ~ /^[0-9]+([.][0-9]+)?$/ {
+-            ok = $1 >= 5350 && $2 <= 3 && $3 <= 62
+-        }
+-        END {exit !(NR == 1 && ok)}
+-    '; then echo "GPU busy, unreadable or insufficient memory"; exit 3; fi
++read -r free util temp < <(nvidia-smi --query-gpu=memory.free,utilization.gpu,temperature.gpu --format=csv,noheader,nounits | tr -d ',')
++if (( free < 5350 || util > 3 || temp > 62 )); then echo "GPU busy or insufficient memory"; exit 3; fi
+ if ! awk '/^MemAvailable:/ {ok=$2>=4864*1024} END{exit !ok}' /proc/meminfo ||
+     ! awk '/^some/ {split($2,a,"=");ok=(a[2]+0)<6} END {exit !ok}' /proc/pressure/memory; then
+     echo "Host memory busy"; exit 3
+@@ -31,4 +25,4 @@
+     -p 'IOReadBandwidthMax=/dev/sda 20M' -p 'IOWriteBandwidthMax=/dev/sda 2M' \
+     -p 'IOReadIOPSMax=/dev/sda 190' \
+     -- /usr/bin/setpriv --reuid="$(id -u)" --regid="$(id -g)" --init-groups --reset-env \
+-       /usr/bin/ionice -c 2 -n 7 /usr/bin/nice -n 13 /bin/bash run.sh "$@"
++       /usr/bin/ionice -c 3 /usr/bin/nice -n 13 /bin/bash run.sh "$@"
+--- a/swift/rake_swift/bank.py
++++ b/swift/rake_swift/bank.py
+@@ -82,7 +82,6 @@
+         self.packed, self.scale = active.storage
+         self.select = select
+         self.options = {}
+-        self.single = len(orders) == 1
+         for index, (name, order) in enumerate(orders.items()):
+             head, rest = split(order)
+             ids = torch.tensor(head + rest, dtype=torch.long, device=select.device)
+@@ -90,13 +89,7 @@
+             if not index:
+                 if not torch.equal(select, ids):
+                     raise RuntimeError("The live head differs from its rank file")
+-                if self.single:
+-                    # There is no other full matrix to swap in. Preserve just
+-                    # the original dynamic rows for the static control.
+-                    p = self.packed[:, -2 * SLOTS :].clone()
+-                    s = self.scale[:, -SLOTS:].clone()
+-                else:
+-                    p, s = self.packed.clone(), self.scale.clone()
++                p, s = self.packed.clone(), self.scale.clone()
+             else:
+                 new = build(self.weight.index_select(0, ids), len(order), 4)
+                 p, s = new.storage
+@@ -115,7 +108,7 @@
+ 
+         key = name.removesuffix("+input")
+         head, rest, p, s, ids = self.options[key]
+-        if not self.single and self.current != key:
++        if self.current != key:
+             self.packed.copy_(p)
+             self.scale.copy_(s)
+             self.select.copy_(ids)

@@ -16,3 +16,4 @@ rtx3060/**/results/*.cli -text whitespace=-blank-at-eol,-blank-at-eof
 /explorer/edits.svg linguist-generated=true
 /paper/tables.tex linguist-generated=true
 /vocabulary/vendor/* linguist-vendored=true
+/provenance/*.patch -text whitespace=-blank-at-eol
