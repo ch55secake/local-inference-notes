@@ -1,0 +1,166 @@
+"""Replay the within-engine target comparison and score diagnostics offline."""
+
+import argparse
+import json
+import sys
+from collections import Counter
+from itertools import combinations
+from pathlib import Path
+from statistics import median
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE.parent / k) for k in ("vocabulary", "sampling")]
+import followup
+import stage_targets
+from assess import repeated
+from stage_targets import heads, writing
+from writing import analyse, proof
+
+DATA = HERE / "data"
+
+
+def input_table():
+    items = stage_targets.deck()
+    _, fresh, refs = writing.load()
+    ids = proof.inputs(list(stage_targets.stage.prompts())) | fresh
+    return items, ids, refs
+
+
+def check(r, setting, prompt):
+    head, k = heads.lab.unpack(setting, 4)
+    assert r["head"] == head and r["arm"] == heads.DRAFT and r["k"] == k
+    counts = {int(n): v for n, v in r["projection_calls"].items()}
+    assert all(v > 0 and isinstance(v, int) for v in counts.values())
+    assert set(counts) <= {1, k + 1} and counts.get(1) == 1
+    assert len(r["chunks"]) <= sum(counts.values()) <= r["steps"] + 1
+    return followup.neural(r, prompt)
+
+
+def load(folder=DATA):
+    items, ids, refs = input_table()
+    m = json.loads((folder / "experiment.json").read_text())
+    assert tuple(m["sampled"]) == heads.SAMPLE and tuple(m["code"]) == heads.CODE
+    assert m["shape"] == [248320, 2560] and m["dtype"] == "torch.bfloat16"
+    assert m["serial"] and m["widths"] == [6, 4] and m["verifier"] == "block"
+    assert m["original"] != m["sprint"] == "LocalProjection"
+    assert m["drafter"] == heads.DRAFT and m["draft_scale"] == 0.8
+    assert tuple(m["groups"]) == heads.GROUPS and m["repeats"] == 2
+    primes, rows, probes = [
+        analyse.read(folder / (name + ".jsonl"))
+        for name in ("prime", "result", "scores")
+    ]
+    assert [len(primes), len(rows), len(probes)] == [8, 576, 90]
+    followup.ordered(primes + rows + probes, 0)
+    for base, group in ((0, "new-code"), (4, "checks")):
+        item = next(i for i in items if i["group"] == group)
+        for r, setting in zip(primes[base : base + 4], heads.SAMPLE, strict=True):
+            analyse.validate(r, dict(item, case="prime-" + group, cap=48))
+            check(r, setting, ids[item["case"]])
+    order = (
+        (item, rep, i, k)
+        for item, arms, rep in heads.plan(items)
+        for i, k in enumerate(arms)
+    )
+    details = []
+    for r, (item, rep, index, setting) in zip(rows, order, strict=True):
+        inp = ids[item["case"]]
+        followup.check(r, item, inp, refs, rep, index, setting)
+        assert "scores" not in r
+        audit = check(r, setting, inp)
+        r["repetition"] = repeated(r["reply"])
+        details.append(
+            {
+                "number": r["number"],
+                "case": r["case"],
+                "setting": setting,
+                "calls": sum(r["projection_calls"].values()),
+                **audit,
+            }
+        )
+    for r, item in zip(probes, heads.probes(items), strict=True):
+        analyse.validate(r, item)
+        inp = ids[item["case"]]
+        assert len(inp) == r["input_tokens"]
+        check(r, "tied@4", inp)
+        chunks = r["scores"]
+        assert Counter(map(len, chunks)) == {
+            int(k): v for k, v in r["projection_calls"].items()
+        }
+        assert len(chunks[0]) == 1
+        for scores in chunks:
+            for a, b, tv in scores:
+                assert type(a) is int and type(b) is int
+                assert 0 <= a < 248320 and 0 <= b < 248320 and 0 <= tv <= 1.000001
+    return rows, details, probes
+
+
+def diagnostics(records):
+    for group in ("all", *heads.GROUPS):
+        panel = [r for r in records if group == "all" or r["group"] == group]
+        for source in ("first", "all-scored"):
+            tuples = (
+                [r["scores"][0][0] for r in panel]
+                if source == "first"
+                else [item for r in panel for block in r["scores"] for item in block]
+            )
+            values = [t[2] for t in tuples]
+            yield {
+                "group": group,
+                "position": source,
+                "requests": len(panel),
+                "rows": len(tuples),
+                "different_top": sum(a != b for a, b, _ in tuples),
+                "mean_tv_pct": 100 * sum(values) / len(values),
+                "median_tv_pct": 100 * median(values),
+                "p95_tv_pct": 100 * analyse.q(values, 0.95),
+                "max_tv_pct": 100 * max(values),
+            }
+
+
+def run(out, folder):
+    rows, details, probes = load(folder)
+    summary = []
+    matches = []
+    cohorts = []
+    for group, arms in followup.groups(rows).items():
+        settings = heads.SAMPLE if group in ("writing", "checks") else heads.CODE
+        assert set(arms) == set(settings)
+        for setting in settings:
+            items = arms[setting]
+            repeats = [r["repetition"] for r in items.values()]
+            windows = sum(o["windows"] for o in repeats)
+            duplicates = sum(o["duplicates"] for o in repeats)
+            summary.append(
+                {
+                    "group": group,
+                    "setting": setting,
+                    **followup.summary(items),
+                    "repeated_pct": 100 * duplicates / windows if windows else 0,
+                    "worst_repeat_pct": max(o["repeat_pct"] for o in repeats),
+                }
+            )
+        for left, right in combinations(settings, 2):
+            result, slices = followup.paired(arms[left], arms[right])
+            labels = {"group": group, "control": left, "test": right}
+            matches.append({**labels, **result})
+            for name, part in slices:
+                cohorts.append({**labels, "subset": name, **part})
+    tables = {
+        "summary": summary,
+        "paired": matches,
+        "cohorts": cohorts,
+        "gpu": [followup.telemetry(rows, folder)],
+        "rounds": details,
+        "diagnostics": list(diagnostics(probes)),
+    }
+    for key, data in tables.items():
+        analyse.write(out / (key + ".csv"), data)
+    print(len(rows), "target comparisons verified,", len(probes), "score probes")
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--out", type=Path, default=HERE)
+    p.add_argument("--data", type=Path, default=DATA)
+    args = p.parse_args()
+    run(args.out, args.data)

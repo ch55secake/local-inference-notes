@@ -126,6 +126,9 @@ def stage_checks(tmp):
     parallel = tmp / "parallel"
     run("dflash/prepare.py", parallel)
     same(parallel / "SHA256SUMS", history / "parallel.sha256")
+    targets = tmp / "targets"
+    run("projection/stage_targets.py", targets)
+    same(targets / "SHA256SUMS", history / "projection.sha256")
     wide = tmp / "wide"
     run("lookup/wide.py", wide)
     same(wide / "SHA256SUMS", history / "wide.sha256")
@@ -348,6 +351,7 @@ def build_checks(tmp):
     run("-m", "unittest", "test_lookup", folder=ROOT / "lookup")
     run("-m", "unittest", "test_sampling", folder=ROOT / "sampling")
     run("-m", "unittest", "test_stage", folder=ROOT / "dflash")
+    run("-m", "unittest", "test_heads", folder=ROOT / "projection")
     run("lookup/transfer.py")
     run("explorer/blocks.py")
     run("lookup/simulations.py", "--out", tmp)

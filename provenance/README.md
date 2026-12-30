@@ -17,6 +17,7 @@ Checksum manifests identify the files transferred before starting each engine. T
 * [Parallel draft projection](parallel.sha256) contains 14 files built by `dflash/prepare.py`. The separate GPU-only proposal checkpoint is checked by the fetch tool on the host.
 * [Longer copy proposals](wide.sha256) contains eight files built by `lookup/wide.py`. This stage includes the edit client and a streaming check after the last measured request.
 * [Original output head](original.sha256) contains six files built by `lookup/stage_original.py`. Both token lookup policies run through a single vLLM engine without the Sprint plugin.
+* [Within-engine output layer comparison](projection.sha256) contains 17 files built by `projection/stage_targets.py`. The benchmark switches between Sprint and the original method while retaining the same drafter.
 
 Run `python3 -SB scripts/verify.py` from the repository root to rebuild and compare the stages. It uses Git when available to apply the historical patch in a temporary directory. It never starts a staged GPU process.
 
