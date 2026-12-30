@@ -22,11 +22,18 @@ def strings():
     for item in records:
         if item["group"] == "unseen":
             yield inputs[item["case"]], proof.format_message(item["prompt"])
+    if (ROOT / "lookup/wide/result.jsonl").exists():
+        import transfer
+
+        records, inputs, _ = transfer.load()
+        for item in records:
+            assert item["group"] == "transfer"
+            yield inputs[item["case"]], proof.format_message(item["prompt"])
     for name in ("data", "original", "wide"):
         f = ROOT / "lookup" / name / "result.jsonl"
         if f.exists():
             for row in analyse.read(f):
-                if row["group"] != "unseen":
+                if row["group"] not in ("unseen", "transfer"):
                     continue
                 suffix = "<|im_end|>" if row["ids"][-1] == EOS else ""
                 yield row["ids"], row["reply"] + suffix

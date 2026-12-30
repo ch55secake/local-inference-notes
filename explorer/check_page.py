@@ -103,9 +103,23 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
                 assert pg.url.endswith("#copy/1/119")
             pg.locator("#choices button").last.click()
             assert pg.url.endswith("/" + str(length))
-            pg.locator("#plot").focus()
-            pg.keyboard.press("ArrowLeft")
-            assert pg.locator("#plot path").count() == 2
+            if value == "command":
+                assert not pg.locator("#plot").is_visible()
+                assert pg.locator("#clock-bars b").count() == 4
+                for key in ("internal", "ms", "first"):
+                    button = pg.locator(f'#clock-toggle [data-field="{key}"]')
+                    button.click()
+                    assert button.get_attribute("aria-pressed") == "true"
+                pg.locator("#narrow").check()
+                assert pg.locator("#choices button").count() == 6
+                pg.locator("#narrow").uncheck()
+                pg.locator("#c24").click()
+                assert pg.locator("#clock-bars b").first.inner_text() == "77.7 ms"
+                assert "495 tokens" in pg.locator("#observation").inner_text()
+            else:
+                pg.locator("#plot").focus()
+                pg.keyboard.press("ArrowLeft")
+                assert pg.locator("#plot path").count() == 2
             assert pg.evaluate("document.body.scrollWidth") <= w, (
                 name,
                 value,

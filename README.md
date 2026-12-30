@@ -26,6 +26,8 @@ For [new code](explorer.html#code/1), switching to a list derived from model out
 
 ## What to use
 
+**For chat on the existing server, leave the Python client open.** On 28 messages the median wait for first text fell from 75.7 to 33.4 ms. A fresh Go command took 35.6 ms. All four client configurations returned identical replies. Try [the cheese essay](explorer.html#command/25) and switch from **First text** to **Full reply** to see how little that saves on a long answer.
+
 | Workload | Setting tested | Observed result |
 |---|---|---|
 | Everyday messages | Sprint 4B, normal verification, four drafts | [202.7 tok/s including the wait](rtx3060/qwen35/stride/README.md#ordinary-chat) over 30 naturally stopped replies. Median first text was 33.8 ms. |

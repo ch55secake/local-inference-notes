@@ -9,6 +9,7 @@ from difflib import SequenceMatcher
 from itertools import pairwise
 from pathlib import Path
 
+import caller
 import labels
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,6 +26,13 @@ def lines(name):
 
 def item_name(row):
     text = row["prompt"]
+    if row.get("group") == "transfer":
+        method = re.match(r"func (?:\([^)]*\) )?(\w+)\(", text)
+        function = re.match(r"function (\w+)\(", text)
+        if method:
+            return f"Go · {method.group(1)}()"
+        if function:
+            return f"JS · {function.group(1)}()"
     f = re.search(r"^def (\w+)\(", text, re.MULTILINE)
     if f:
         return f.group(1) + "()"
@@ -319,6 +327,7 @@ def render():
     import extra
 
     out.extend(extra.panels(pack, paired_engine, deck, ref))
+    out.append(caller.clocks())
     return out
 
 
@@ -334,7 +343,7 @@ def build(path):
     )
     path.write_text(source.replace("@@RESULTS@@", content))
     print(
-        f"Explorer: {len(data)} comparisons, {sum(len(x['cases']) for x in data)} paired examples, {path.stat().st_size:,} bytes"
+        f"Explorer: {len(data)} comparisons, {sum(len(x['cases']) for x in data)} examples, {path.stat().st_size:,} bytes"
     )
 
 

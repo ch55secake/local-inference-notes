@@ -144,6 +144,15 @@ footer p{max-width:750px}
 .block p.emph{color:var(--warm)}
 @media(max-width:960px){#blocks{grid-template-columns:1fr}.scrub{gap:9px;flex-wrap:wrap}}
 @media(max-width:500px){.scrub input{flex-basis:100%;order:3}.scrub button{margin-left:auto}#rounds summary span{font-size:11px}}
+#clock-toggle{display:flex;flex-wrap:wrap;gap:5px}
+#clock-toggle button{font-size:12px;font-weight:600;padding:6px 9px;border:1px solid var(--line);border-radius:7px}
+#clock-toggle button[aria-pressed="true"]{background:var(--ink);color:white;border-color:var(--ink)}
+#clock-bars{display:grid;grid-template-columns:max-content minmax(32px,1fr) max-content;align-items:center;gap:14px 18px;font-size:13px;padding:24px 0}
+#clock-bars b{font:600 13px var(--mono);text-align:right}
+.rail{background:var(--paper);border-radius:4px;height:17px}
+.rail i{display:block;background:var(--green);height:100%;border-radius:4px}
+.rail i.fresh{background:var(--blue)}
+@media(max-width:510px){#clock-bars{gap:12px 9px;font-size:12px}#clock-bars b{font-size:12px}#clock-toggle button{padding:6px}}
 </style>
 </head>
 <body>
@@ -165,9 +174,20 @@ footer p{max-width:750px}
 <article class="panel"><div class="casehead"><div><div class="caption" id="case-idx"></div><h2 id="item-title"></h2><p id="instruction"></p></div>
 <div class="buttons"><button class="step" id="prev" aria-label="Previous prompt" title="Previous prompt">←</button><button class="step" id="next" aria-label="Next prompt" title="Next prompt">→</button></div></div>
 <div class="report">
+<div id="stream-report">
 <div class="charthead"><h3>Tokens delivered over time</h3><div class="legend"><span class="series a" id="label-a"></span><span class="series b" id="label-b"></span></div></div>
 <svg id="plot" role="img" tabindex="0" aria-label="Cumulative output. Use the arrow keys to explore elapsed time."></svg>
 <div id="probe"><span id="elapsed"></span><strong id="read-a" class="a"></strong><strong id="read-b" class="b"></strong><span class="hint">Move across the plot to inspect a moment</span></div>
+</div>
+<div hidden id="clocks">
+<div class="charthead"><h3 id="clock-title">Time to first text</h3>
+<div id="clock-toggle" role="group" aria-label="Clock to compare">
+<button data-field="first" aria-pressed="true">First text</button>
+<button data-field="internal" aria-pressed="false">Client timer</button>
+<button data-field="ms" aria-pressed="false">Full reply</button>
+</div></div>
+<div id="clock-bars" aria-live="polite"></div>
+</div>
 <div class="data-grid" id="metrics"></div></div>
 <p id="observation"></p></article>
 <details class="panel" id="difference" open hidden>
@@ -196,8 +216,31 @@ const make=(tag,cls="",txt="")=>{const el=document.createElement(tag);el.classNa
 const num=n=>n.toLocaleString('en-US'), sec=ms=>(ms/1000).toFixed(2)+" s", dur=ms=>ms<1000?Math.round(ms)+" ms":sec(ms);
 const pad=i=>String(i+1).padStart(2,"0");
 let series,index=0,visible=[],current,mode,plotState;
+let clock="first";
+function drawClocks(){
+ const bars=$("clock-bars"),values=current.clocks.map(row=>row[clock]),max=Math.max(...values);
+ $("clock-title").textContent=({first:"Time to first text",internal:"First text as reported by the client",ms:"Time to full reply"})[clock];
+ bars.replaceChildren();
+ values.forEach((v,j)=>{
+  const rail=make("span","rail"),mark=make("i",j<2?"fresh":"");
+  mark.style.width=(100*v/max)+"%";rail.append(mark);
+  bars.append(make("span","",series.labels[j]),rail,make("b","",v>=1000?(v/1000).toFixed(3)+" s":v.toFixed(1)+" ms"));
+ });
+ for(const b of $("clock-toggle").children)b.setAttribute("aria-pressed",String(b.dataset.field===clock));
+}
+for(const b of $("clock-toggle").children)b.onclick=()=>{clock=b.dataset.field;drawClocks()};
+function rollup(stats){
+ $("stats").replaceChildren(...stats.map(([label,val,small])=>{const b=make("div","stat");b.append(make("div","caption",label),make("strong","",val),make("p","",small));return b}));
+}
 function stats(){
  const c=series.cases, n=c.length;
+ if(series.id==="command"){
+   mode="brief";
+   rollup(series.medians.map((r,i)=>[series.labels[i],r.first.toFixed(1)+" ms","Prefill "+r.prefill.toFixed(1)+" ms"]));
+   $("criterion").textContent="Under 1 s in fresh Python";
+   $("key").replaceChildren(make("i","dot open"),"Four identical replies");
+   return;
+ }
  const sum=(rows,key)=>rows.reduce((s,r)=>s+r[key],0);
  const totals=["a","b"].map(key=>{const rows=c.map(r=>r[key]),ms=sum(rows,"ms"),t=sum(rows,"count");return {ms,t,rate:t*1000/ms,good:rows.filter(r=>r.exact).length,stop:rows.filter(r=>r.stop).length}});
  const [a,b]=totals,dt=(1-b.ms/a.ms)*100,gain=(b.rate/a.rate-1)*100;
@@ -210,7 +253,7 @@ function stats(){
    ["Same answer",matched+" / "+n,"Byte-identical text"],
    c[0].a.exact!==null?["Exact edits",a.good===b.good?a.good+" / "+n:a.good+" → "+b.good,a.good===b.good?"In each setting":"Out of "+n+" requests"]:["Natural stops",a.stop+" → "+b.stop,"Out of "+n+" replies"]
  ];
- $("stats").replaceChildren(...stats.map(([label,val,small])=>{const b=make("div","stat");b.append(make("div","caption",label),make("strong","",val),make("p","",small));return b}));
+ rollup(stats);
  $("criterion").textContent=mode==="miss"?"Only missed edits":"Only changed answers";
  const key=$("key");
  if(c[0].a.exact!==null){key.replaceChildren(make("i","dot"),"Exact in both",make("i","dot miss"),"Any miss")}
@@ -229,7 +272,7 @@ function filter(){
  const buttons=[];
  series.cases.forEach((c,i)=>{
    if(![c.title,c.prompt,c.alt].some(s=>s.toLowerCase().includes(text)))return;
-   if(narrow&&(mode==="miss"?c.a.exact&&c.b.exact:c.same))return;
+   if(narrow&&(mode==="brief"?c.a.ms>=1000:mode==="miss"?c.a.exact&&c.b.exact:c.same))return;
    visible.push(i);
    const li=make("li"),b=make("button");b.id="c"+i;b.title=c.title;
    let flag=c.a.exact===null?"open":c.a.exact&&c.b.exact?"ok":"miss";
@@ -257,15 +300,25 @@ function selectItem(i){
  $("prev").disabled=i===visible[0]; $("next").disabled=i===visible.at(-1);
  $("case-idx").textContent="Prompt "+pad(i)+" of "+series.cases.length;
  $("item-title").textContent=c.title;
- const human=c.prompt.startsWith("def ")?c.prompt.split("\n\n").at(-1):c.prompt.split("\n\n")[0];
- $("instruction").textContent=c.expected?human.split(" Return the entire edited Python function")[0]:(c.title===c.prompt?"":c.prompt);
+ const human=/^(def|func|function) /.test(c.prompt)?c.prompt.split("\n\n").at(-1):c.prompt.split("\n\n")[0];
+ $("instruction").textContent=c.expected?human.split(/ Return the entire edited (Python|Go|JavaScript) function/)[0]:(c.title===c.prompt?"":c.prompt);
  $("metrics").replaceChildren();
  function line(values,cls=""){values.forEach((v,j)=>{const col=make("div","col "+cls+(j?"":" first"));if(typeof v==="string")col.textContent=v;else col.appendChild(v);$("metrics").append(col)})}
- line(["Setting","First text","Total time","Tokens","Overall tok/s"],"label");
  const rows=[c.a,c.b];
+ const an=$("observation");
+ $("stream-report").hidden=!!c.clocks;
+ $("clocks").hidden=!c.clocks;
+ if(c.clocks){
+   drawClocks();
+   line(["Client","Prefill","Reported","First text","Full reply"],"label");
+   c.clocks.forEach((r,j)=>line([series.labels[j],r.prefill.toFixed(1)+" ms",dur(r.internal),r.first.toFixed(1)+" ms",dur(r.ms)]));
+   an.classList.remove("warn");
+   an.textContent="All four runs returned the same "+num(c.a.count)+" tokens. Reported time starts inside the client. First text includes starting a new process or submitting a message to an open one. Prefill is measured on the server.";
+   $("input-count").textContent="Same input";
+ }else{
+ line(["Setting","First text","Total time","Tokens","Overall tok/s"],"label");
  rows.forEach((r,j)=>line([make("span","series "+(j?"b":"a"),series.labels[j]),dur(r.first),dur(r.ms),num(r.count),(r.count*1000/r.ms).toFixed(1)]));
  const slow=rows.slice().sort((x,y)=>y.first-x.first)[0], saved=c.a.ms-c.b.ms;
- const an=$("observation");
  const warning=slow.first>450||rows.some(r=>!r.stop||r.visible>100);
  an.classList.toggle("warn",warning);
  let msg=c.same?series.labels[saved>=0?1:0]+" finished "+dur(Math.abs(saved))+" earlier with identical text.":"The outputs differ. Length and word choice can affect both rates.";
@@ -273,13 +326,14 @@ function selectItem(i){
  if(rows.some(r=>!r.stop))msg+=" At least one reply reached the token limit.";
  an.textContent=msg;
  $("input-count").textContent=(c.a.input===c.b.input?c.a.input:c.a.input+" / "+c.b.input)+" input tokens";
+ }
  $("inputs").replaceChildren();
  [c.prompt,c.alt].forEach((s,j)=>{if(!s)return;if(c.alt)$("inputs").append(make("div","titleline",series.labels[j]));$("inputs").append(make("pre","code",s))});
  $("same").textContent=c.same?"Identical text":"Two replies";
  $("replies").replaceChildren();
  rows.forEach((r,j)=>{
    if(j&&c.same)return;
-   const card=make("section","answer"),line=make("div","titleline");line.append(make("span",c.same?"":"series "+(j?"b":"a"),c.same?"Both settings":series.labels[j]));
+   const card=make("section","answer"),line=make("div","titleline");line.append(make("span",c.same?"":"series "+(j?"b":"a"),c.clocks?"All four clients":c.same?"Both settings":series.labels[j]));
    const badge=r.exact===null?r.stop?"Stopped":"Length limit":r.exact?"Exact edit":"Missed edit";
    line.append(make("span","pill"+(!r.stop||r.exact===false?" fail":""),badge));
    card.append(line,make("pre",c.expected||r.text.includes("```")?"code":"prose",r.text));$("replies").append(card);
@@ -397,7 +451,7 @@ function svg(tag,attrs,text){
  if(text!==undefined)e.textContent=text;$("plot").append(e);return e
 }
 function draw(){
- if(!current||$("detail").hidden)return;
+ if(!current||current.clocks||$("detail").hidden)return;
  const p=$("plot"),w=p.clientWidth,h=p.clientHeight;
  if(w<100)return;
  p.replaceChildren();p.setAttribute("viewBox",`0 0 ${w} ${h}`);

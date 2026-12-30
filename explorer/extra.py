@@ -11,7 +11,7 @@ sys.path[:0] = [str(ROOT / x) for x in ("vocabulary", "lookup", "sampling", "dfl
 
 def observations(rows, records, group, left, right):
     items, inputs, refs = records
-    labels = blocks.lexicon() if group == "unseen" else None
+    labels = blocks.lexicon() if group in ("unseen", "transfer") else None
     prompts = {r["case"]: r["prompt"] for r in items}
     pairs = {}
     for row in rows:
@@ -42,7 +42,7 @@ def panels(pack, paired_engine, prompts, refs):
 
     def add(key, name, title, labels, detail, source, pairs):
         p = pack(key, name, title, labels, detail, source, pairs)
-        assert len(p["cases"]) == 48
+        assert len(p["cases"]) == (32 if key == "wide" else 48)
         out.append(p)
 
     if (ROOT / "vocabulary/data/lengths/result.jsonl").exists():
@@ -149,6 +149,23 @@ def panels(pack, paired_engine, prompts, refs):
                 "lookup/ORIGINAL.md",
                 observations(rows, deck.load(), "unseen", base, top),
             )
+    wide_dir = ROOT / "lookup/wide"
+    if (wide_dir / "result.jsonl").exists():
+        import head_results
+        import wide
+
+        rows, _, arms = head_results.load(wide_dir, design=wide)
+        base, test = arms[:2]
+        width = test.split("@")[-1]
+        add(
+            "wide",
+            "Go and JavaScript · longer copies",
+            "What happens outside Python?",
+            ["Copy 15", f"Copy {width}"],
+            "The same original output head checks both lengths of native GPU lookup. Eight Go functions and eight JavaScript functions appear twice each. Exact edits preserve formatting.",
+            "lookup/WIDE.md",
+            observations(rows, wide.load(), "transfer", base, test),
+        )
     if (ROOT / "dflash/data/result.jsonl").exists():
         import replay
         import writing

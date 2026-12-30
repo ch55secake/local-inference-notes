@@ -6,6 +6,8 @@ The original Python client reports how long it waits after connecting to vLLM. A
 
 ## Which command should I use?
 
+[Compare four clients on the same cheese essay](../explorer.html#command/25). The first text appeared after 77.7 ms in a fresh Python process and 34.1 ms in one already running. Each printed the same 495 tokens. Switch to **Client timer** to see what the clients reported.
+
 For repeated chat, keep `python3 -SB ask9.py demo --interactive` open in the server directory. Each line starts a separate request. This already gave **33.4 ms** median time to first text. For an application or script that starts a new command on every request, the Go executable is almost as quick.
 
 [![Time to first text by client and process lifetime](latency.svg)](open_summary.csv)
