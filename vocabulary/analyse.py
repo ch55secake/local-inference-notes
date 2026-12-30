@@ -78,7 +78,7 @@ def pooled(rows):
     return ntok, wall, after, stream
 
 
-def validate(r, item):
+def validate(r, item, *, single=False):
     assert r["digest"] == hashlib.sha256(item["prompt"].encode()).hexdigest()
     assert all(r[k] == item[k] for k in ("case", "group", "seed", "temperature"))
     assert (
@@ -110,7 +110,11 @@ def validate(r, item):
         assert all(type(t) is int and 0 <= t < 248320 for t in r["ids"])
         if "prompt_tokens" in item:
             assert r["input_tokens"] == item["prompt_tokens"] == r["reference_input"]
-        assert d.get("drafts", 0) == len(r["chunks"]) - 1
+        if single:
+            assert r["k"] == 0 and d.get("draft_tokens", 0) == 0
+            assert len(r["chunks"]) == r["generated"]
+        else:
+            assert d.get("drafts", 0) == len(r["chunks"]) - 1
         assert r["chunks"][0][1] == 1
         assert r["proc"]["swap_bytes"] == 0
         assert all(

@@ -19,8 +19,8 @@ def ordered(rows, start):
     )
 
 
-def check(r, item, prompt, answers, rep, ordinal, label):
-    analyse.validate(r, item)
+def check(r, item, prompt, answers, rep, ordinal, label, *, single=False):
+    analyse.validate(r, item, single=single)
     assert r["rep"] == rep and r["ordinal"] == ordinal
     assert len(prompt) == r["input_tokens"]
     assert (
@@ -62,7 +62,7 @@ def paired(left, right):
 
 def summary(rows):
     replies = list(rows.values())
-    steps = sum(int(r["counts"]["drafts"]) for r in replies)
+    steps = sum(len(r["chunks"]) - 1 for r in replies)
     return {
         "prompts": len({r["case"] for r in replies}),
         **analyse.summary(replies),

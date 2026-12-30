@@ -40,3 +40,5 @@ bash scope.sh "$BASE" --groups new-edits,edits,last --repeats 2 \
 ```
 
 The second study emits `copy/experiment.json`, `copy/prime.jsonl` and `copy/result.jsonl`. Both studies share the half-second GPU samples in the parent directory. Keep engine logs, checkpoints and environment links on the host.
+
+The [original output projection control](ORIGINAL.md) has a separate launcher and includes a one-token baseline.

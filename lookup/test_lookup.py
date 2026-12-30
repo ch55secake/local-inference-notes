@@ -10,9 +10,12 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import deck
+import head_results
+import original
 import policy
 import selector
 import stage_lookup
+import stage_original
 import trial
 
 
@@ -55,6 +58,57 @@ def search(source, answer, width, mode):
 
 
 class Replay(unittest.TestCase):
+    def test_original_stage(self):
+        for width in (8, 12, 15):
+            opts, widths, frac = original.options(width)
+            self.assertEqual(widths, sorted({width, 8, 0}, reverse=True))
+            self.assertLess(frac, opts["gpu_memory_utilization"])
+            spec = opts["speculative_config"]
+            self.assertEqual(spec["rejection_sample_method"], "standard")
+            self.assertEqual(spec["draft_sample_method"], "greedy")
+            self.assertEqual(spec["method"], "ngram_gpu")
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "head"
+            stage_original.stage(path)
+            self.assertEqual(
+                {p.name for p in path.iterdir()},
+                {
+                    "engine.py",
+                    "prompts.json",
+                    "original.py",
+                    "rake_align.py",
+                    "run.sh",
+                    "scope.sh",
+                    "SHA256SUMS",
+                },
+            )
+            self.assertNotIn("swift", (path / "run.sh").read_text())
+            self.assertIn('VLLM_PLUGINS=""', (path / "run.sh").read_text())
+
+    def test_no_draft_control(self):
+        row = {
+            "number": 1,
+            "case": "tiny",
+            "arm": "single",
+            "k": 0,
+            "temperature": 0,
+            "input_tokens": 2,
+            "generated": 3,
+            "counts": {},
+            "chunks": [[1, 1], [2, 2], [3, 3]],
+            "inserted": 0,
+        }
+        steps = head_results.check(row, ("single", 0), [9, 2])
+        self.assertEqual(steps["steps"], 2)
+        with self.assertRaises(AssertionError):
+            head_results.check(
+                dict(row, chunks=[[1, 1], [2, 3]]), ("single", 0), [9, 2]
+            )
+        with self.assertRaises(AssertionError):
+            head_results.check(
+                dict(row, counts={"draft_tokens": 8}), ("single", 0), [9, 2]
+            )
+
     def test_many_prefixes(self):
         r = random.Random(213)
         for _ in range(120):
