@@ -1,0 +1,398 @@
+{
+  "config": {
+    "port": 12345,
+    "key": "placeholder",
+    "profile": "sprint4",
+    "runtime": "/unused",
+    "paths": [
+      "draft"
+    ],
+    "draft_lengths": [
+      2,
+      4,
+      6,
+      8
+    ]
+  },
+  "cases": [
+    {
+      "flags": [],
+      "text": "   Explain <one> & two. π\n",
+      "body": {
+        "model": "bench",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Explain <one> & two. π"
+          }
+        ],
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "temperature": 0.7,
+        "top_p": 1.0,
+        "seed": 359,
+        "max_tokens": 1536,
+        "stream": true,
+        "stream_options": {
+          "include_usage": true,
+          "continuous_usage_stats": true
+        }
+      }
+    },
+    {
+      "flags": [
+        "--write"
+      ],
+      "text": "   Explain <one> & two. π\n",
+      "body": {
+        "model": "bench",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Explain <one> & two. π"
+          }
+        ],
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "seed": 359,
+        "max_tokens": 1536,
+        "stream": true,
+        "stream_options": {
+          "include_usage": true,
+          "continuous_usage_stats": true
+        },
+        "top_k": 20,
+        "presence_penalty": 1.5
+      }
+    },
+    {
+      "flags": [
+        "--interactive",
+        "--seed",
+        "3"
+      ],
+      "text": "   Explain <one> & two. π\n",
+      "body": {
+        "model": "bench",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Explain <one> & two. π"
+          }
+        ],
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "temperature": 0.7,
+        "top_p": 1.0,
+        "seed": 3,
+        "max_tokens": 1536,
+        "stream": true,
+        "stream_options": {
+          "include_usage": true,
+          "continuous_usage_stats": true
+        }
+      }
+    },
+    {
+      "flags": [
+        "--temperature",
+        "0",
+        "--drafts",
+        "auto",
+        "--gaps"
+      ],
+      "text": "   Explain <one> & two. π\n",
+      "body": {
+        "model": "bench",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Explain <one> & two. π"
+          }
+        ],
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "temperature": 0.0,
+        "top_p": 1.0,
+        "seed": 359,
+        "max_tokens": 1536,
+        "stream": true,
+        "stream_options": {
+          "include_usage": true,
+          "continuous_usage_stats": true
+        },
+        "vllm_xargs": {
+          "rake_steps": -1
+        }
+      }
+    },
+    {
+      "flags": [
+        "--drafts",
+        "8",
+        "--write",
+        "--long"
+      ],
+      "text": "   Explain <one> & two. π\n",
+      "body": {
+        "model": "bench",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Explain <one> & two. π"
+          }
+        ],
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "seed": 359,
+        "max_tokens": 3584,
+        "stream": true,
+        "stream_options": {
+          "include_usage": true,
+          "continuous_usage_stats": true
+        },
+        "top_k": 20,
+        "presence_penalty": 1.5,
+        "vllm_xargs": {
+          "rake_steps": 8
+        }
+      }
+    },
+    {
+      "flags": [
+        "--quick"
+      ],
+      "text": "   Explain <one> & two. π\n",
+      "body": {
+        "model": "bench",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Explain <one> & two. π"
+          }
+        ],
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "temperature": 0.7,
+        "top_p": 1.0,
+        "seed": 359,
+        "max_tokens": 1536,
+        "stream": true,
+        "stream_options": {
+          "include_usage": true,
+          "continuous_usage_stats": true
+        },
+        "vllm_xargs": {
+          "rake_quick": 1
+        },
+        "top_k": 20,
+        "repetition_penalty": 1.08
+      }
+    },
+    {
+      "flags": [
+        "--quick",
+        "--raw"
+      ],
+      "text": "   Explain <one> & two. π\n",
+      "body": {
+        "model": "bench",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Explain <one> & two. π"
+          }
+        ],
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "temperature": 0.7,
+        "top_p": 1.0,
+        "seed": 359,
+        "max_tokens": 1536,
+        "stream": true,
+        "stream_options": {
+          "include_usage": true,
+          "continuous_usage_stats": true
+        },
+        "vllm_xargs": {
+          "rake_quick": 1
+        }
+      }
+    },
+    {
+      "flags": [
+        "--quick",
+        "--write"
+      ],
+      "text": "   Explain <one> & two. π\n",
+      "body": {
+        "model": "bench",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Explain <one> & two. π"
+          }
+        ],
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "seed": 359,
+        "max_tokens": 1536,
+        "stream": true,
+        "stream_options": {
+          "include_usage": true,
+          "continuous_usage_stats": true
+        },
+        "vllm_xargs": {
+          "rake_quick": 1
+        },
+        "top_k": 20,
+        "presence_penalty": 1.5
+      }
+    },
+    {
+      "flags": [
+        "--drafts",
+        "2",
+        "--no-wait"
+      ],
+      "text": "   Explain <one> & two. π\n",
+      "body": {
+        "model": "bench",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Explain <one> & two. π"
+          }
+        ],
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "temperature": 0.7,
+        "top_p": 1.0,
+        "seed": 359,
+        "max_tokens": 1536,
+        "stream": true,
+        "stream_options": {
+          "include_usage": true,
+          "continuous_usage_stats": true
+        },
+        "vllm_xargs": {
+          "rake_steps": 2
+        }
+      }
+    },
+    {
+      "flags": [
+        "--drafts",
+        "4",
+        "--max-tokens",
+        "24"
+      ],
+      "text": "   Explain <one> & two. π\n",
+      "body": {
+        "model": "bench",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Explain <one> & two. π"
+          }
+        ],
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "temperature": 0.7,
+        "top_p": 1.0,
+        "seed": 359,
+        "max_tokens": 24,
+        "stream": true,
+        "stream_options": {
+          "include_usage": true,
+          "continuous_usage_stats": true
+        },
+        "vllm_xargs": {
+          "rake_steps": 4
+        }
+      }
+    },
+    {
+      "flags": [
+        "--edit",
+        "Change n to 9."
+      ],
+      "text": "  def size(n=8):\n    return n  # π < 5 & 4 > 2\n",
+      "body": {
+        "model": "bench",
+        "messages": [
+          {
+            "role": "user",
+            "content": "  def size(n=8):\n    return n  # π < 5 & 4 > 2\n\nChange n to 9. Return the entire edited Python function exactly, including its signature and any comments. Keep all other text, blank lines and indentation unchanged. No code fences or prose."
+          }
+        ],
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "temperature": 0,
+        "top_p": 1.0,
+        "seed": 359,
+        "max_tokens": 768,
+        "stream": true,
+        "stream_options": {
+          "include_usage": true,
+          "continuous_usage_stats": true
+        },
+        "vllm_xargs": {
+          "rake_steps": 6
+        }
+      }
+    },
+    {
+      "flags": [
+        "--edit",
+        "Set n to 0",
+        "--drafts",
+        "8",
+        "--temperature",
+        "0.1"
+      ],
+      "text": "  def size(n=8):\n    return n  # π < 5 & 4 > 2\n",
+      "body": {
+        "model": "bench",
+        "messages": [
+          {
+            "role": "user",
+            "content": "  def size(n=8):\n    return n  # π < 5 & 4 > 2\n\nSet n to 0 Return the entire edited Python function exactly, including its signature and any comments. Keep all other text, blank lines and indentation unchanged. No code fences or prose."
+          }
+        ],
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "temperature": 0.1,
+        "top_p": 1.0,
+        "seed": 359,
+        "max_tokens": 768,
+        "stream": true,
+        "stream_options": {
+          "include_usage": true,
+          "continuous_usage_stats": true
+        },
+        "vllm_xargs": {
+          "rake_steps": 8
+        }
+      }
+    }
+  ]
+}

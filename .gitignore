@@ -60,3 +60,4 @@ dist/
 *.fdb_latexmk
 *.fls
 *.synctex.gz
+/ask
