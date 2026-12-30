@@ -8,8 +8,14 @@ shift
 [[ "$base" == /* && -x "$base/.venv/bin/python" && -d "$base/models/q35-4b" ]]
 sha256sum -c --status SHA256SUMS
 [[ ! -e started && ! -L started ]]
-read -r free util temp < <(nvidia-smi --query-gpu=memory.free,utilization.gpu,temperature.gpu --format=csv,noheader,nounits | tr -d ',')
-if (( free < 5350 || util > 3 || temp > 62 )); then echo "GPU busy or insufficient memory"; exit 3; fi
+# Some drivers return fractional temperatures. Do not use Bash integer math.
+if ! nvidia-smi --query-gpu=memory.free,utilization.gpu,temperature.gpu --format=csv,noheader,nounits |
+    awk -F ',[[:space:]]*' '
+        NF == 3 && $1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]+$/ && $3 ~ /^[0-9]+([.][0-9]+)?$/ {
+            ok = $1 >= 5350 && $2 <= 3 && $3 <= 62
+        }
+        END {exit !(NR == 1 && ok)}
+    '; then echo "GPU busy, unreadable or insufficient memory"; exit 3; fi
 if ! awk '/^MemAvailable:/ {ok=$2>=4864*1024} END{exit !ok}' /proc/meminfo ||
     ! awk '/^some/ {split($2,a,"=");ok=(a[2]+0)<6} END {exit !ok}' /proc/pressure/memory; then
     echo "Host memory busy"; exit 3

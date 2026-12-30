@@ -1,0 +1,29 @@
+{
+  "engine_s": 1294.839,
+  "prime_s": 30.841,
+  "arms": [
+    "english",
+    "output",
+    "english+input",
+    "output+input"
+  ],
+  "width": 4,
+  "groups": [
+    "edits",
+    "last",
+    "functions",
+    "stories",
+    "chat",
+    "checks",
+    "new-edits",
+    "new-code",
+    "new-chat"
+  ],
+  "repeats": 1,
+  "rows": 40960,
+  "kv_mib": 448,
+  "serial": true,
+  "verifier": "block",
+  "draft_temperature_scale": 0.8,
+  "seed": 17
+}

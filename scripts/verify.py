@@ -140,6 +140,9 @@ def build_checks(tmp):
         ("screen", ["coverage"]),
         ("generalize", ["holdout"]),
         ("boundaries", ["boundaries", "boundary_cases"]),
+        ("proof", ["observed"]),
+        ("cohorts", ["cohorts", "secondary"]),
+        ("device", ["device"]),
     ]:
         run(f"vocabulary/{job}.py", "--out", tmp)
         for name in outputs:

@@ -9,6 +9,9 @@ python3 -SB vocabulary/screen.py
 python3 -SB vocabulary/generalize.py
 python3 -SB vocabulary/boundaries.py
 python3 -SB vocabulary/analyse.py
+python3 -SB vocabulary/proof.py
+python3 -SB vocabulary/cohorts.py
+python3 -SB vocabulary/device.py
 (cd vocabulary && python3 -SB -m unittest test_study)
 ```
 
@@ -20,12 +23,15 @@ Only the optional reconstruction of token IDs requires an external dependency. I
 python3 -B vocabulary/screen.py --retokenize "$TOKENIZER"
 python3 -B vocabulary/generalize.py --retokenize "$TOKENIZER"
 python3 -B vocabulary/proof.py --tokenizer "$TOKENIZER"
+python3 -B explorer/labels.py --tokenizer "$TOKENIZER"
 python3 -B rtx3060/qwen35/coverage/compare.py "$TOKENIZER" vocabulary/vendor/draft_vocab_ids.json
 ```
 
 The 24 new edit prompts embed complete functions and each exact text change. Only the prompt field goes to the model. The evaluator checks each specified replacement occurs once and parses both reference functions offline. Responses are compared as strings and are never executed. The [paired analysis](analyse.py) pools token counts over elapsed time before computing relative changes. For each confidence interval it resamples paired prompts with replacement, keeping repeated observations together.
 
 The in-process engine records the original generated IDs. For the input side, [proof.py](proof.py) reconstructs the single-turn, text-only template with thinking disabled. It checks [rendered.jsonl](rendered.jsonl) against message hashes and the observed prompt lengths. It separately checks the number of replaced rows, the first token, the length of each subsequent block, the count of verification rounds and the position of every output ID outside the draft vocabulary. The first token comes from prefill. The final block may end at a stop token or a length limit.
+
+The explorer checks that joining the [observed pieces](../explorer/pieces.json) reproduces all text from the two fresh code groups. These 2,286 labels are decoded from the recorded IDs with the [pinned tokenizer](https://huggingface.co/cyankiwi/Qwen3.5-4B-AWQ-4bit/tree/d3e78b50c727b1f34802f440ca84b25781625352), released under [Apache 2.0](vendor/LICENSE). The table contains only the labels appearing in those replies. An empty label denotes a special token. Decoding one piece at a time need not preserve arbitrary Unicode. The explorer checks the exact concatenation for every displayed sequence.
 
 ## Live HTTP controls
 
@@ -61,5 +67,9 @@ bash scope.sh "$BASE" --groups edits,last,functions,stories,chat,checks,new-edit
 ```
 
 The run is deliberately bounded. It exits when the requests finish. For the initial 40,960-row run, disk priority started at idle and moved to best effort level 7 when the import stalled. The launcher now starts at level 7 and uses the canonical virtual environment path to allow reuse of Python bytecode. Both configurations retain the separate throughput caps. There is no checkpoint transfer to the laptop. Transfer only `experiment.json`, `result.jsonl`, `prime.jsonl` and `samples.gpu` to a fresh subdirectory of `vocabulary/data/`. Keep the raw engine log, caches and model links on the GPU host.
+
+The first launcher used Bash integer arithmetic on a fractional temperature. The temperature check failed open at 52.06 °C, below the intended start limit of 62 °C. The current gate accepts fractional readings and rejects missing data, hot or busy devices and multiple GPUs. The separate temperature monitor operated during the first run. The first run also raised its own OOM score adjustment to 750 while the host was busy. Subsequent runs do so at startup to make the disposable experiment a preferred candidate for reclamation. The loader leaves the existing server alone.
+
+The [longer window study](LENGTHS.md) uses the distinct `--arms` syntax with an explicit proposal length. It captures shapes for multiple request counts to expose all requested lengths through vLLM's scheduler. The harness submits one request at a time. The physical number of live requests stays at one regardless of the configured maximum. Later runs hash the actual rendered input IDs as well as the plain message.
 
 Use `--rows N` at staging time to prepare a separately ranked, smaller draft projection. A width smaller than 40,960 uses the mixed list. The default run compares input adaptation with its static control at that same width. Different process launches can have different background loads. Always report completion length, answer equality, paired ordering and latency together.

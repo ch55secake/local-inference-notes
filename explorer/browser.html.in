@@ -115,6 +115,24 @@ footer p{max-width:750px}
 @media(max-width:950px){.bar,footer,main{padding-inline:20px}.intro{grid-template-columns:1fr 250px}.workspace{grid-template-columns:204px minmax(0,1fr);gap:14px}.stat{padding:0 17px}.stat strong{font-size:25px}header .caption{display:none}.col{font-size:13px}}
 @media(max-width:760px){.bar{min-height:60px}.brand small{display:none}.intro{grid-template-columns:auto;gap:17px;padding:24px 0 17px}.intro p{font-size:14px}.select label{margin-bottom:5px}.rollup{grid-template-columns:1fr 1fr;row-gap:20px;padding:18px 0}.stat:nth-child(2){border-right:0}.workspace{grid-template-columns:100%;margin-top:16px}.stat p{font-size:12px}.stat strong{font-size:25px}.stat .caption{font-size:10px}.stat{padding-inline:15px}aside{position:static}.filters{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:10px;padding:11px 14px}.filter-top{margin:0;gap:9px}.filter{grid-column:1/-1;margin:0}#choices{display:flex;max-height:inherit;overflow-x:auto}#choices li{flex-shrink:0;max-width:190px}#choices button{grid-template-columns:19px minmax(0,1fr) 7px;min-height:41px;padding:9px 10px}#choices li+li{border:0;border-left:1px solid var(--line)}.aside-note{display:none}.hint{display:none}#probe{gap:12px}.report{padding:16px}.casehead{padding:16px}.charthead{flex-wrap:wrap}#observation{padding:0 16px 16px}.detail{gap:12px}.col.label{font-size:11px}.col.first{font-size:12px}footer{display:block}footer a{display:inline-block;margin-top:8px}}
 @media(max-width:510px){.bar,footer,main{padding-inline:12px}.brand{font-size:15px;gap:8px}.brand svg{width:30px;height:30px}.bar{gap:10px}nav a{font-size:12px}.kicker{font-size:10px;letter-spacing:.65px}.stat .caption{letter-spacing:.45px}.stat{padding-inline:12px}.stat strong{font-size:23px}.casehead h2{font-size:18px!important}.step{width:32px;height:32px}.data-grid{grid-template-columns:1fr 1fr 1fr 1fr}.col.first{grid-column:span 4;padding-top:15px}.col.first.label{display:none}.col:first-child,.col:nth-child(5n+2){text-align:left;padding-left:0}.col{font-size:12px;padding-left:2px}.series{font-size:12px}.legend{gap:10px}.col.label{font-size:11px}#plot{height:180px}.report{padding:13px}.body{padding:0 14px 14px}.filter-top h2{font-size:16px}}
+#rounds[hidden]{display:none}
+.how{font-size:13px;color:var(--faint);line-height:1.55;margin:1px 0 16px}
+.scrub{display:flex;align-items:center;gap:15px;font:12px var(--mono)}
+.scrub input{width:100%;min-width:72px;flex:1;accent-color:var(--green);cursor:pointer}
+.scrub button{font:inherit;color:var(--blue);background:transparent;border:0;padding:5px 0}
+.scrub button:disabled{color:var(--faint);cursor:default}
+#blocks{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.block{min-width:0;overflow:hidden;border-radius:10px;border:1px solid var(--line);padding:13px}
+.block h3{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap;font-size:13px}
+.round-index{color:var(--faint);font-weight:450;font-size:12px}
+.tokens{display:flex;gap:4px;flex-wrap:wrap;margin:12px 0 9px}
+.tokens span{font:13px/1.4 var(--mono);border:1px solid var(--line);border-radius:4px;padding:5px 6px;white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;background:var(--paper)}
+.tokens .selected{box-shadow:inset 0 -2px var(--green);background:var(--tint)}
+.tokens .absent{background:var(--warm-tint);border-color:#e5aa8c;color:#903714}
+.block p{font-size:12px;color:var(--faint);line-height:1.5}
+.block p.emph{color:var(--warm)}
+@media(max-width:960px){#blocks{grid-template-columns:1fr}.scrub{gap:9px;flex-wrap:wrap}}
+@media(max-width:500px){.scrub input{flex-basis:100%;order:3}.scrub button{margin-left:auto}#rounds summary span{font-size:11px}}
 </style>
 </head>
 <body>
@@ -141,6 +159,13 @@ footer p{max-width:750px}
 <div id="probe"><span id="elapsed"></span><strong id="read-a" class="a"></strong><strong id="read-b" class="b"></strong><span class="hint">Move across the plot to inspect a moment</span></div>
 <div class="data-grid" id="metrics"></div></div>
 <p id="observation"></p></article>
+<details class="panel" id="rounds" open hidden>
+<summary>Inside the verifier<span id="round-count"></span></summary>
+<div class="body">
+<p class="how">Move along the identical output to compare the two blocks containing that token. Each chip is one token. A dot marks a space and ↵ marks a line break. An orange token was missing from the draft list, so only the target could supply it.</p>
+<div class="scrub"><label for="cursor" id="cursor-label">Token</label><input id="cursor" type="range" min="2" step="1" aria-label="Select an output token"><button id="jump" type="button">Next forced end →</button></div>
+<div id="blocks" aria-live="polite"></div>
+</div></details>
 <details class="panel"><summary>Full input<span id="input-count"></span></summary><div class="body" id="inputs"></div></details>
 <details open class="panel"><summary>Model output<span id="same"></span></summary><div class="body responses" id="replies"></div></details>
 <details class="panel" id="reference"><summary>Expected edit<span>Exact text</span></summary><div class="body"><pre class="code" id="wanted"></pre></div></details>
@@ -245,9 +270,54 @@ function selectItem(i){
    card.append(line,make("pre",c.expected||r.text.includes("```")?"code":"prose",r.text));$("replies").append(card);
  });
  $("reference").hidden=!c.expected;$("wanted").textContent=c.expected||"";
+ $("rounds").hidden=!c.pieces;
+ if(c.pieces){
+    $("round-count").textContent=c.a.steps+" → "+c.b.steps+" rounds";
+    $("cursor").max=c.pieces.length;
+    $("cursor").value=forced(c.a)[0] || 2;
+    $("jump").disabled=!forced(c.a).length;
+    readBlock();
+ }
  try{history.replaceState(null,"","#"+series.id+"/"+(i+1))}catch{}
  draw();
 }
+function forced(row){
+ const edges=row.chunks;
+ return row.absent.filter(x=>{
+   const j=edges.findIndex(([,n])=>n===x);
+   return j>0&&j<edges.length-1&&x-edges[j-1][1]<row.k+1;
+ });
+}
+function readBlock(){
+ const pos=Number($("cursor").value);
+ $("cursor-label").textContent="Token "+num(pos)+" / "+num(current.pieces.length);
+ $("blocks").replaceChildren();
+ [current.a,current.b].forEach((row,i)=>{
+    const edges=row.chunks,j=edges.findIndex(([,n])=>n>=pos);
+    if(j<1)return;
+    const start=edges[j-1][1],end=edges[j][1],n=end-start,cap=row.k+1;
+    const card=make("div","block"),hdr=make("h3");
+    hdr.append(make("span","series "+(i?"b":"a"),series.labels[i]),make("span","round-index","Round "+j+" / "+row.steps));
+    const list=make("div","tokens");
+    for(let k=start+1;k<=end;k++){
+        const raw=current.pieces[k-1];
+        const val=raw?raw.replaceAll(" ","·").replaceAll("\n","↵").replaceAll("\t","⇥"):"stop";
+        const p=make("span",(row.absent.includes(k)?"absent ":"")+(pos===k?"selected":""),val);
+        p.title="Token "+k+(row.absent.includes(k)?" · excluded from the draft":"");
+        list.append(p);
+    }
+    const missing=row.absent.includes(end);
+    const last=j===edges.length-1;
+    const reason=last?(row.stop?"The reply ended.":"The length limit was reached."):n===cap?"The block reached its maximum length.":missing?"A missing token forced this block to end early.":"The block ended early with all tokens available.";
+    card.append(hdr,list,make("p","","Tokens "+(start+1)+(n===1?"":"–"+end)+" · "+n+" of "+cap+" · "+dur(edges[j][0])+" elapsed"),make("p",missing&&n<cap&&!last?"emph":"",reason));
+    $("blocks").append(card);
+ });
+}
+$("cursor").oninput=readBlock;
+$("jump").onclick=()=>{
+ const events=forced(current.a);
+ if(events.length){$("cursor").value=events.find(x=>x>Number($("cursor").value))||events[0];readBlock()}
+};
 function svg(tag,attrs,text){
  const e=document.createElementNS("http://www.w3.org/2000/svg",tag);
  for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);

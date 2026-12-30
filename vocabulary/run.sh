@@ -4,6 +4,10 @@ set -euo pipefail
 umask 077
 cd "$(dirname "$0")"
 [[ $EUID -ne 0 && ! -e result.jsonl && ! -e engine.log && ! -e samples.gpu ]]
+# Prefer reclaiming this disposable benchmark over other work on a shared host.
+if (( $(cat /proc/$$/oom_score_adj) < 750 )); then
+    echo 750 > /proc/$$/oom_score_adj
+fi
 # Resolve the environment directory, keeping bin/python inside the venv.
 # An ephemeral prefix would create a separate tree of Python bytecode.
 venv=$(realpath .venv)

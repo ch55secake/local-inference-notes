@@ -8,10 +8,13 @@ from collections import defaultdict
 from itertools import pairwise
 from pathlib import Path
 
+import labels
+
 ROOT = Path(__file__).resolve().parents[1]
 Q = ROOT / "rtx3060/qwen35"
 sys.path.insert(0, str(ROOT / "vocabulary"))
 import analyse
+import proof
 from stage import prompts
 
 
@@ -87,6 +90,12 @@ def pack(key, name, title, labels, description, source, paired):
                 "b": right,
             }
         )
+        if "pieces" in a and a["ids"] == b["ids"]:
+            assert same
+            cases[-1]["pieces"] = a["pieces"]
+            for raw, display in ((a, left), (b, right)):
+                display["absent"] = raw["absent"]
+                display["k"] = raw["k"]
     assert cases
     return {
         "id": key,
@@ -114,11 +123,88 @@ def pairing(rows, select):
     return [(d[0], d[1]) for d in batches.values()]
 
 
+def paired_engine(run, group, left, right, deck, ref, idx=0):
+    folder = analyse.DATA / run
+    config = json.loads((folder / "experiment.json").read_text())
+    chosen = analyse.capture(folder, deck, ref)
+    pieces = labels.decode(analyse.DATA / "lists") if group in labels.GROUPS else {}
+    inputs = proof.inputs(deck)
+    cases = {r["case"]: r for r in deck}
+    rows = []
+    for r in chosen:
+        if r["group"] != group or r["rep"] != idx or r["setting"] not in (left, right):
+            continue
+        key = r["case"]
+        r.update(prompt=cases[key]["prompt"], expected=ref.get(key))
+        if pieces and all(t in pieces for t in r["ids"]):
+            text = [pieces[t] for t in r["ids"]]
+            assert "".join(text) == r["reply"]
+            support, _ = proof.support(r["arm"], inputs[key], config["rows"])
+            proof.audit(r, support)
+            r["absent"] = [
+                i
+                for i, t in enumerate(r["ids"], 1)
+                if t < proof.bank.TAIL and t not in support
+            ]
+            r["pieces"] = text
+        rows.append(r)
+    return pairing(rows, lambda r: (left, right).index(r["setting"]))
+
+
 def render():
     out = []
     deck = list(prompts())
     cases = {r["case"]: r for r in deck}
     ref = analyse.answers()
+    for group, tag, name, title, description, option, setting in [
+        (
+            "new-edits",
+            "edits",
+            "Edit a function · vocabulary",
+            "What ends a draft early?",
+            "Four proposals per step, with normal verification. The second drafter uses an output-based list with 256 slots reserved for prompt tokens. Inspect the blocks below the chart to see where a missing ID forced an early stop.",
+            "Output + input",
+            "output+input@4",
+        ),
+        (
+            "new-edits",
+            "prompt",
+            "Edit a function · prompt only",
+            "What do 256 slots buy?",
+            "The English list stays in place. The second drafter can replace its last 256 rows with pieces of the current input. Both sides pay for preparation inside the timed request.",
+            "With input",
+            "english+input@4",
+        ),
+        (
+            "new-code",
+            "code",
+            "Write new code · vocabulary",
+            "Which tokens matter for new code?",
+            "Both settings propose four tokens. Only the fixed list of allowed draft tokens changes. Five pairs reached their length cap. Output equality checks consistency and does not score functional correctness.",
+            "Output",
+            "output@4",
+        ),
+        (
+            "new-chat",
+            "messages",
+            "Write a message · vocabulary",
+            "Does the gain carry over to chat?",
+            "Each prompt uses the same seed and a temperature of 0.7. Sampled text can change when the proposal list changes. Check the length and content before comparing the speeds.",
+            "Output",
+            "output@4",
+        ),
+    ]:
+        out.append(
+            pack(
+                tag,
+                name,
+                title,
+                ["English", option],
+                description,
+                "vocabulary/README.md",
+                paired_engine("lists", group, "english@4", setting, deck, ref),
+            )
+        )
     for run, tag, title, note in [
         (
             "installed-reverse",

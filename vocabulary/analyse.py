@@ -108,6 +108,18 @@ def validate(r, item):
     if "ids" in r:
         assert len(r["ids"]) == r["generated"]
         assert all(type(t) is int and 0 <= t < 248320 for t in r["ids"])
+        if "prompt_tokens" in item:
+            assert r["input_tokens"] == item["prompt_tokens"] == r["reference_input"]
+        assert d.get("drafts", 0) == len(r["chunks"]) - 1
+        assert r["chunks"][0][1] == 1
+        assert r["proc"]["swap_bytes"] == 0
+        assert all(
+            0 <= r[k] <= r["first_token_ms"] for k in ("render_ms", "prepare_ms")
+        )
+        if "reference" in item:
+            assert r["matches_reference"] == (
+                hashlib.sha256(r["reply"].encode()).hexdigest() == item["reference"]
+            )
     else:
         assert r["params"] == {"vllm_xargs": {"rake_steps": r["k"]}}
 
@@ -133,6 +145,13 @@ def protocol(path, deck):
             and meta["serial"]
             and meta["draft_temperature_scale"] == 0.8
         )
+        if "captured_widths" in meta:
+            distinct = sorted(
+                {unpack(label, meta["width"])[1] for label in meta["arms"]},
+                reverse=True,
+            )
+            assert meta["captured_widths"] == distinct
+            assert meta["max_num_seqs"] == len(distinct)
         for item, arms, rep in plan(
             deck, meta["groups"], meta["arms"], meta["repeats"]
         ):

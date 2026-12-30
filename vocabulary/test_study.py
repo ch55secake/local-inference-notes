@@ -174,6 +174,31 @@ class DraftChecks(unittest.TestCase):
             with self.assertRaises(ValueError):
                 stage.stage(Path(tmp) / "bad", 4096, "output")
 
+    def test_resource_gate(self):
+        gate = (
+            (stage.HERE / "scope.sh")
+            .read_text()
+            .split("awk -F ',[[:space:]]*' '", 1)[1]
+            .split("'; then", 1)[0]
+        )
+        for line, accept in [
+            ("5394, 0, 52.06", True),
+            ("5350, 3, 62", True),
+            ("5394, 0, 62.01", False),
+            ("5300, 0, 29", False),
+            ("5394, 4, 50", False),
+            ("5394, 0, N/A", False),
+            ("5394, 0, 26.00\n5394, 0, 26.00", False),
+            ("", False),
+        ]:
+            p = subprocess.run(
+                ["awk", "-F", ",[[:space:]]*", gate],
+                check=False,
+                input=line + "\n",
+                text=True,
+            )
+            self.assertEqual(p.returncode == 0, accept, line)
+
     def test_fit(self):
         items = screen.records()
         self.assertEqual(
