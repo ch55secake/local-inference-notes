@@ -177,6 +177,7 @@ def build_checks(tmp):
             same(tmp / (name + ".csv"), ROOT / "vocabulary" / (name + ".csv"))
     run("-m", "unittest", "test_study", folder=ROOT / "vocabulary")
     run("-m", "unittest", "test_lookup", folder=ROOT / "lookup")
+    run("-m", "unittest", "test_sampling", folder=ROOT / "sampling")
     run("lookup/simulations.py", "--out", tmp)
     for sheet in ("screen.csv", "screen_cases.jsonl"):
         same(tmp / sheet, ROOT / "lookup" / sheet)

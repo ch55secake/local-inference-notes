@@ -103,7 +103,15 @@ def combined():
         lab.main()
     finally:
         lab.start = original
-    run(*live)
+    try:
+        run(*live)
+    finally:
+        # A preflight mismatch in a copy kernel must not invalidate the
+        # independent chat study. Never continue with a pending request.
+        if Path("writing.json").exists() and not live[0].has_unfinished_requests():
+            from sampler_trial import run as sampled
+
+            sampled(*live)
 
 
 if __name__ == "__main__":

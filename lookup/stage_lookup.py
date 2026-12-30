@@ -11,13 +11,17 @@ import deck
 HERE = Path(__file__).resolve().parent
 
 
-def stage(dest):
+def stage(dest, sampling=False):
     deck.stage.stage(dest, 40960, "english")
     records, _, _ = deck.load()
     (dest / "lookup.json").write_text(json.dumps(records, indent=1) + "\n")
     for name in ("trial.py", "selector.py"):
         shutil.copyfile(HERE / name, dest / name)
     shutil.copyfile(HERE.parent / "rtx3060/rake_align.py", dest / "rake_align.py")
+    if sampling:
+        scripts = HERE.parent / "sampling"
+        shutil.copyfile(scripts / "sampler_trial.py", dest / "sampler_trial.py")
+        shutil.copyfile(scripts / "prompts.json", dest / "writing.json")
     deck.stage.replace(dest / "run.sh", '/python" engine.py ', '/python" trial.py ')
     sums = dest / "SHA256SUMS"
     sums.write_text(
@@ -32,4 +36,6 @@ def stage(dest):
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("dest", type=Path)
-    stage(p.parse_args().dest)
+    p.add_argument("--sampling", action="store_true")
+    args = p.parse_args()
+    stage(args.dest, args.sampling)
