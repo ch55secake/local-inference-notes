@@ -1,0 +1,698 @@
+[
+  {
+    "group": "new-edits",
+    "case": "fix-01-match",
+    "prompt": "def match(expected, reply):\n    # Ignore markdown fences and whitespace, never execute a reply.\n    text = reply.strip()\n    m = re.fullmatch(\n        r\"\\x60{3}(?:python|py)?\\s*\\n?(.*?)\\s*\\x60{3}\", text, flags=re.DOTALL\n    )\n    if m:\n        text = m.group(1)\n    try:\n        return ast.dump(ast.parse(text)) == ast.dump(ast.parse(expected))\n    except (ValueError, SyntaxError, RecursionError):\n        return False\n\nAlso catch TypeError. Put it at the end of the existing exception tuple. Return the entire edited Python function exactly, including its signature and any comments. Keep all other text, blank lines and indentation unchanged. No code fences or prose.",
+    "seed": 122208,
+    "cap": 832,
+    "temperature": 0,
+    "source": "rtx3060/edits.py",
+    "changes": [
+      [
+        "SyntaxError, RecursionError",
+        "SyntaxError, RecursionError, TypeError"
+      ]
+    ]
+  },
+  {
+    "group": "new-edits",
+    "case": "fix-02-rows",
+    "prompt": "def rows(path):\n    data = defaultdict(list)\n    for line in path.read_text().splitlines():\n        trial = json.loads(line)\n        if trial[\"warmup\"]:\n            continue\n        group = (trial[\"kind\"], trial[\"prompt\"], trial[\"gen\"], trial[\"width\"])\n        data[group].append(trial)\n    for (kind, prompt, gen, width), trials in data.items():\n\n        def measure(metric, trials=trials):\n            return median(i[metric] for i in trials)\n\n        yield [\n            path.stem,\n            kind,\n            prompt,\n            gen,\n            width,\n            len(trials),\n            round(measure(\"ttft_ms\"), 2),\n            round(measure(\"e2e_ms\"), 2),\n            round(measure(\"decode_tps\"), 2),\n            round(measure(\"output_tps\"), 2),\n            round(min(i[\"output_tps\"] for i in trials), 2),\n            round(max(i[\"output_tps\"] for i in trials), 2),\n        ]\n\nIncrease the precision of the TTFT measurement alone to three digits after the decimal. Return the entire edited Python function exactly, including its signature and any comments. Keep all other text, blank lines and indentation unchanged. No code fences or prose.",
+    "seed": 122209,
+    "cap": 832,
+    "temperature": 0,
+    "source": "rtx3060/report.py",
+    "changes": [
+      [
+        "round(measure(\"ttft_ms\"), 2)",
+        "round(measure(\"ttft_ms\"), 3)"
+      ]
+    ]
+  },
+  {
+    "group": "new-edits",
+    "case": "fix-03-summarize",
+    "prompt": "def summarize(tag, title, rows):\n    totals = [sum(r[t + \"_ms\"] for r in rows) / 1000 for t in [\"first\", \"second\"]]\n    rate = median(r[\"second_decode\"] for r in rows)\n    n = sum(r[\"second_tokens\"] for r in rows)\n    traces = {s: read(tag, s) for s in {r[\"suite\"] for r in rows}}\n    samples = [traces[r[\"suite\"]][r[\"case\"] - 1] for r in rows]\n    chunks = sum(len(r[\"requests\"][0][\"chunks\"]) for r in samples)\n    ttft = sum(r[\"ttft_ms\"] for r in samples)\n    return {\n        \"tag\": tag,\n        \"reference\": rows[0][\"first\"],\n        \"set\": title,\n        \"n\": len(rows),\n        \"same_as_reference\": sum(r[\"same_text\"] for r in rows),\n        \"equal_python_ast\": sum(r[\"same_python_ast\"] for r in rows)\n        if not any(r[\"suite\"] == \"mixed\" for r in rows)\n        else \"\",\n        \"tokens\": n,\n        \"seconds\": round(totals[1], 4),\n        \"ref_seconds\": round(totals[0], 4),\n        \"speedup\": round(totals[0] / totals[1], 4),\n        \"median_decode_tokens_s\": round(rate, 2),\n        \"overall_tokens_s\": round(n / totals[1], 2),\n        \"median_ttft_ms\": round(median(r[\"ttft_ms\"] for r in samples), 2),\n        \"ttft_sum_s\": round(ttft / 1000, 4),\n        \"chunks\": chunks,\n        \"tokens_per_event\": round(n / chunks, 3),\n        \"max_cached_tokens\": max(r[\"requests\"][0].get(\"cached\") or 0 for r in samples),\n    }\n\nUse five decimal places for speedup and one for the overall token rate. Leave every other rounding unchanged. Return the entire edited Python function exactly, including its signature and any comments. Keep all other text, blank lines and indentation unchanged. No code fences or prose.",
+    "seed": 122210,
+    "cap": 832,
+    "temperature": 0,
+    "source": "rtx3060/speed_sweep.py",
+    "changes": [
+      [
+        "totals[0] / totals[1], 4",
+        "totals[0] / totals[1], 5"
+      ],
+      [
+        "n / totals[1], 2",
+        "n / totals[1], 1"
+      ]
+    ]
+  },
+  {
+    "group": "new-edits",
+    "case": "fix-04-metrics",
+    "prompt": "def metrics(first, second, suite):\n    a, b = read(first, suite), read(second, suite)\n    assert len(a) == len(b) == 6\n    for i, (x, y) in enumerate(zip(a, b), start=1):\n        assert x[\"task\"] == y[\"task\"] and x[\"prompt\"] == y[\"prompt\"]\n        left = x[\"requests\"][0]\n        right = y[\"requests\"][0]\n        s, t = left[\"reply\"], right[\"reply\"]\n        left_tree, right_tree = (\n            (parsed(s), parsed(t)) if suite != \"mixed\" else (None, None)\n        )\n        yield {\n            \"first\": first,\n            \"second\": second,\n            \"suite\": suite,\n            \"case\": i,\n            \"input\": x[\"prompt\"],\n            \"first_tokens\": x[\"gen\"],\n            \"second_tokens\": y[\"gen\"],\n            \"first_ms\": x[\"e2e_ms\"],\n            \"second_ms\": y[\"e2e_ms\"],\n            \"speedup\": round(x[\"e2e_ms\"] / y[\"e2e_ms\"], 4),\n            \"same_text\": s == t,\n            \"same_python_ast\": left_tree is not None and left_tree == right_tree,\n            \"first_decode\": x[\"decode_tps\"],\n            \"second_decode\": y[\"decode_tps\"],\n            \"first_cached\": left.get(\"cached\"),\n            \"second_cached\": right.get(\"cached\"),\n        }\n\nRequire equal length inputs by passing strict=True to zip, and start enumeration at zero. Return the entire edited Python function exactly, including its signature and any comments. Keep all other text, blank lines and indentation unchanged. No code fences or prose.",
+    "seed": 122211,
+    "cap": 832,
+    "temperature": 0,
+    "source": "rtx3060/paired.py",
+    "changes": [
+      [
+        "zip(a, b), start=1",
+        "zip(a, b, strict=True), start=0"
+      ]
+    ]
+  },
+  {
+    "group": "new-edits",
+    "case": "fix-05-report",
+    "prompt": "def report(name, rows):\n    a, b = [sum(r[col] for r in rows) / 1000 for col in (\"first_ms\", \"second_ms\")]\n    exact = sum(r[\"same_text\"] for r in rows)\n    same = (\n        sum(r[\"same_python_ast\"] for r in rows)\n        if not any(r[\"suite\"] == \"mixed\" for r in rows)\n        else \"-\"\n    )\n    print(\n        f\"{name:18s} n={len(rows):2d} text={exact:2d} AST={same!s:>2}  {a:.3f}s -> {b:.3f}s   {a / b:.2f}x   {100 * (1 - b / a):+.1f}% saved\"\n    )\n\nGive the name a width of 22 and the speedup multiplier three fractional digits. Return the entire edited Python function exactly, including its signature and any comments. Keep all other text, blank lines and indentation unchanged. No code fences or prose.",
+    "seed": 122212,
+    "cap": 832,
+    "temperature": 0,
+    "source": "rtx3060/paired.py",
+    "changes": [
+      [
+        "name:18s",
+        "name:22s"
+      ],
+      [
+        "a / b:.2f",
+        "a / b:.3f"
+      ]
+    ]
+  },
+  {
+    "group": "new-edits",
+    "case": "fix-06-query_http",
+    "prompt": "def query_http(cfg, url, body=None):\n    conn = http.client.HTTPConnection(\"127.0.0.1\", cfg[\"port\"], timeout=30)\n    headers = {\n        \"Authorization\": \"Bearer \" + cfg[\"key\"],\n        \"Content-Type\": \"application/json\",\n    }\n    try:\n        conn.request(\n            \"GET\" if body is None else \"POST\",\n            url,\n            None if body is None else json.dumps(body).encode(),\n            headers,\n        )\n        resp = conn.getresponse()\n        buf = resp.read().decode()\n        if resp.status != 200:\n            raise RuntimeError((resp.status, buf[:200]))\n        return buf\n    finally:\n        conn.close()\n\nAllow up to 90 seconds for the connection timeout. Return the entire edited Python function exactly, including its signature and any comments. Keep all other text, blank lines and indentation unchanged. No code fences or prose.",
+    "seed": 122213,
+    "cap": 832,
+    "temperature": 0,
+    "source": "rtx3060/prose/prefill.py",
+    "changes": [
+      [
+        "timeout=30",
+        "timeout=90"
+      ]
+    ]
+  },
+  {
+    "group": "new-edits",
+    "case": "fix-07-snapshot",
+    "prompt": "def snapshot(cfg):\n    wanted = {\n        \"request_prefill_time_seconds_count\",\n        \"request_prefill_time_seconds_sum\",\n        \"request_queue_time_seconds_sum\",\n        \"request_prefill_kv_computed_tokens_sum\",\n        \"request_prompt_tokens_sum\",\n        \"time_to_first_token_seconds_sum\",\n    }\n    metrics = {}\n    for line in query_http(cfg, \"/metrics\").splitlines():\n        if not line.startswith(\"vllm:\"):\n            continue\n        name = line[5:].split(\"{\", 1)[0].split(\" \", 1)[0]\n        if name in wanted:\n            assert name not in metrics\n            metrics[name] = float(line.split()[-1])\n    assert wanted == metrics.keys(), wanted - metrics.keys()\n    return metrics\n\nStop collecting the request queue time sum by removing only that entry from wanted. Return the entire edited Python function exactly, including its signature and any comments. Keep all other text, blank lines and indentation unchanged. No code fences or prose.",
+    "seed": 122214,
+    "cap": 832,
+    "temperature": 0,
+    "source": "rtx3060/prose/prefill.py",
+    "changes": [
+      [
+        "        \"request_queue_time_seconds_sum\",\n",
+        ""
+      ]
+    ]
+  },
+  {
+    "group": "new-edits",
+    "case": "fix-08-sized",
+    "prompt": "def sized(cfg, size):\n    def count(turns):\n        return json.loads(\n            query_http(cfg, \"/tokenize\", {\"model\": \"bench\", \"messages\": turns})\n        )[\"count\"]\n\n    def messages(content):\n        return [{\"role\": \"user\", \"content\": content}]\n\n    start = \"Summarise these workshop notes in one line.\\n\"\n    phrase = \" We reviewed the planned changes and assigned tasks for next week.\"\n    n = (size - count(messages(start))) // (\n        count(messages(start + phrase)) - count(messages(start))\n    )\n    text = start + phrase * n\n    spare = size - count(messages(text))\n    assert 0 <= spare <= 40, spare\n    turns = messages(text + \" ok\" * spare)\n    assert count(turns) == size\n    return turns\n\nAllow up to 64 spare tokens and use a space followed by yes for each padding piece. Return the entire edited Python function exactly, including its signature and any comments. Keep all other text, blank lines and indentation unchanged. No code fences or prose.",
+    "seed": 122215,
+    "cap": 832,
+    "temperature": 0,
+    "source": "rtx3060/prose/prefill.py",
+    "changes": [
+      [
+        "spare <= 40",
+        "spare <= 64"
+      ],
+      [
+        "\" ok\" * spare",
+        "\" yes\" * spare"
+      ]
+    ]
+  },
+  {
+    "group": "new-edits",
+    "case": "fix-09-read_config",
+    "prompt": "def read_config(name):\n    cfg = json.loads(Path(name + \".local\").read_text())\n    pid = int(Path(name + \".pid\").read_text())\n    root = Path(\"/proc\") / str(pid)\n    group = Path(\"/sys/fs/cgroup\") / (root / \"cgroup\").read_text().split(\"0::\")[\n        -1\n    ].strip().lstrip(\"/\")\n    engines = [\n        int(p)\n        for p in (group / \"cgroup.procs\").read_text().split()\n        if Path(\"/proc\", p, \"comm\").read_text().startswith(\"VLLM::Engine\")\n    ]\n    if len(engines) != 1:\n        raise ValueError(\"Expected one engine\")\n    return cfg, pid, engines[0], group\n\nUse RuntimeError for the engine count failure. Include the observed count using the exact message Expected one engine, found N where N is len(engines), using an f-string. Return the entire edited Python function exactly, including its signature and any comments. Keep all other text, blank lines and indentation unchanged. No code fences or prose.",
+    "seed": 122216,
+    "cap": 832,
+    "temperature": 0,
+    "source": "rtx3060/qwen35/warm/track.py",
+    "changes": [
+      [
+        "ValueError(\"Expected one engine\")",
+        "RuntimeError(f\"Expected one engine, found {len(engines)}\")"
+      ]
+    ]
+  },
+  {
+    "group": "new-edits",
+    "case": "fix-10-snapshot",
+    "prompt": "def snapshot(pid, engine, group):\n    result = {}\n    for name, p in ((\"api\", pid), (\"engine\", engine)):\n        proc = Path(\"/proc\") / str(p)\n        raw = (proc / \"stat\").read_text().rsplit(\")\", 1)[1].split()\n        result[name + \"_majflt\"] = int(raw[9])\n        result[name + \"_read_bytes\"] = int(\n            (proc / \"io\").read_text().split(\"read_bytes: \")[1].splitlines()[0]\n        )\n        result[name + \"_cpu_ms\"] = (\n            (int(raw[11]) + int(raw[12])) * 1000 / os.sysconf(\"SC_CLK_TCK\")\n        )\n    for name in (\"io\", \"memory\", \"cpu\"):\n        result[name + \"_stall_us\"] = int(\n            (group / (name + \".pressure\"))\n            .read_text()\n            .split(\"total=\")[1]\n            .splitlines()[0]\n        )\n    result[\"high_events\"] = int(\n        (group / \"memory.events\").read_text().split(\"high \")[1].splitlines()[0]\n    )\n    result[\"swap_bytes\"] = int((group / \"memory.swap.current\").read_text())\n    return result\n\nRead the cpu pressure before the memory pressure, still reading io first. Return the entire edited Python function exactly, including its signature and any comments. Keep all other text, blank lines and indentation unchanged. No code fences or prose.",
+    "seed": 122217,
+    "cap": 832,
+    "temperature": 0,
+    "source": "rtx3060/qwen35/warm/track.py",
+    "changes": [
+      [
+        "(\"io\", \"memory\", \"cpu\")",
+        "(\"io\", \"cpu\", \"memory\")"
+      ]
+    ]
+  },
+  {
+    "group": "new-edits",
+    "case": "fix-11-timing",
+    "prompt": "def timing(r):\n    visible = r[\"visible_chunks_ms\"]\n    steps = r[\"chunks\"]\n    assert visible[0] == r[\"visible_ms\"] and visible[-1] <= r[\"e2e_ms\"]\n    assert all(t <= u and n < m for (t, n), (u, m) in pairwise(steps))\n    assert steps[-1][1] == r[\"generated\"]\n    decode_num = r[\"generated\"] - steps[0][1]\n    decode_ms = steps[-1][0] - steps[0][0]\n    if decode_ms:\n        assert abs(r[\"decode_tps\"] - 1000 * decode_num / decode_ms) < 0.0001\n    gaps = [b - a for a, b in pairwise(visible)]\n    return {\n        \"tokens\": r[\"generated\"],\n        \"first_ms\": round(visible[0], 2),\n        \"prefill_ms\": round(r[\"prefill_ms\"], 2),\n        \"ms\": r[\"e2e_ms\"],\n        \"decode_tps\": round(r[\"decode_tps\"], 2) if r[\"decode_tps\"] else None,\n        \"decode_tokens\": decode_num,\n        \"decode_ms\": round(decode_ms, 4),\n        \"gap_ms\": round(max(gaps, default=0), 2),\n        \"gaps_over_100ms\": sum(x > 100 for x in gaps),\n        \"words\": len(r[\"reply\"].split()),\n        \"finish\": r[\"finish\"],\n        \"sha256\": hashlib.sha256(r[\"reply\"].encode()).hexdigest(),\n    }\n\nRelax the absolute error tolerance for decode speed to 0.001. Report gap_ms to one decimal place. Return the entire edited Python function exactly, including its signature and any comments. Keep all other text, blank lines and indentation unchanged. No code fences or prose.",
+    "seed": 122218,
+    "cap": 832,
+    "temperature": 0,
+    "source": "rtx3060/qwen35/boost/review.py",
+    "changes": [
+      [
+        "< 0.0001",
+        "< 0.001"
+      ],
+      [
+        "max(gaps, default=0), 2",
+        "max(gaps, default=0), 1"
+      ]
+    ]
+  },
+  {
+    "group": "new-edits",
+    "case": "fix-12-summarize",
+    "prompt": "def summarize(rows):\n    seconds = sum(r[\"ms\"] for r in rows) / 1000\n    tokens = sum(r[\"tokens\"] for r in rows)\n    return {\n        \"replies\": len(rows),\n        \"complete\": sum(r[\"finish\"] == \"stop\" for r in rows),\n        \"tokens\": tokens,\n        \"seconds\": round(seconds, 4),\n        \"total_tps\": round(tokens / seconds, 2),\n        \"pooled_stream_tps\": round(\n            1000\n            * sum(r[\"decode_tokens\"] for r in rows)\n            / sum(r[\"decode_ms\"] for r in rows),\n            2,\n        ),\n        \"median_first_ms\": round(median(r[\"first_ms\"] for r in rows), 2),\n        \"median_prefill_ms\": round(median(r[\"prefill_ms\"] for r in rows), 2),\n        \"max_gap_ms\": max(r[\"gap_ms\"] for r in rows),\n        \"gaps_over_100ms\": sum(r[\"gaps_over_100ms\"] for r in rows),\n        \"total_words\": sum(r[\"words\"] for r in rows),\n    }\n\nRename the output key complete to stopped. Use three decimal places for seconds instead of four. Return the entire edited Python function exactly, including its signature and any comments. Keep all other text, blank lines and indentation unchanged. No code fences or prose.",
+    "seed": 122219,
+    "cap": 832,
+    "temperature": 0,
+    "source": "rtx3060/qwen35/boost/review.py",
+    "changes": [
+      [
+        "\"complete\"",
+        "\"stopped\""
+      ],
+      [
+        "round(seconds, 4)",
+        "round(seconds, 3)"
+      ]
+    ]
+  },
+  {
+    "group": "new-edits",
+    "case": "fix-13-drafting",
+    "prompt": "def drafting(rows):\n    # Token counts come from the client. The engine can verify extra tokens\n    # at the end of the final block, beyond EOS or the chosen length cap.\n    names = (\"draft_steps\", \"drafted\", \"accepted\", \"tokens_per_step\", \"ms_per_step\")\n    if \"counts\" not in rows[0]:\n        return dict.fromkeys(names)\n    counts = [r[\"counts\"] for r in rows]\n    assert all(c[\"request_prefill_time_seconds_count\"] == 1 for c in counts)\n    assert all(0 <= c[\"accepted_tokens\"] <= c[\"draft_tokens\"] for c in counts)\n    steps, drafted, accepted = [\n        int(sum(c[k] for c in counts))\n        for k in (\"drafts\", \"draft_tokens\", \"accepted_tokens\")\n    ]\n    span = sum(x[\"chunks\"][-1][0] - x[\"chunks\"][0][0] for x in rows)\n    after_first = sum(x[\"generated\"] - x[\"chunks\"][0][1] for x in rows)\n    return dict(\n        zip(\n            names,\n            [\n                steps,\n                drafted,\n                accepted,\n                round(after_first / steps, 3),\n                round(span / steps, 3),\n            ],\n            strict=True,\n        )\n    )\n\nIn the early return for missing counts, set the default value of every key to the integer zero. Return the entire edited Python function exactly, including its signature and any comments. Keep all other text, blank lines and indentation unchanged. No code fences or prose.",
+    "seed": 122220,
+    "cap": 832,
+    "temperature": 0,
+    "source": "rtx3060/qwen35/boost/review.py",
+    "changes": [
+      [
+        "dict.fromkeys(names)",
+        "dict.fromkeys(names, 0)"
+      ]
+    ]
+  },
+  {
+    "group": "new-edits",
+    "case": "fix-14-verify_cli",
+    "prompt": "def verify_cli(tag):\n    rows = read(tag + \".cli\")\n    if not rows:\n        return []\n    assert len(rows) == 4\n    for i, x in enumerate(rows):\n        trace = read(tag + (\"extra\" if x[\"quick\"] else \"ess\") + \".jsonl\")[i % 2]\n        assert x[\"case\"] == trace[\"case\"] and x[\"generated\"] == trace[\"generated\"]\n        assert x[\"reply\"] == trace[\"reply\"]\n    modes = read(tag + \".modes\")\n    assert len(modes) == 7\n    a, b, c, d, e, f, g = modes\n    assert (\n        a[\"reply\"] == c[\"reply\"] == g[\"reply\"]\n        and d[\"reply\"] == e[\"reply\"]\n        and b[\"reply\"] == f[\"reply\"] != a[\"reply\"]\n    )\n    return [\n        dict(server=tag, **{k: v for k, v in r.items() if k not in (\"stderr\", \"reply\")})\n        for r in rows\n    ]\n\nUse a case-insensitive comparison of the two replies by calling casefold() on each in the x versus trace assertion only. Return the entire edited Python function exactly, including its signature and any comments. Keep all other text, blank lines and indentation unchanged. No code fences or prose.",
+    "seed": 122221,
+    "cap": 832,
+    "temperature": 0,
+    "source": "rtx3060/qwen35/boost/review.py",
+    "changes": [
+      [
+        "x[\"reply\"] == trace[\"reply\"]",
+        "x[\"reply\"].casefold() == trace[\"reply\"].casefold()"
+      ]
+    ]
+  },
+  {
+    "group": "new-edits",
+    "case": "fix-15-write",
+    "prompt": "def write(file, rows):\n    if not rows:\n        return\n    with (BASE / file).open(\"w\") as out:\n        w = csv.DictWriter(\n            out,\n            fieldnames=list(dict.fromkeys(k for r in rows for k in r)),\n            lineterminator=\"\\n\",\n        )\n        w.writeheader()\n        w.writerows(rows)\n\nExplicitly pass encoding set to utf-8 and newline set to the empty string to open, in that order. Use double quotes. Return the entire edited Python function exactly, including its signature and any comments. Keep all other text, blank lines and indentation unchanged. No code fences or prose.",
+    "seed": 122222,
+    "cap": 832,
+    "temperature": 0,
+    "source": "rtx3060/qwen35/speed/report.py",
+    "changes": [
+      [
+        ".open(\"w\")",
+        ".open(\"w\", encoding=\"utf-8\", newline=\"\")"
+      ]
+    ]
+  },
+  {
+    "group": "new-edits",
+    "case": "fix-16-speed",
+    "prompt": "def speed(rows):\n    # Weight by the actual number of tokens streamed after the first event.\n    tokens = sum(r[\"generated\"] - r[\"chunks\"][0][1] for r in rows)\n    elapsed = sum(r[\"chunks\"][-1][0] - r[\"chunks\"][0][0] for r in rows)\n    steps = sum(len(r[\"chunks\"]) - 1 for r in rows)\n    return {\n        \"pooled_decode_tps\": round(tokens * 1000 / elapsed, 3),\n        \"tokens_per_stream_step\": round(tokens / steps, 3),\n        \"ms_per_stream_step\": round(elapsed / steps, 3),\n    }\n\nReturn the same measurements with four decimal places for tokens per step and time per step. Leave pooled decode at three. Return the entire edited Python function exactly, including its signature and any comments. Keep all other text, blank lines and indentation unchanged. No code fences or prose.",
+    "seed": 122223,
+    "cap": 832,
+    "temperature": 0,
+    "source": "rtx3060/qwen35/speed/report.py",
+    "changes": [
+      [
+        "tokens / steps, 3",
+        "tokens / steps, 4"
+      ],
+      [
+        "elapsed / steps, 3",
+        "elapsed / steps, 4"
+      ]
+    ]
+  },
+  {
+    "group": "new-edits",
+    "case": "fix-17-matches",
+    "prompt": "def matches(rows, other):\n    assert len(rows) == len(other)\n    equal = []\n    rates = []\n    for a, b in zip(rows, other, strict=True):\n        for k in (\"case\", \"temperature\", \"seed\", \"input_tokens\", \"limit\"):\n            assert a[k] == b[k], k\n        if a[\"reply\"] == b[\"reply\"]:\n            equal.append((a, b))\n        rates.append(b[\"decode_tps\"] / a[\"decode_tps\"])\n    return {\n        \"same_replies\": len(equal),\n        \"same_reference_s\": round(sum(a[\"e2e_ms\"] for a, _ in equal) / 1000, 4),\n        \"same_run_s\": round(sum(b[\"e2e_ms\"] for _, b in equal) / 1000, 4),\n        \"faster_replies\": sum(\n            b[\"e2e_ms\"] < a[\"e2e_ms\"] for a, b in zip(rows, other, strict=True)\n        ),\n        \"faster_streams\": sum(rate > 1 for rate in rates),\n        \"median_of_paired_stream_ratios\": round(median(rates), 4),\n    }\n\nTreat identical times as a win in faster_replies. Ignore any trailing whitespace when comparing reply strings by calling rstrip() on each. Return the entire edited Python function exactly, including its signature and any comments. Keep all other text, blank lines and indentation unchanged. No code fences or prose.",
+    "seed": 122224,
+    "cap": 832,
+    "temperature": 0,
+    "source": "rtx3060/qwen35/speed/report.py",
+    "changes": [
+      [
+        "b[\"e2e_ms\"] < a[\"e2e_ms\"]",
+        "b[\"e2e_ms\"] <= a[\"e2e_ms\"]"
+      ],
+      [
+        "a[\"reply\"] == b[\"reply\"]",
+        "a[\"reply\"].rstrip() == b[\"reply\"].rstrip()"
+      ]
+    ]
+  },
+  {
+    "group": "new-edits",
+    "case": "fix-18-split",
+    "prompt": "def split(rows):\n    groups = {\"earlier\": [], \"fresh\": []}\n    for i in range(0, len(rows), 4):\n        records = rows[i : i + 4]\n        block = {(r[\"suite\"].split(\"-\")[-1], r[\"k\"]): r for r in records}\n        if (\n            set(block) != set(ARMS)\n            or len({(r[\"case\"], r[\"expected\"], r[\"seed\"]) for r in records}) != 1\n        ):\n            raise ValueError(\"Incomplete comparison\")\n        groups[\n            \"fresh\" if records[0][\"suite\"].startswith(\"placement-\") else \"earlier\"\n        ].append(block)\n    return groups\n\nInclude the start index i in the exception message. Use the format Incomplete comparison at row N with an f-string. Return the entire edited Python function exactly, including its signature and any comments. Keep all other text, blank lines and indentation unchanged. No code fences or prose.",
+    "seed": 122225,
+    "cap": 832,
+    "temperature": 0,
+    "source": "rtx3060/qwen35/stride/position_report.py",
+    "changes": [
+      [
+        "ValueError(\"Incomplete comparison\")",
+        "ValueError(f\"Incomplete comparison at row {i}\")"
+      ]
+    ]
+  },
+  {
+    "group": "new-edits",
+    "case": "fix-19-additions",
+    "prompt": "def additions(common, reserved, prompt):\n    \"\"\"Fill reserved rows with prompt pieces, preserving all other IDs.\"\"\"\n    if not prompt:\n        return reserved\n    counts = Counter(\n        t for t in prompt if type(t) is int and 0 <= t < TAIL and t not in common\n    )\n    if not counts:\n        return reserved\n    limit = len(reserved)\n    first = [t for t, _ in counts.most_common(limit)]\n    if len(first) < limit:\n        first.extend(t for t in reserved if t not in counts)\n    return first[:limit]\n\nReject token zero in the counter filter. Preserve all other conditions. Return the entire edited Python function exactly, including its signature and any comments. Keep all other text, blank lines and indentation unchanged. No code fences or prose.",
+    "seed": 122226,
+    "cap": 832,
+    "temperature": 0,
+    "source": "vocabulary/bank.py",
+    "changes": [
+      [
+        "0 <= t < TAIL",
+        "0 < t < TAIL"
+      ]
+    ]
+  },
+  {
+    "group": "new-edits",
+    "case": "fix-20-consistency",
+    "prompt": "def consistency(left, right, arms):\n    a = {(r[\"prompt\"], r[\"k\"]): r for r in observations(left) if r[\"k\"] in arms}\n    b = {(r[\"prompt\"], r[\"k\"]): r for r in observations(right) if r[\"k\"] in arms}\n    if a.keys() != b.keys():\n        raise ValueError(\"Different control prompts\")\n    for k in arms:\n        keys = [v for v in a if v[1] == k]\n        if not keys or not all(\n            a[v][f] == b[v][f]\n            for v in keys\n            for f in (\"temperature\", \"seed\", \"limit\", \"input_tokens\")\n        ):\n            raise ValueError(\"Different control settings\")\n        yield {\n            \"left\": left,\n            \"right\": right,\n            \"arm\": k,\n            \"requests\": len(keys),\n            \"same\": sum(\n                all(a[v][f] == b[v][f] for f in (\"generated\", \"finish\", \"reply\"))\n                for v in keys\n            ),\n            \"left_s\": sum(a[v][\"e2e_ms\"] for v in keys) / 1000,\n            \"right_s\": sum(b[v][\"e2e_ms\"] for v in keys) / 1000,\n        }\n\nMake the two control comparison failures raise RuntimeError instead of ValueError. Return the entire edited Python function exactly, including its signature and any comments. Keep all other text, blank lines and indentation unchanged. No code fences or prose.",
+    "seed": 122227,
+    "cap": 832,
+    "temperature": 0,
+    "source": "rtx3060/qwen35/stride/combined.py",
+    "changes": [
+      [
+        "ValueError(\"Different control prompts\")",
+        "RuntimeError(\"Different control prompts\")"
+      ],
+      [
+        "ValueError(\"Different control settings\")",
+        "RuntimeError(\"Different control settings\")"
+      ]
+    ]
+  },
+  {
+    "group": "new-edits",
+    "case": "fix-21-part",
+    "prompt": "def part(key):\n    if key.startswith((\"model.visual.\", \"visual.\", \"vision_tower.\")):\n        return \"vision\"\n    if key.startswith(\"mtp.\"):\n        return \"mtp\"\n    if \".ple.\" in key or \"ngram_embedding\" in key:\n        return \"ple\"\n    if key.startswith((\"model.language_model.\", \"lm_head.\", \"model.layers.\")):\n        return \"text\"\n    return \"other\"\n\nInclude vision_encoder. as the fourth vision prefix and recognize draft. in addition to mtp. in the MTP test. Use a tuple for the two prefixes, mtp. first. Return the entire edited Python function exactly, including its signature and any comments. Keep all other text, blank lines and indentation unchanged. No code fences or prose.",
+    "seed": 122228,
+    "cap": 832,
+    "temperature": 0,
+    "source": "hardware/catalogue.py",
+    "changes": [
+      [
+        "\"vision_tower.\")",
+        "\"vision_tower.\", \"vision_encoder.\")"
+      ],
+      [
+        "startswith(\"mtp.\")",
+        "startswith((\"mtp.\", \"draft.\"))"
+      ]
+    ]
+  },
+  {
+    "group": "new-edits",
+    "case": "fix-22-run",
+    "prompt": "def run(cwd, command, verbose):\n    proc = subprocess.run(\n        [sys.executable, \"-SB\", *command.split()],\n        cwd=cwd,\n        capture_output=True,\n        check=False,\n        text=True,\n    )\n    if proc.returncode or verbose:\n        print(proc.stdout if verbose else proc.stdout[-1250:], end=\"\")\n        print(proc.stderr, end=\"\", file=sys.stderr)\n    proc.check_returncode()\n    return proc.stdout\n\nWhen a command fails and verbose mode is off, print the last 800 characters of stdout instead of the last 1250. Return the entire edited Python function exactly, including its signature and any comments. Keep all other text, blank lines and indentation unchanged. No code fences or prose.",
+    "seed": 122229,
+    "cap": 832,
+    "temperature": 0,
+    "source": "scripts/replay.py",
+    "changes": [
+      [
+        "[-1250:]",
+        "[-800:]"
+      ]
+    ]
+  },
+  {
+    "group": "new-edits",
+    "case": "fix-23-min_blocks",
+    "prompt": "def min_blocks(ids, allowed, k=4):\n    \"\"\"Minimum nonempty blocks after the ordinary first token. Misses can end a block.\"\"\"\n    used = n = 0\n    for t in ids[1:]:\n        if not used:\n            n += 1\n        used += 1\n        if used == k + 1 or (t < TAIL and t not in allowed):\n            used = 0\n    return n\n\nMake the default draft length six and initialize n and used on separate lines, in that order. Return the entire edited Python function exactly, including its signature and any comments. Keep all other text, blank lines and indentation unchanged. No code fences or prose.",
+    "seed": 122230,
+    "cap": 832,
+    "temperature": 0,
+    "source": "vocabulary/screen.py",
+    "changes": [
+      [
+        "k=4",
+        "k=6"
+      ],
+      [
+        "used = n = 0",
+        "n = 0\n    used = 0"
+      ]
+    ]
+  },
+  {
+    "group": "new-edits",
+    "case": "fix-24-idle_cooling",
+    "prompt": "def idle_cooling():\n    # Temperature from the experiment's own half-second monitor, outside timed spans.\n    def reading():\n        with Path(\"samples.gpu\").open(\"rb\") as f:\n            f.seek(max(0, f.seek(0, 2) - 768))\n            for line in reversed(f.read().splitlines()):\n                cols = line.split(b\",\")\n                if len(cols) == 7:\n                    return float(cols[1]), int(cols[4])\n        raise ValueError(\"Missing GPU sample\")\n\n    temp, mem = reading()\n    if temp < 77:\n        return temp, mem\n    print(\"Cooling between pairs\", temp, flush=True)\n    until = CLOCK() + 135\n    while temp > 64:\n        if CLOCK() >= until:\n            raise RuntimeError(\"Busy or insufficient cooling\")\n        time.sleep(3)\n        temp, mem = reading()\n    return temp, mem\n\nBegin cooling at 75 degrees, stop at 60, and sample every two seconds during the cooling loop. Return the entire edited Python function exactly, including its signature and any comments. Keep all other text, blank lines and indentation unchanged. No code fences or prose.",
+    "seed": 122231,
+    "cap": 832,
+    "temperature": 0,
+    "source": "vocabulary/engine.py",
+    "changes": [
+      [
+        "temp < 77",
+        "temp < 75"
+      ],
+      [
+        "temp > 64",
+        "temp > 60"
+      ],
+      [
+        "time.sleep(3)",
+        "time.sleep(2)"
+      ]
+    ]
+  },
+  {
+    "group": "new-chat",
+    "case": "new-chat-01",
+    "prompt": "Write a short essay about the smell of a secondhand bookshop.",
+    "temperature": 0.7,
+    "cap": 1024,
+    "seed": 445179
+  },
+  {
+    "group": "new-chat",
+    "case": "new-chat-02",
+    "prompt": "I want a two-paragraph explanation of how a fridge moves heat. Imagine I'm a curious 12-year-old.",
+    "temperature": 0.7,
+    "cap": 1024,
+    "seed": 445180
+  },
+  {
+    "group": "new-chat",
+    "case": "new-chat-03",
+    "prompt": "Draft an informal message asking a friend to feed my cat on Sunday. She needs half a tin at 6 pm, and the spare key is at number 12.",
+    "temperature": 0.7,
+    "cap": 1024,
+    "seed": 445181
+  },
+  {
+    "group": "new-chat",
+    "case": "new-chat-04",
+    "prompt": "Make a practical four-point checklist for recording a podcast in a flat with noisy neighbours.",
+    "temperature": 0.7,
+    "cap": 1024,
+    "seed": 445182
+  },
+  {
+    "group": "new-chat",
+    "case": "new-chat-05",
+    "prompt": "Write a 200-word scene about a baker who keeps finding paper stars in the dough. Let the story end with an unexpected sound.",
+    "temperature": 0.7,
+    "cap": 1024,
+    "seed": 445183
+  },
+  {
+    "group": "new-chat",
+    "case": "new-chat-06",
+    "prompt": "Explain why a train journey often feels shorter on the return trip. Distinguish perception from the actual timetable.",
+    "temperature": 0.7,
+    "cap": 1024,
+    "seed": 445184
+  },
+  {
+    "group": "new-chat",
+    "case": "new-chat-07",
+    "prompt": "Help me write an email to our climbing club moving next Tuesday's meeting from 7 pm to 7:30. Give me a short subject line too.",
+    "temperature": 0.7,
+    "cap": 1024,
+    "seed": 445185
+  },
+  {
+    "group": "new-chat",
+    "case": "new-chat-08",
+    "prompt": "Suggest a 90-minute walking tour of an imaginary harbour town. Include three stops, one of them indoors.",
+    "temperature": 0.7,
+    "cap": 1024,
+    "seed": 445186
+  },
+  {
+    "group": "new-chat",
+    "case": "new-chat-09",
+    "prompt": "Tell me how a rotary phone dial communicated a number to the exchange. Use simple language and a concrete example.",
+    "temperature": 0.7,
+    "cap": 1024,
+    "seed": 445187
+  },
+  {
+    "group": "new-chat",
+    "case": "new-chat-10",
+    "prompt": "Write a short essay about playing chess in a public park.",
+    "temperature": 0.7,
+    "cap": 1024,
+    "seed": 445188
+  },
+  {
+    "group": "new-chat",
+    "case": "new-chat-11",
+    "prompt": "I have a small balcony with no direct sun. Give me four low-cost ways to make it a better place to read.",
+    "temperature": 0.7,
+    "cap": 1024,
+    "seed": 445189
+  },
+  {
+    "group": "new-chat",
+    "case": "new-chat-12",
+    "prompt": "Explain packet loss and latency with a table and a short example from a voice call.",
+    "temperature": 0.7,
+    "cap": 1024,
+    "seed": 445190
+  },
+  {
+    "group": "new-chat",
+    "case": "new-chat-13",
+    "prompt": "Write a 180-word adventure about a lost bus ticket that becomes a map. Set it in winter.",
+    "temperature": 0.7,
+    "cap": 1024,
+    "seed": 445191
+  },
+  {
+    "group": "new-chat",
+    "case": "new-chat-14",
+    "prompt": "What is the difference between a novella and a short story? Explain with two made-up plots.",
+    "temperature": 0.7,
+    "cap": 1024,
+    "seed": 445192
+  },
+  {
+    "group": "new-chat",
+    "case": "new-chat-15",
+    "prompt": "Write a short essay about the design of street signs.",
+    "temperature": 0.7,
+    "cap": 1024,
+    "seed": 445193
+  },
+  {
+    "group": "new-chat",
+    "case": "new-chat-16",
+    "prompt": "Help me set ground rules for a four-person flat share. Focus on noise, food, and shared purchases.",
+    "temperature": 0.7,
+    "cap": 1024,
+    "seed": 445194
+  },
+  {
+    "group": "new-chat",
+    "case": "new-chat-17",
+    "prompt": "Suggest a five-step plan for sorting a messy box of family photos. I have one free Saturday and a scanner.",
+    "temperature": 0.7,
+    "cap": 1024,
+    "seed": 445195
+  },
+  {
+    "group": "new-chat",
+    "case": "new-chat-18",
+    "prompt": "Describe the sound of a thunderstorm to someone who has only heard recordings of rain. Give me a single vivid paragraph.",
+    "temperature": 0.7,
+    "cap": 1024,
+    "seed": 445196
+  },
+  {
+    "group": "new-chat",
+    "case": "new-chat-19",
+    "prompt": "Why do some rivers meander? Explain erosion and deposition using a bend in a river as an example.",
+    "temperature": 0.7,
+    "cap": 1024,
+    "seed": 445197
+  },
+  {
+    "group": "new-chat",
+    "case": "new-chat-20",
+    "prompt": "Can you write a short message declining a gig because I already have travel booked? Keep it warm, no excuses beyond that.",
+    "temperature": 0.7,
+    "cap": 1024,
+    "seed": 445198
+  },
+  {
+    "group": "new-chat",
+    "case": "new-chat-21",
+    "prompt": "Write a funny 200-word monologue by a vending machine that has been moved from a gym to an art school.",
+    "temperature": 0.7,
+    "cap": 1024,
+    "seed": 445199
+  },
+  {
+    "group": "new-chat",
+    "case": "new-chat-22",
+    "prompt": "In plain English, how does the clutch in a manual car help start the car moving? Include a simple analogy.",
+    "temperature": 0.7,
+    "cap": 1024,
+    "seed": 445200
+  },
+  {
+    "group": "new-chat",
+    "case": "new-chat-23",
+    "prompt": "Make a six-item packing list for a one-night visit to a friend. We're going for a walk, then out for dinner.",
+    "temperature": 0.7,
+    "cap": 1024,
+    "seed": 445201
+  },
+  {
+    "group": "new-chat",
+    "case": "new-chat-24",
+    "prompt": "Write a short essay about the appeal of making things out of clay.",
+    "temperature": 0.7,
+    "cap": 1024,
+    "seed": 445202
+  },
+  {
+    "group": "new-code",
+    "case": "new-code-01",
+    "prompt": "Implement a Python generator that reads byte chunks and yields complete newline-delimited records. Keep a final partial record. Show four tests.",
+    "temperature": 0,
+    "cap": 1024,
+    "seed": 445203
+  },
+  {
+    "group": "new-code",
+    "case": "new-code-02",
+    "prompt": "Give me a JavaScript function that groups an array of objects by the value returned by a key function. Use a Map and include simple tests.",
+    "temperature": 0,
+    "cap": 1024,
+    "seed": 445204
+  },
+  {
+    "group": "new-code",
+    "case": "new-code-03",
+    "prompt": "Write a Python function that merges a list of half-open intervals but keeps touching intervals separate. Include three assertions that test edge cases.",
+    "temperature": 0,
+    "cap": 1024,
+    "seed": 445205
+  },
+  {
+    "group": "new-code",
+    "case": "new-code-04",
+    "prompt": "Implement a Rust function that returns borrowed slices for all nonempty lines of an input string, trimming each one. Include a small unit test.",
+    "temperature": 0,
+    "cap": 1024,
+    "seed": 445206
+  },
+  {
+    "group": "new-code",
+    "case": "new-code-05",
+    "prompt": "Write TypeScript code to take the leftmost non-null result from a list of asynchronous functions run sequentially. Show an example.",
+    "temperature": 0,
+    "cap": 1024,
+    "seed": 445207
+  },
+  {
+    "group": "new-code",
+    "case": "new-code-06",
+    "prompt": "In Go, implement a bounded FIFO string queue with Push and Pop. Include tests for empty and full cases.",
+    "temperature": 0,
+    "cap": 1024,
+    "seed": 445208
+  },
+  {
+    "group": "new-code",
+    "case": "new-code-07",
+    "prompt": "Write a Python context manager that temporarily changes the current working directory and restores it on exceptions. Demonstrate it with a test.",
+    "temperature": 0,
+    "cap": 1024,
+    "seed": 445209
+  },
+  {
+    "group": "new-code",
+    "case": "new-code-08",
+    "prompt": "Show me a concise C++17 function to parse a comma-separated list of unsigned integers using from_chars. Return an optional vector and include simple tests.",
+    "temperature": 0,
+    "cap": 1024,
+    "seed": 445210
+  },
+  {
+    "group": "new-code",
+    "case": "new-code-09",
+    "prompt": "Write a SQL query and a tiny SQLite example to find each warehouse's three most recently delivered orders. Break ties by order id.",
+    "temperature": 0,
+    "cap": 1024,
+    "seed": 445211
+  },
+  {
+    "group": "new-code",
+    "case": "new-code-10",
+    "prompt": "Implement an iterative depth-first traversal of a binary tree in Python using dataclasses. Include a test for an empty root.",
+    "temperature": 0,
+    "cap": 1024,
+    "seed": 445212
+  },
+  {
+    "group": "new-code",
+    "case": "new-code-11",
+    "prompt": "Write a Bash function to show the five largest regular files directly inside a given directory, handling spaces in filenames on GNU/Linux. Include a usage example.",
+    "temperature": 0,
+    "cap": 1024,
+    "seed": 445213
+  },
+  {
+    "group": "new-code",
+    "case": "new-code-12",
+    "prompt": "Write a Java class that stores names with occurrence counts and returns the most frequent name with lexicographic tie breaking. Add a tiny demo.",
+    "temperature": 0,
+    "cap": 1024,
+    "seed": 445214
+  }
+]

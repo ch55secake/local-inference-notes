@@ -1,0 +1,5 @@
+run,k,usable,dropped,steps,ideal_full,ideal_english,ideal_output,ideal_output_input,misses,first_missing,has_input,ending_miss,internal_miss,short,short_miss,full_miss,pct_short_missing
+installed,4,23,1,1280,958,1253,1033,958,612,0,601,612,0,603,527,85,87.39635
+installed,6,24,0,1155,749,1098,851,749,661,0,650,661,0,759,620,41,81.68643
+installed-reverse,4,24,0,1396,1046,1366,1132,1046,661,0,650,661,0,651,569,92,87.40399
+installed-reverse,6,24,0,1155,749,1098,851,749,661,0,650,661,0,759,620,41,81.68643

@@ -48,6 +48,7 @@ def run(cwd, command, verbose):
         [sys.executable, "-SB", *command.split()],
         cwd=cwd,
         capture_output=True,
+        check=False,
         text=True,
     )
     if proc.returncode or verbose:

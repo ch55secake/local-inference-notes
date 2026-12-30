@@ -1,0 +1,151 @@
+"""Offline contract tests. Run from the vocabulary directory."""
+
+import ast
+import json
+import subprocess
+import unittest
+from functools import lru_cache
+from itertools import pairwise, product
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import analyse
+import bank
+import engine
+import screen
+import stage
+
+
+def exhaustive(tokens, k):
+    @lru_cache
+    def optimal(i):
+        if i >= len(tokens):
+            return 0
+        return 1 + min(
+            optimal(j)
+            for j in range(i + 1, min(i + k + 1, len(tokens)) + 1)
+            if all(tokens[i : j - 1])
+        )
+
+    return optimal(1)
+
+
+class DraftChecks(unittest.TestCase):
+    def test_bound_by_dynamic_program(self):
+        for n in range(1, 10):
+            for tokens in product((0, 1), repeat=n):
+                for k in (1, 2, 4, 6):
+                    self.assertEqual(
+                        screen.min_blocks(tokens, {1}, k), exhaustive(tokens, k)
+                    )
+
+    def test_last_miss_is_free(self):
+        self.assertEqual(screen.min_blocks([9, 1, 1, 1, 1, 0, 1], {1}), 2)
+        self.assertEqual(screen.min_blocks([0, 0, 0, 0, 0, 0], {1}), 5)
+        self.assertEqual(screen.min_blocks([0, bank.TAIL, 1, 5], {1}), 1)
+
+    def test_slots_unique(self):
+        h, r = bank.split(list(range(512)))
+        self.assertEqual(len(h), len(r))
+        for prompt in [
+            [],
+            [1] * 100,
+            [7, 260, 700, 701, 702, 701],
+            list(range(1200)),
+            list(range(1199, 260, -1)),
+        ]:
+            got = bank.additions(set(h), r, prompt)
+            self.assertEqual(len(got), 256)
+            self.assertEqual(len(set(h + got)), 512)
+            if len(set(prompt) - set(h)) <= 256:
+                self.assertLessEqual(set(prompt), set(h + got))
+
+    def test_untrusted_ids(self):
+        self.assertEqual(
+            bank.additions(set(), [1, 2, 3], [None, False, True, bank.TAIL, -1, 1.0]),
+            [1, 2, 3],
+        )
+        self.assertEqual(bank.additions(set(), [1, 2], [7, 4, 6, 4, 6]), [4, 6])
+        for bad in (
+            [2] * 256,
+            list(range(511)),
+            list(range(255)) + [bank.TAIL],
+            list(range(255)) + [-1],
+        ):
+            with self.assertRaises(ValueError):
+                bank.split(bad)
+
+    def test_protocol(self):
+        prompts = list(stage.prompts())
+        self.assertEqual(len(prompts), 192)
+        self.assertEqual(len({p["case"] for p in prompts}), len(prompts))
+        old = {p["prompt"] for p in prompts if not p["group"].startswith("new-")}
+        new = {p["prompt"] for p in prompts if p["group"].startswith("new-")}
+        self.assertFalse(old & new)
+        self.assertEqual(len(new), 60)
+        sources = {
+            x[2].strip()
+            for name in ("patches", "updates", "placement")
+            for x in json.loads(
+                (screen.ARCHIVE / "stride" / (name + ".json")).read_text()
+            )
+        }
+        selected = [item for item in prompts if item["group"] == "new-edits"]
+        self.assertEqual(len(selected), 24)
+        for item in selected:
+            source = item["prompt"].rsplit("\n\n", 1)[0]
+            self.assertNotIn(source, sources)
+            node = ast.parse(source)
+            result = analyse.target(item)
+            self.assertNotEqual(result, source)
+            self.assertEqual(ast.parse(result).body[0].name, node.body[0].name)
+            self.assertIn(source, (stage.ROOT / item["source"]).read_text())
+
+    def test_even_orders(self):
+        sched = engine.ordering(list(range(4)))
+        self.assertEqual(len({tuple(r[k] for r in sched) for k in range(4)}), 4)
+        for j in range(4):
+            self.assertEqual({r[j] for r in sched}, set(range(4)))
+        self.assertEqual(len({pair for r in sched for pair in pairwise(r)}), 12)
+
+    def test_fit(self):
+        items = screen.records()
+        self.assertEqual(
+            sum(len(x["reply"]) for x in items if x["group"] != "fit"), 35914
+        )
+        with self.assertRaises(AssertionError):
+            screen.ranking(*screen.templates(), items)
+
+    def test_stage(self):
+        with TemporaryDirectory() as tmp:
+            for width in (40960, 4096, 512):
+                dest = Path(tmp) / str(width)
+                stage.stage(dest, width)
+                for py in dest.rglob("*.py"):
+                    ast.parse(py.read_text())
+                for sh in dest.glob("*.sh"):
+                    subprocess.run(["bash", "-n", str(sh)], check=True)
+                for order in json.loads(
+                    (dest / "swift/rake_swift/orders.json").read_text()
+                ).values():
+                    bank.split(order)
+                    self.assertEqual(len(order), width)
+                self.assertFalse(
+                    any(
+                        p.is_symlink() or p.suffix in (".local", ".safetensors")
+                        for p in dest.rglob("*")
+                    )
+                )
+                with self.assertRaises(FileExistsError):
+                    stage.stage(dest, width)
+
+    def test_results(self):
+        with TemporaryDirectory() as tmp:
+            t = Path(tmp)
+            analyse.analyse(t)
+            for fn in ("summary.csv", "paired.csv"):
+                self.assertEqual((t / fn).read_bytes(), (stage.HERE / fn).read_bytes())
+
+
+if __name__ == "__main__":
+    unittest.main()
