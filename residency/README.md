@@ -23,8 +23,9 @@ After each calibration the [experiment](experiment.py) idles without polling the
 
 * In the first [45-second pair](data/pilot.jsonl), first visible text took 43.35 ms with no lock and 50.42 ms with 73.32 MiB held. Neither request faulted. The lock itself took 25.85 ms before the idle interval.
 * The first [180-second trial](data/three.jsonl) took 42.96 ms with the pages held. Another experiment had started on the GPU before the control request. The guard stopped that trial before submitting it. The single observation provides no paired estimate.
+* A separate [four-probe run](data/balanced.jsonl) completed all four 180-second intervals. The unprotected probes took 46.77 and 56.06 ms. With 41.13 MiB held, they took 43.93 and 48.85 ms. Preparing the two sets of locks took 28.85 and 20.06 ms. None of the four requests incurred a major fault. Host pressure varied across intervals, and the small time difference is insufficient to justify a persistent helper.
 
-The pilot offers no evidence for enabling memory locking by default. It also does not reproduce the original fault storm. The additional RAM planned for this host was absent throughout these measurements.
+The first calibration after the longer GPU study waited **1.44 seconds** with 26 major faults during the request. There were another 11 API faults during the preceding service check. The seven probes after calibration all returned visible text within 57 ms, including all three unprotected ones. None reproduced the original 9.92-second event. The page sets also differed substantially between experiments. There is no evidence here for a fixed lock budget or a reliable cure for cold starts. The additional RAM planned for this host was absent throughout these measurements.
 
 ## Replay
 
@@ -45,4 +46,4 @@ python3 -SB "$work/experiment.py" "$HOME/qwen35/stride" demo \
   "$work/measure.jsonl" --idle 45 --wide --arms 01
 ```
 
-Later runs include counters for the calibration calls and the initial idle check. The two pilots contain counters for the idle interval and actual probe only. The script never changes the system's locking limit. The [kernel documentation](https://docs.kernel.org/admin-guide/mm/pagemap.html) describes the presence bits. See also [mlock](https://www.man7.org/linux/man-pages/man2/mlock.2.html) for mapping lifetime and [Linux pressure stall information](https://docs.kernel.org/accounting/psi.html) for interpretation of the counters.
+For the four-probe run use `--idle 180 --wide --arms 0110` and a fresh output filename. Later runs include counters for the calibration calls and the initial idle check. The two pilots contain counters for the idle interval and actual probe only. The script never changes the system's locking limit. The [kernel documentation](https://docs.kernel.org/admin-guide/mm/pagemap.html) describes the presence bits. See also [mlock](https://www.man7.org/linux/man-pages/man2/mlock.2.html) for mapping lifetime and [Linux pressure stall information](https://docs.kernel.org/accounting/psi.html) for interpretation of the counters.

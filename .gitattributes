@@ -11,3 +11,8 @@ rtx3060/**/results/*.txt -text whitespace=cr-at-eol
 rtx3060/**/results/*.args -text whitespace=-blank-at-eol
 rtx3060/**/results/*.cli -text whitespace=-blank-at-eol,-blank-at-eof
 *.pdf binary
+/explorer.html linguist-generated=true
+/explorer/pieces.json linguist-generated=true
+/explorer/edits.svg linguist-generated=true
+/paper/tables.tex linguist-generated=true
+/vocabulary/vendor/* linguist-vendored=true
