@@ -16,6 +16,16 @@ def deck():
     return [r for r in records if r["k"] == 4]
 
 
+def messages():
+    prompts = json.loads((ROOT / "vocabulary/fresh.json").read_text())
+    return [r["prompt"] for r in prompts if r["group"] == "new-chat"] + [
+        "Write me a short essay about cheese",
+        "Write me a short essay about chocolate",
+        "Tell a friend I can meet at the park on Sunday in one sentence.",
+        "Why does the sky look paler near the horizon? Answer in three sentences.",
+    ]
+
+
 def build(out):
     out.mkdir(mode=0o700)
     items = [
@@ -30,7 +40,8 @@ def build(out):
     installed = json.loads((ROOT / "provenance/installed.json").read_text())["stride"]
     for name in ("ask9.py", "ready9.py"):
         (out / (name + ".sha256")).write_text(installed[name] + "\n")
-    for name in ("ask.go", "measure.py"):
+    (out / "messages.json").write_text(json.dumps(messages(), indent=2) + "\n")
+    for name in ("ask.go", "measure.py", "reuse.py"):
         shutil.copyfile(HERE / name, out / name)
     (out / "SHA256SUMS").write_text(
         "".join(

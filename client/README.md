@@ -30,6 +30,12 @@ The principal outcome is the change in median elapsed milliseconds from **before
 
 Reuse the [30 short checks](../rtx3060/qwen35/stride/data/checks.jsonl) at their original seeds, temperature 0.7, limit of 96 tokens and four proposals. Launch a new process per request. Alternate which client goes first and reverse each pair in the second pass. Two priming requests on a different prompt are kept separately. Require exactly one completed prefill per request and an idle single-stream server. Use the installed `python3 -SB ask9.py` command. All measurements are made by the same parent process. Include both orders, retain outliers and resample by prompt, with the two passes grouped. Also report the median paired difference and compare complete answers, stops and correctness. A reduction in command overhead does not imply higher model throughput.
 
+## Open-client control
+
+After measuring the short commands, we planned a separate test on [24 longer messages](../vocabulary/fresh.json) plus four everyday prompts, including the short chocolate and cheese essays. Compare fresh commands with keeping the same two programs open using `--interactive`. Every message remains independent. Use four proposals, normal verification, seed 359, temperature 0.7 and a 1,536-token cap throughout. Rotate the four methods through each position seven times. Preserve all replies and timing outliers. Four primes, starting with Go, are recorded separately.
+
+The primary contrast still compares the two fresh commands. The two open clients serve as a control for process startup. Their timer starts when the parent writes a line into an existing pipe. Their completion timer ends at the last output and timing line. The fresh programs also pay to exit. Report prompt-to-first-text and total time separately. The driver pauses between groups if host memory is busy or the GPU is hot.
+
 ## Reproduce
 
 Run from the repository root. The first command checks request construction without contacting a real service. It captures the original Python client's HTTP messages under simulated I/O. The Go tests compare the decoded JSON in twelve modes, including edits, writing, variable draft lengths and relaxed verification. They also exercise ownership checks, streaming, incomplete responses and redirects on loopback.
