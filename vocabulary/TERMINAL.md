@@ -4,7 +4,7 @@ Use this optional foreground client to try the draft vocabulary experiment. It r
 
 ## Run
 
-Extract the ZIP beside your existing `models`, `.venv`, `headers` and `engine-cache` directories. Enter the extracted `prompt-english` or `prompt-output` folder. If you store these separately, set `QWEN_HOME` to the parent of those four directories. The model directory must be named `models/q35-4b`. Use an unprivileged shell on the GPU host. The launcher checks for another compute process, available memory and GPU temperature before it loads anything.
+Extract the ZIP beside your existing `models`, `.venv`, `headers` and `engine-cache` directories. Enter the extracted `prompt-english` or `prompt-output` folder. If you store these separately, set `QWEN_HOME` to the parent of those four directories. The model directory must be named `models/q35-4b`. The measured runtime includes Python 3.12 and CUDA 13 packages in `.venv`. Use an unprivileged shell on the GPU host. The launcher checks for another compute process, available memory and GPU temperature before it loads anything.
 
 ```bash
 bash console.sh --interactive

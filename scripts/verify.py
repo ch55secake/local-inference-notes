@@ -118,6 +118,8 @@ def same(a, b):
 
 
 def build_checks(tmp):
+    import test_console
+
     out = tmp / "chat.zip"
     print(run("scripts/export_chat.py", out).strip(), flush=True)
     with ZipFile(out) as z:
@@ -152,6 +154,14 @@ def build_checks(tmp):
         app = tmp / prefix
         subprocess.run(["bash", "-n", "console.sh"], cwd=app, check=True)
         assert "--edit" in run("terminal.py", "--help", folder=app)
+        test_console.check_stream(app)
+        if mode == "english":
+            complete = test_console.check_shell(app, tmp)
+            print(
+                "Console pipelines passed. Shell preflight",
+                "passed." if complete else "skipped on this host.",
+                flush=True,
+            )
         allowed = {p.name for p in app.iterdir()}
         assert not allowed.intersection(
             {"prompts.json", "models", "result.jsonl", "samples.gpu", ".venv"}
