@@ -13,6 +13,26 @@ from heads import Route, plan, probes
 
 
 class Tests(unittest.TestCase):
+    def test_probe_alignment(self):
+        from verify_scores import delivered
+
+        def block(*args):
+            return [[i, i, 0.0] for i in args]
+
+        records = {
+            "case": "example",
+            "temperature": 0,
+            "ids": [10, 2, 5, 4],
+            "generated": 4,
+            "chunks": [(1, 1), (2, 3), (3, 4)],
+            "scores": [block(10), block(2, 5, 6), block(4, 8, 9), block(1, 1, 1)],
+        }
+        self.assertEqual(delivered(records), block(10, 2, 5, 4))
+        with self.assertRaises(AssertionError):
+            delivered(dict(records, ids=[10, 2, 5, 6]))
+        with self.assertRaises(AssertionError):
+            delivered(dict(records, scores=records["scores"][:2]))
+
     def test_rows(self):
         items = stage.deck()
         jobs = list(plan(items))

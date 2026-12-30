@@ -16,6 +16,8 @@ After timing, use the original projection at four proposals once on every prompt
 
 The first row of the first projection call gives a clean comparison at the end of each prompt. We report it separately. Subsequent projection calls may include rows for speculative prefixes the verifier rejects, plus unused work at the end. Raw score diagnostics include those rows. They describe differences in scoring, not the probability that an entire answer will change. The probe also records each call's position and size so the replay can distinguish presented blocks from unconsumed work. No hidden states or model weights are exported.
 
+For an additional diagnostic, retain only the first `m` rows of a call whose block delivered `m` tokens. Drop any calls beyond the last delivered block. Before using this alignment, verify that the original scorer's top token agrees with every returned ID on the greedy panels. On sampled prompts the chosen ID may differ from the highest score. All these probes follow prefixes produced by the original scorer.
+
 ## Reproduction
 
 Use the [same Linux setup](../vocabulary/REPLAY.md#live-in-process-engine) and a fresh stage. Staging and offline replay require only Python 3.11+.

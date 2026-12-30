@@ -1,6 +1,7 @@
 """Replay the within-engine target comparison and score diagnostics offline."""
 
 import argparse
+import hashlib
 import json
 import sys
 from collections import Counter
@@ -29,11 +30,30 @@ def input_table():
 def check(r, setting, prompt):
     head, k = heads.lab.unpack(setting, 4)
     assert r["head"] == head and r["arm"] == heads.DRAFT and r["k"] == k
+    digest = hashlib.sha256(json.dumps(prompt, separators=(",", ":")).encode())
+    assert digest.hexdigest() == r["input_hash"]
     counts = {int(n): v for n, v in r["projection_calls"].items()}
     assert all(v > 0 and isinstance(v, int) for v in counts.values())
     assert set(counts) <= {1, k + 1} and counts.get(1) == 1
     assert len(r["chunks"]) <= sum(counts.values()) <= r["steps"] + 1
     return followup.neural(r, prompt)
+
+
+def delivered(r):
+    """Rows at released prefixes, excluding rejected and unused positions."""
+    blocks = r["scores"]
+    assert len(blocks) >= len(r["chunks"]) and len(blocks[0]) == 1
+    seen = 0
+    selected = []
+    for i, (_, end) in enumerate(r["chunks"]):
+        block = blocks[i]
+        assert 0 < end - seen <= len(block)
+        selected.extend(block[: end - seen])
+        seen = end
+    assert len(selected) == r["generated"]
+    if r["temperature"] == 0:
+        assert [t[0] for t in selected] == r["ids"], r["case"]
+    return selected
 
 
 def load(folder=DATA):
@@ -86,23 +106,26 @@ def load(folder=DATA):
         assert Counter(map(len, chunks)) == {
             int(k): v for k, v in r["projection_calls"].items()
         }
-        assert len(chunks[0]) == 1
+        assert len(chunks[0]) == 1 and all(len(b) == r["k"] + 1 for b in chunks[1:])
         for scores in chunks:
             for a, b, tv in scores:
                 assert type(a) is int and type(b) is int
                 assert 0 <= a < 248320 and 0 <= b < 248320 and 0 <= tv <= 1.000001
+        delivered(r)
     return rows, details, probes
 
 
 def diagnostics(records):
     for group in ("all", *heads.GROUPS):
         panel = [r for r in records if group == "all" or r["group"] == group]
-        for source in ("first", "all-scored"):
-            tuples = (
-                [r["scores"][0][0] for r in panel]
-                if source == "first"
-                else [item for r in panel for block in r["scores"] for item in block]
-            )
+        for source, tuples in [
+            ("first", [r["scores"][0][0] for r in panel]),
+            ("delivered", [item for r in panel for item in delivered(r)]),
+            (
+                "all-scored",
+                [item for r in panel for block in r["scores"] for item in block],
+            ),
+        ]:
             values = [t[2] for t in tuples]
             yield {
                 "group": group,
@@ -155,7 +178,7 @@ def run(out, folder):
     }
     for key, data in tables.items():
         analyse.write(out / (key + ".csv"), data)
-    print(len(rows), "target comparisons verified,", len(probes), "score probes")
+    print(len(rows), "timed requests verified,", len(probes), "score probes")
 
 
 if __name__ == "__main__":
