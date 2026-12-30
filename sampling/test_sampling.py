@@ -20,6 +20,15 @@ class State:
 
 
 class Tests(unittest.TestCase):
+    def test_repeated(self):
+        from assess import repeated
+
+        self.assertEqual(repeated("one two three")["windows"], 0)
+        runs = repeated("a b c a B c a b C", n=3)
+        self.assertEqual(runs["windows"], 7)
+        self.assertEqual(runs["duplicates"], 4)
+        self.assertEqual(runs["most_frequent"], 3)
+
     def test_plan(self):
         items, _, _ = writing.load()
         pilot = list(trial.plan(items))

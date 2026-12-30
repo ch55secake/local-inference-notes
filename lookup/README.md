@@ -2,7 +2,7 @@
 
 A language model can spend several forward passes suggesting a sequence of tokens already present in the input. Consider a request to change one default argument. Most of the returned function is unchanged. A search through the input can propose the existing code for the model to check, with no neural draft for that request.
 
-[Protocol](PROTOCOL.md) · [Fixed inputs](tasks.json) · [Screen by task](screen_cases.jsonl) · [GPU hook](selector.py)
+[Protocol](PROTOCOL.md) · [Fixed inputs](tasks.json) · [Screen by task](screen_cases.jsonl) · [GPU hook](selector.py) · [Replay and analysis](results.py)
 
 ## Offline screen
 

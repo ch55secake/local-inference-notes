@@ -106,8 +106,15 @@ class Replay(unittest.TestCase):
 
     def test_stage(self):
         with tempfile.TemporaryDirectory() as base:
+            with_chat = Path(base) / "sample"
+            stage_lookup.stage(with_chat, sampling=True)
+            self.assertEqual(
+                len(json.loads((with_chat / "writing.json").read_text())), 24
+            )
+            self.assertTrue((with_chat / "sampler_trial.py").is_file())
             path = Path(base) / "stage"
             stage_lookup.stage(path)
+            self.assertFalse((path / "writing.json").exists())
             records = json.loads((path / "lookup.json").read_text())
             self.assertEqual(len(records), 96)
             self.assertTrue(
