@@ -1,12 +1,23 @@
 # Local Inference Notes
 
-**How fast can one 12 GiB RTX 3060 answer a single request?** We measure Qwen through vLLM, from command launch to the last token, and check what happens to the output. The archive includes scripts, traces, an offline explorer and the papers. No model weights are included.
+**How fast can one 12 GiB RTX 3060 answer a single request?** We measure Qwen3.5 through vLLM, from command launch to the last token, and check what happens to the output.
+
+| Workload on a warm 4B model | Tokens/s overall | Median first text | What came back |
+|---|---:|---:|---|
+| [Everyday messages](rtx3060/qwen35/stride/README.md#ordinary-chat) | **203** | 34 ms | All 30 replies stopped naturally |
+| [Returning a function with a small edit](lookup/WIDE.md#all-64-functions) | **553** | 114 ms | 50 of 64 functions matched the requested change exactly |
+
+Each row measures one stream, including the initial wait. Chat uses the HTTP service and Sprint's approximate output scores. The editor runs in process with the checkpoint's original output layer. It can reuse unchanged code from the prompt. Neither rate includes model loading.
+
+**Start here** &nbsp; [Read the cheese essay with all four client timings](explorer.html#command/25) · [Watch a function change one token at a time](explorer.html#copy/1/118) · [Choose a setting](#what-to-use)
+
+The archive includes code, timing traces, model replies and the papers. Open `explorer.html` locally to use the interactive comparisons offline. No model weights are included.
 
 [Draft vocabulary](pdf/01-prompt-vocabulary.pdf) · [Command latency](pdf/02-command-latency.pdf) · [Copying code](pdf/03-source-proposals.pdf) · [Explore the traces](explorer.html) · [Replay](#replay-on-a-laptop) · [Use the client](#on-the-gpu-host) · [Check model fit](hardware/README.md)
 
 ## When the answer is already in the prompt
 
-**553 tokens/s overall on 64 function edits.** The [editor](lookup/EDITOR.md) uses Qwen3.5-4B AWQ with the checkpoint's original output layer. A single stream returned 34,510 tokens over two passes in 62.45 seconds, including the first-token wait. Median first text took 114 ms. Each pass got **50 of 64** edits exactly right. These numbers apply to copying and editing existing code. Ordinary chat has less to copy.
+The [editor](lookup/EDITOR.md) defaults to weighted lookup with 15 proposals per round. On 48 Python, eight Go and eight JavaScript functions, Qwen3.5-4B AWQ returned 34,510 tokens over two passes in 62.45 seconds. All four copy settings gave identical token IDs, including the 14 mistakes in each pass.
 
 [Inspect the one Go miss](explorer.html#align/11) · [Compare 15 and 19 proposals](explorer.html#wide/5) · [All four routes](lookup/WIDE.md#all-64-functions) · [Export the editor](lookup/WIDE.md#reproduce)
 
