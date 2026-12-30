@@ -128,9 +128,9 @@ if __name__ == "__main__":
     mode.add_argument(
         "--editor",
         type=int,
-        choices=[23, 31],
+        choices=[19],
         metavar="LENGTH",
-        help="Build the dedicated edit terminal at width 23 or 31.",
+        help="Build the dedicated edit terminal with 19 proposals.",
     )
     args = parser.parse_args()
     export(args.target, "editor" if args.editor else args.list, args.editor)

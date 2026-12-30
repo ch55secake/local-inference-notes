@@ -54,6 +54,14 @@ def tree():
 
 def audit():
     checked = links = 0
+    page = ROOT / "explorer.html"
+    script = '<script type="application/json" id="data">'
+    data = json.loads(page.read_text().split(script, 1)[1].split("</script>", 1)[0])
+    studies = {s["id"]: s["cases"] for s in data}
+    assert len(studies) == len(data)
+    for series in data:
+        source = (ROOT / series["source"]).resolve()
+        assert source.is_relative_to(ROOT) and source.is_file(), source
     for p in tree():
         rel = p.relative_to(ROOT)
         if (
@@ -94,6 +102,17 @@ def audit():
                 }
                 if unquote(u.fragment) not in ids:
                     raise ValueError(f"Bad heading link in {rel} to {url}")
+            if u.fragment and target == page:
+                name, i, *cursor = unquote(u.fragment).split("/")
+                assert name in studies and 1 <= int(i) <= len(studies[name]), url
+                item = studies[name][int(i) - 1]
+                if cursor:
+                    assert len(cursor) == 1 and item["pieces"]
+                    assert (
+                        2
+                        <= int(cursor[0])
+                        <= min(item["a"]["count"], item["b"]["count"])
+                    ), url
             links += 1
     print(f"Checked {checked} files and {links} repository links.", flush=True)
 
@@ -132,6 +151,9 @@ def stage_checks(tmp):
     wide = tmp / "wide"
     run("lookup/wide.py", wide)
     same(wide / "SHA256SUMS", history / "wide.sha256")
+    initial = tmp / "initial-wide"
+    run("lookup/wide.py", initial, "--first-attempt")
+    same(initial / "SHA256SUMS", history / "wide-initial.sha256")
     original = tmp / "original"
     run("lookup/stage_original.py", original)
     same(original / "SHA256SUMS", history / "original.sha256")
@@ -269,7 +291,7 @@ def build_checks(tmp):
         assert not allowed.intersection(
             {"prompts.json", "models", "result.jsonl", "samples.gpu", ".venv"}
         )
-    for width in (23, 31):
+    for width in (19,):
         trial = tmp / f"editor-{width}"
         trial.mkdir()
         target = trial / "editor.zip"
@@ -304,8 +326,7 @@ def build_checks(tmp):
         assert "--interactive" in run("editor.py", "--help", folder=app)
         subprocess.run(["bash", "-n", "console.sh"], cwd=app, check=True)
         test_console.check_editor(app, width)
-        if width == 31:
-            test_console.check_shell(app, trial, editor=True)
+        test_console.check_shell(app, trial, editor=True)
     run("hardware/catalogue.py")
     run("client/parity.py", "--out", tmp / "requests.json")
     same(tmp / "requests.json", ROOT / "client/requests.json")
@@ -350,6 +371,7 @@ def build_checks(tmp):
             same(tmp / (name + ".csv"), ROOT / "vocabulary" / (name + ".csv"))
     run("-m", "unittest", "test_study", folder=ROOT / "vocabulary")
     run("-m", "unittest", "test_lookup", folder=ROOT / "lookup")
+    run("lookup/capacity.py")
     run("-m", "unittest", "test_sampling", folder=ROOT / "sampling")
     run("-m", "unittest", "test_stage", folder=ROOT / "dflash")
     run("-m", "unittest", "test_heads", folder=ROOT / "projection")

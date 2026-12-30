@@ -1,0 +1,3 @@
+Setting attention block size to 704 tokens to ensure that attention page size is >= mamba page size.
+Padding mamba page size by 8.64% to ensure that mamba page size and attention page size are exactly equal.
+ValueError: To serve at least one request with the model's max seq len (1600), (2.13 GiB KV cache is needed, which is larger than the available KV cache memory (1.35 GiB). Try increasing `gpu_memory_utilization` when initializing the engine (this flag also controls CPU memory reservation on the CPU backend, despite its name). Decreasing `max_model_len` also reduces what is needed. See https://docs.vllm.ai/en/latest/configuration/conserving_memory/ for more details.

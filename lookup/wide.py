@@ -20,7 +20,8 @@ HERE = Path(__file__).resolve().parent
 GROUPS = ("transfer", "unseen", "new-edits")
 REPEATS = 2
 MAX_LEN = 1600
-RESOURCES = {23: (1080, 0.415), 31: (1408, 0.415)}
+FIRST_ATTEMPT = {23: (1080, 0.415), 31: (1408, 0.415)}
+RESOURCES = {19: (1300, 0.415)}
 
 
 def arms(maximum):
@@ -45,7 +46,7 @@ def load():
     return fresh + records, all_inputs, refs | new_refs
 
 
-def stage(dest):
+def stage(dest, *, first_attempt=False):
     stage_original.stage(dest)
     rows, _, _ = load()
     # Include one earlier editing example for warmup. The rest of that
@@ -65,9 +66,10 @@ def stage(dest):
         for line in source.read_text().splitlines()
         if line.startswith("RESOURCES =")
     )
-    update(source, old, f"RESOURCES = {RESOURCES!r}")
+    settings = FIRST_ATTEMPT if first_attempt else RESOURCES
+    update(source, old, f"RESOURCES = {settings!r}")
     update(source, inspect.getsource(original.arms), inspect.getsource(arms))
-    update(source, "default=15)", "default=31)")
+    update(source, "default=15)", f"default={max(settings)})")
     update(source, "len(jobs) == 96", "len(jobs) == 128")
     # Add a streaming callback for the exported console. Measurements leave
     # the callback unset. Exercise the console only *after* the last pair.
@@ -102,4 +104,10 @@ def stage(dest):
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("dest", type=Path)
-    stage(p.parse_args().dest)
+    p.add_argument(
+        "--first-attempt",
+        action="store_true",
+        help="Reconstruct the stage that failed capacity planning.",
+    )
+    args = p.parse_args()
+    stage(args.dest, first_attempt=args.first_attempt)

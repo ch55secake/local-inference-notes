@@ -17,3 +17,11 @@ A long block needs temporary recurrent state for every position. The original GP
 The longest earlier input needs 1,538 positions when we reserve its full output limit plus a block of 32. Both routes in the new process use a context of 1,600 positions. The earlier 1,536-position experiments keep their original settings.
 
 After the last request, the [driver](wide.py) tests the [edit terminal](editor.py) on four separate examples. These exercise streaming through a callback with Python, Go and JavaScript, including the same Python request under both copy rules. They are recorded separately. Measurement calls have no callback.
+
+## Capacity amendment before the first timed request
+
+The 31-proposal launch stopped before warmup. vLLM 0.36.0 required 2.13 GiB for one request at 1,600 positions. The 1,408 MiB pool exposed 1.35 GiB after its null block. The first estimate incorrectly used two captured widths to count recurrent cache groups. This hybrid model actually has **three** groups of eight recurrent layers plus eight full-attention layers. The maximum width determines the state needed by every group. Changing the number of captured widths does not change this count.
+
+For 23 proposals the corrected minimum is 1,520 MiB including the null block. With the original run's 4,578 MiB peak reservation and 1,080 MiB pool, replacing the pool would raise the estimate to 5,018 MiB. The experiment's allocator cap is 4,948 MiB. We therefore did not launch 23. We use **19 against 15** for the same prompts, policies, endpoint and scoring criteria. The new allocation includes a spare block beyond the minimum. We retained at least 128 MiB of estimated allocator space for shape-dependent changes. The original output and recurrent state precision are unchanged.
+
+The [capacity calculation](capacity.py) reconstructs this estimate, including the blocked attention layout. The [first stage](../provenance/wide-initial.sha256) can be reconstructed with `python3 -SB lookup/wide.py /fresh/path --first-attempt`. It is excluded from all timing tables because no requests ran.
