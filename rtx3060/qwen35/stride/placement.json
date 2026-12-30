@@ -1,0 +1,382 @@
+[
+  [
+    "disk-delta",
+    "Round the elapsed seconds field to five decimal places and the busy percentage to one decimal place.",
+    "def delta(a, b):\n    dt = b[0] - a[0]\n    d = [j - i for i, j in zip(a, b, strict=True)]\n    if dt <= 0 or min(d[1:9] + d[10:]) < 0:\n        raise ValueError(\"Clock or counters moved backwards\")\n    return {\n        \"t\": b[0],\n        \"s\": round(dt, 4),\n        \"read_mib_sec\": round(d[3] / (2048 * dt), 3),\n        \"write_mib_sec\": round(d[7] / (2048 * dt), 3),\n        \"read_ms\": round(d[4] / d[1], 3) if d[1] else None,\n        \"write_ms\": round(d[8] / d[5], 3) if d[5] else None,\n        \"reads\": d[1],\n        \"writes\": d[5],\n        \"busy_pct\": round(d[10] / (10 * dt), 2),\n    }",
+    [
+      [
+        "dt, 4",
+        "dt, 5"
+      ],
+      [
+        "dt), 2",
+        "dt), 1"
+      ]
+    ]
+  ],
+  [
+    "run-suite",
+    "Replace chocolate with coffee and spices with cinnamon in the short essay prompts.",
+    "def suite(key):\n    if key in (\"five\", \"last\", \"seed\"):\n        for i, p in enumerate(FIVE):\n            if key == \"last\" and i < 3:\n                continue\n            yield \"cheese-\" + str(i), p, 359 if key != \"seed\" else 14693 + i, 1536\n    elif key == \"blind\":\n        for i, p in enumerate(BLIND):\n            yield \"blind-\" + str(i + 1), p, 32001 + i, 1536\n    elif key == \"new\":\n        for i, p in enumerate(NEW):\n            yield \"new-\" + str(i + 1), p, 1781 + i, 1536\n    elif key == \"short\":\n        for i, p in enumerate(\n            [\n                FIVE[0],\n                \"Write me a short essay about chocolate\",\n                \"Write me a short essay about spices\",\n                \"Write me a short essay about maps\",\n            ]\n        ):\n            yield str(i + 1), p, 359, 1536\n    elif key == \"longcap\":\n        for i, p in enumerate(FIVE[1:]):\n            yield \"long-\" + str(i + 1), p, 359, 3584\n    else:\n        for label, text, _, seed, lim in original(\n            {\"final\": \"unseen\", \"sweep\": \"fixed\", \"pilot\": \"fresh\"}[key]\n        ):\n            yield label, text, seed, lim",
+    [
+      [
+        "chocolate",
+        "coffee"
+      ],
+      [
+        "spices",
+        "cinnamon"
+      ]
+    ]
+  ],
+  [
+    "trial-mark",
+    "Change the timeout to 45 seconds and the polling interval to 0.1 seconds.",
+    "def mark(folder, mode):\n    roles = (\"api\", \"engine\")\n    if mode != \"same\":\n        order = f\"{time.time_ns()} {mode}\"\n        temp = folder / \"request.new\"\n        temp.write_text(order)\n        temp.replace(folder / \"request\")\n    end = NOW() + 30\n    while True:\n        data = {k: json.loads((folder / (k + \".json\")).read_text()) for k in roles}\n        if mode == \"same\" or all(item[\"order\"] == order for item in data.values()):\n            if any(\"error\" in item for item in data.values()):\n                raise RuntimeError(data)\n            return data\n        if NOW() > end:\n            raise TimeoutError(\"No response from trial server\")\n        time.sleep(0.07)",
+    [
+      [
+        "+ 30",
+        "+ 45"
+      ],
+      [
+        "sleep(0.07)",
+        "sleep(0.1)"
+      ]
+    ]
+  ],
+  [
+    "trial-describe",
+    "Show 12 characters of the digest and display the token rate with two decimal places.",
+    "def describe(name, reply):\n    chunks = reply[\"chunks\"]\n    gaps = sorted(b[0] - a[0] for a, b in itertools.pairwise(chunks)) or [0]\n    samples = reply[\"samples\"]\n    start, finish = samples[0], samples[-1]\n    summary = []\n    for key in (\"api\", \"engine\", \"client\"):\n        if key in start:\n            a, b = start[key], finish[key]\n            summary.append(\n                f\"{key} {b['maj'] - a['maj']}f {(b['disk'] - a['disk']) / 2**20:.2f}M\"\n            )\n    pressure = \" \".join(\n        f\"{k} {(finish[k] - start[k]) / 1000:.0f}ms\"\n        for k in (\"io\", \"memory\", \"cpu\", \"job_io\", \"job_memory\", \"job_cpu\")\n        if k in start\n    )\n    print(\n        f\"{name} {reply['generated']}tok {reply['digest'][:8]} {reply['finish']} \"\n        f\"{reply['e2e_ms'] / 1000:.3f}s {reply['decode_tps'] or 0:.1f}tok/s \"\n        f\"first {reply['visible_ms']:.0f}ms pf {reply.get('prefill_ms', -1):.0f}ms \"\n        f\"p50/99/max {gaps[len(gaps) // 2]:.0f}/{gaps[math.ceil(0.99 * len(gaps)) - 1]:.0f}/{max(gaps):.0f}ms \"\n        f\"over100 {sum(g > 100 for g in gaps)} \" + \" \".join(summary) + \" \" + pressure,\n        flush=True,\n    )",
+    [
+      [
+        "[:8]",
+        "[:12]"
+      ],
+      [
+        ":.1f}tok/s",
+        ":.2f}tok/s"
+      ]
+    ]
+  ],
+  [
+    "viewer-segments",
+    "Change the repeated sequence length from twelve to nine words. Update the loop bound, slice and end index.",
+    "def segments(text):\n    words = list(re.finditer(r\"\\w+\", text))\n    seen = set()\n    spans = []\n    for idx in range(len(words) - 11):\n        gram = tuple(w[0].casefold() for w in words[idx : idx + 12])\n        if gram in seen:\n            start = words[idx].start()\n            end = words[idx + 11].end()\n            if spans and start <= spans[-1][1]:\n                spans[-1][1] = end\n            else:\n                spans.append([start, end])\n        seen.add(gram)\n    parts = []\n    pos = 0\n    for a, b in spans:\n        parts.extend([text[pos:a], text[a:b]])\n        pos = b\n    parts.append(text[pos:])\n    assert \"\".join(parts) == text\n    return parts",
+    [
+      [
+        " - 11",
+        " - 8"
+      ],
+      [
+        " + 12",
+        " + 9"
+      ],
+      [
+        " + 11",
+        " + 8"
+      ]
+    ]
+  ],
+  [
+    "review-audit",
+    "Change the p95_tv field to p90_tv and the corresponding quantile to 0.90. Write the results to quality.csv.",
+    "def audit():\n    records = lines(DATA / \"wd.trace\")\n    data = []\n    for variant in records[0]:\n        top, hit, tv = zip(*(row for step in records for row in step[variant]))\n        assert all(\n            m in (0, 1) and 0 <= h <= 20 and 0 <= d <= 1\n            for m, h, d in zip(top, hit, tv)\n        )\n        data.append(\n            {\n                \"variant\": variant,\n                \"states\": len(top),\n                \"top1_diff\": int(len(top) - sum(top)),\n                \"top20_overlap\": round(mean(hit) / 20, 7),\n                \"mean_tv\": round(mean(tv), 7),\n                \"p95_tv\": round(quantile(tv, 0.95), 7),\n                \"max_tv\": round(max(tv), 7),\n            }\n        )\n    emit(\"scores.csv\", data)",
+    [
+      [
+        "p95_tv",
+        "p90_tv"
+      ],
+      [
+        "0.95",
+        "0.90"
+      ],
+      [
+        "scores.csv",
+        "quality.csv"
+      ]
+    ]
+  ],
+  [
+    "cli_check-cases",
+    "Set every --max-tokens argument to 160. Remove the single yield line for the raw case.",
+    "def cases(suite):\n    if suite == \"start\":\n        yield \"first\", FIVE[0], [\"--quick\"]\n        yield \"normal\", FIVE[0], []\n        yield \"raw\", FIVE[0], [\"--quick\", \"--raw\"]\n        yield \"write\", FIVE[0], [\"--write\"]\n        yield \"both\", FIVE[0], [\"--write\", \"--quick\"]\n        yield \"greedy\", FIVE[0], [\"--temperature\", \"0\", \"--max-tokens\", \"120\"]\n        yield \"unit\", FIVE[0], [\"--temperature\", \"1\", \"--max-tokens\", \"120\"]\n        yield (\n            \"unit-quick\",\n            FIVE[0],\n            [\"--temperature\", \"1\", \"--quick\", \"--max-tokens\", \"120\"],\n        )\n    if suite == \"long\":\n        yield \"capped\", FIVE[-1], [\"--quick\"]\n        yield \"extended\", FIVE[1], [\"--write\", \"--long\"]\n        yield \"repeat\", FIVE[0], [\"--quick\"]\n    if suite == \"idle\":\n        yield \"return\", FIVE[0], [\"--quick\"]\n        yield \"repeat\", FIVE[0], [\"--quick\"]",
+    [
+      [
+        "\"120\"",
+        "\"160\""
+      ],
+      [
+        "        yield \"raw\", FIVE[0], [\"--quick\", \"--raw\"]\n",
+        ""
+      ]
+    ]
+  ],
+  [
+    "test_profiles-params",
+    "Set temperature to 0.5, top_p to 0.95 and repetition_penalty to 1.08.",
+    "def params(**updates):\n    d = {\n        \"extra_args\": {\"rake_quick\": 1},\n        \"temperature\": 0.7,\n        \"top_p\": 1.0,\n        \"top_k\": -1,\n        \"min_p\": 0,\n        \"presence_penalty\": 0.0,\n        \"frequency_penalty\": 0.0,\n        \"repetition_penalty\": 1.0,\n        \"watermarking\": None,\n        \"structured_outputs\": None,\n        \"logprobs\": None,\n        \"prompt_logprobs\": None,\n        \"allowed_token_ids\": None,\n        \"bad_words\": None,\n        \"logit_bias\": None,\n        \"n\": 1,\n    }\n    d.update(updates)\n    return SimpleNamespace(**d)",
+    [
+      [
+        "\"temperature\": 0.7",
+        "\"temperature\": 0.5"
+      ],
+      [
+        "\"top_p\": 1.0",
+        "\"top_p\": 0.95"
+      ],
+      [
+        "\"repetition_penalty\": 1.0",
+        "\"repetition_penalty\": 1.08"
+      ]
+    ]
+  ],
+  [
+    "prefill-sized",
+    "Rename the variable spare to padding wherever it appears. Change the maximum allowed spare count to 48.",
+    "def sized(cfg, size):\n    def count(turns):\n        return json.loads(\n            query_http(\n                cfg,\n                \"/tokenize\",\n                {\n                    \"model\": \"bench\",\n                    \"messages\": turns,\n                    \"chat_template_kwargs\": {\"enable_thinking\": False},\n                },\n            )\n        )[\"count\"]\n\n    def messages(content):\n        return [{\"role\": \"user\", \"content\": content}]\n\n    start = \"Summarise these workshop notes in one line.\\n\"\n    phrase = \" We reviewed the planned changes and assigned tasks for next week.\"\n    # Token counts at the newline boundary can differ from later repetitions.\n    lo, hi = 0, size\n    while hi - lo > 1:\n        mid = (lo + hi) // 2\n        if count(messages(start + phrase * mid)) <= size:\n            lo = mid\n        else:\n            hi = mid\n    text = start + phrase * lo\n    spare = size - count(messages(text))\n    assert 0 <= spare <= 40, spare\n    turns = messages(text + \" ok\" * spare)\n    assert count(turns) == size\n    return turns",
+    [
+      [
+        "spare",
+        "padding"
+      ],
+      [
+        "<= 40",
+        "<= 48"
+      ]
+    ]
+  ],
+  [
+    "messages-cases",
+    "Read from dialogs.json and use a slash instead of a hyphen between the section and index.",
+    "def cases():\n    prompts = json.loads((HERE / \"prompts.json\").read_text())\n    for section, items in prompts.items():\n        for i, item in enumerate(items, 1):\n            turns = item if isinstance(item, list) else [item]\n            assert len(turns) % 2 == 1\n            yield (\n                f\"{section}-{i}\",\n                [\n                    {\"role\": \"assistant\" if j % 2 else \"user\", \"content\": msg}\n                    for j, msg in enumerate(turns)\n                ],\n            )",
+    [
+      [
+        "prompts.json",
+        "dialogs.json"
+      ],
+      [
+        "{section}-{i}",
+        "{section}/{i}"
+      ]
+    ]
+  ],
+  [
+    "sample-prompts",
+    "Use the seed offset 95001 for unseen prompts and increase the fixed prompt limit to 384.",
+    "def prompts(kind):\n    if kind == \"unseen\":\n        for i, (group, prompt) in enumerate(\n            json.loads(Path(\"heldout.json\").read_text())\n        ):\n            yield group + \"-\" + str(i + 1), prompt, 0.7, 92910 + i, 1536\n    elif kind in (\"fixed\", \"fresh\"):\n        for i, prompt in enumerate(FIXED if kind == \"fixed\" else FRESH):\n            if kind == \"fixed\":\n                yield str(i + 1), prompt, 0, 2110 + i, 256\n            else:\n                yield str(i + 1), prompt, 0.7, 11340 + i, 1536\n    else:\n        for k in kind:\n            yield k, CASES[k], 0.7, 359, 1536",
+    [
+      [
+        "92910",
+        "95001"
+      ],
+      [
+        ", 256",
+        ", 384"
+      ]
+    ]
+  ],
+  [
+    "select_tokens-lexicon",
+    "Take the first 85000 English words and use batches of 2000 in both the range and the slice.",
+    "def lexicon(tokenizer):\n    from wordfreq import top_n_list\n\n    words = top_n_list(\"en\", 110000)\n    scores = Counter()\n    for group in range(0, len(words), 2500):\n        chosen = words[group : group + 2500]\n        forms = [\n            (lambda x: \" \" + x, 1.0),\n            (lambda x: x, 0.125),\n            (lambda x: \" \" + x.capitalize(), 0.090),\n            (lambda x: x.capitalize(), 0.0625),\n        ]\n        for transform, weight in forms:\n            ids = tokenizer.encode_batch(\n                [transform(w) for w in chosen], add_special_tokens=False\n            )\n            for rank, encoded in enumerate(ids, group + 1):\n                # Weight later word pieces as well as whole words.\n                value = weight / (50 + rank)\n                for piece in encoded.ids:\n                    scores[piece] += value\n    return scores",
+    [
+      [
+        "110000",
+        "85000"
+      ],
+      [
+        "2500",
+        "2000"
+      ]
+    ]
+  ],
+  [
+    "audit_tasks-evaluate",
+    "Save the output with the suffix audit.jsonl and allow 128 tokens per reply.",
+    "def evaluate(name, modes):\n    server = read_config(name)\n    data = list(tests())\n    counts = dict.fromkeys(modes, 0)\n    with Path(name + \"checks.jsonl\").open(\"x\") as out:\n        for i, (task, text, target) in enumerate(data):\n            for flag in modes[i % len(modes) :] + modes[: i % len(modes)]:\n                quick, temp, params = MODES[flag]\n                r = take(\n                    server, f\"{flag}-task-{i}\", text, temp, 44201 + i, 96, quick, params\n                )\n                if not r[\"isolated\"]:\n                    raise RuntimeError(\"Another request was running\")\n                ok = r[\"finish\"] == \"stop\" and check(r[\"reply\"], target)\n                counts[flag] += ok\n                print(\n                    json.dumps(\n                        dict(\n                            case=i, task=task, mode=flag, target=target, correct=ok, **r\n                        )\n                    ),\n                    file=out,\n                    flush=True,\n                )\n    print(counts, len(data), flush=True)",
+    [
+      [
+        "checks.jsonl",
+        "audit.jsonl"
+      ],
+      [
+        ", 96, quick",
+        ", 128, quick"
+      ]
+    ]
+  ],
+  [
+    "evidence-cold",
+    "Rename the local variable counts to frequencies throughout this function and write to kernels.csv.",
+    "def cold():\n    files = [\n        json.loads((DATA / name).read_text())\n        for name in (\"weomit.report\", \"weready.report\", \"weafter.report\")\n    ]\n    withheld, ready, after = files\n    assert after[\"time\"] > ready[\"time\"] > withheld[\"time\"]\n    assert after[\"groups\"] == ready[\"groups\"]\n    counts = Counter(\n        x[\"kernel\"] for x in ready[\"groups\"] if x[\"kernel\"] in withheld[\"dropped\"]\n    )\n    assert len(ready[\"groups\"]) == withheld[\"retained\"] + sum(counts.values())\n    assert sum(counts.values()) > 0\n    out = [\n        {\"kernel\": k, \"withheld\": v, \"at_ready\": counts[k], \"added_after_ready\": 0}\n        for k, v in sorted(Counter(withheld[\"dropped\"]).items())\n    ]\n    emit(\"compile.csv\", out)\n    rows = lines(DATA / \"westart.cli\")\n    assert len(rows) == 8\n    print(\n        \"Cold run\",\n        len(withheld[\"dropped\"]),\n        \"withheld,\",\n        sum(counts.values()),\n        \"rebuilt by readiness. First text\",\n        min(x[\"visible_ms\"] for x in rows),\n        \"to\",\n        max(x[\"visible_ms\"] for x in rows),\n        \"ms.\",\n    )",
+    [
+      [
+        "counts",
+        "frequencies"
+      ],
+      [
+        "compile.csv",
+        "kernels.csv"
+      ]
+    ]
+  ],
+  [
+    "evidence-pair",
+    "Rename the parameter other to candidate and the local variable equal to matches throughout the function.",
+    "def pair(groups, source, other, mode):\n    left = groups[source, mode]\n    right = groups[other, mode]\n    assert len(left) == len(right) > 0\n    pairs = list(zip(left, right, strict=True))\n    assert all(\n        (a[\"case\"], a[\"prompt\"], a[\"limit\"], a[\"seed\"])\n        == (b[\"case\"], b[\"prompt\"], b[\"limit\"], b[\"seed\"])\n        for a, b in pairs\n    )\n    equal = [(a, b) for a, b in pairs if a[\"reply\"] == b[\"reply\"]]\n    print(\n        source,\n        other,\n        mode,\n        \"rates\",\n        *[round(generated(g) / seconds(g), 2) for g in (left, right)],\n        \"streaming\",\n        *[round(stream(g), 2) for g in (left, right)],\n        \"identical\",\n        len(equal),\n        \"of\",\n        len(left),\n    )\n    if equal:\n        secs = [seconds([e[i] for e in equal]) for i in (0, 1)]\n        print(\n            \"Time in seconds for those pairs\",\n            *(round(s, 3) for s in secs),\n            \"change\",\n            round((secs[0] / secs[1] - 1) * 100, 2),\n            \"%\",\n        )",
+    [
+      [
+        "other",
+        "candidate"
+      ],
+      [
+        "equal",
+        "matches"
+      ]
+    ]
+  ],
+  [
+    "evidence-installed",
+    "Change the probe count from 8 to 10 and the token count per probe from 12 to 16.",
+    "def installed(groups, tag, opts):\n    for suite, n, flags in opts:\n        for flag in flags:\n            assert len(groups[tag + suite, flag]) == n, (tag, suite, flag)\n    rows = lines(DATA / (tag + \"start.cli\"))\n    warm = json.loads((DATA / (tag + \".warm\")).read_text())\n    assert len(warm[\"probes\"]) == len(rows) == 8\n    assert all(r[\"tokens\"] == 12 for r in warm[\"probes\"])\n    assert sum(r[\"elapsed_ms\"] for r in warm[\"probes\"]) <= warm[\"warm_s\"] * 1000 + 1\n    assert rows[0][\"flags\"] == [\"--quick\"]\n    if tag + \"five\" in {k[0] for k in groups}:\n        ref = groups[tag + \"five\", \"v\"][0]\n        assert (\n            rows[0][\"reply\"] == ref[\"reply\"]\n            and rows[0][\"generated\"] == ref[\"generated\"]\n        )\n    switches(tag)",
+    [
+      [
+        "== 8",
+        "== 10"
+      ],
+      [
+        "== 12",
+        "== 16"
+      ]
+    ]
+  ],
+  [
+    "trial-sample",
+    "Rename the cgroup parameter to scope and the output field avail to available.",
+    "def sample(pids, cgroup):\n    data = {\"t\": NOW()}\n    data.update({name: proc(pid) for name, pid in pids.items()})\n    for kind in (\"cpu\", \"memory\", \"io\"):\n        text = (PROC / \"pressure\" / kind).read_text()\n        data[kind] = int(text.split(\"total=\")[1].splitlines()[0])\n        if cgroup is not None:\n            text = (cgroup / (kind + \".pressure\")).read_text()\n            data[\"job_\" + kind] = int(text.split(\"total=\")[1].splitlines()[0])\n    info = (PROC / \"meminfo\").read_text()\n    data[\"avail\"] = int(re.search(r\"MemAvailable:\\s+(\\d+)\", info)[1])\n    data[\"dirty\"] = int(re.search(r\"Dirty:\\s+(\\d+)\", info)[1])\n    data[\"end\"] = NOW()\n    return data",
+    [
+      [
+        "cgroup",
+        "scope"
+      ],
+      [
+        "\"avail\"",
+        "\"available\""
+      ]
+    ]
+  ],
+  [
+    "wall-main",
+    "Change the output suffix to timing.report and round wall_s to four decimal places.",
+    "def main():\n    parser = argparse.ArgumentParser(description=__doc__)\n    parser.add_argument(\"name\")\n    args = parser.parse_args()\n    assert re.fullmatch(\"[A-Za-z0-9_-]+\", args.name)\n    answers = {}\n    with Path(args.name + \"wall.report\").open(\"x\") as f:\n        for flags in [[\"--quick\"], [], [\"--quick\", \"--raw\"], [], [\"--quick\"]]:\n            x = measure(args.name, flags)\n            assert answers.setdefault(tuple(flags), x[\"reply\"]) == x[\"reply\"]\n            print(json.dumps(x), file=f, flush=True)\n            print(\n                flags,\n                round(x[\"first_wall_ms\"], 1),\n                x[\"first_request_ms\"],\n                round(x[\"wall_s\"], 3),\n                flush=True,\n            )",
+    [
+      [
+        "wall.report",
+        "timing.report"
+      ],
+      [
+        "[\"wall_s\"], 3",
+        "[\"wall_s\"], 4"
+      ]
+    ]
+  ],
+  [
+    "review-disk_report",
+    "Remove the output line for write_mib_sec and rename the max_interval_read_ms field to peak_read_ms.",
+    "def disk_report(device, data):\n    tag = device.stem.removesuffix(\"disk\")\n    begin = data[0][\"api\"][\"born\"]\n    samples = lines(device)\n    assert samples and all(x[\"s\"] > 0 for x in samples)\n    assert all(a[\"t\"] < b[\"t\"] for a, b in pairwise(samples))\n\n    def weighted(value, weight=\"s\"):\n        total = sum(r[weight] for r in samples)\n        return (\n            round(\n                sum(r[value] * r[weight] for r in samples if r[weight]) / total,\n                3,\n            )\n            if total\n            else \"\"\n        )\n\n    return {\n        \"server\": tag,\n        \"first_offset_s\": round(\n            samples[0][\"t\"] - samples[0][\"s\"] - data[0][\"t\"] + data[0][\"mono\"] - begin,\n            2,\n        ),\n        \"observed_s\": round(sum(x[\"s\"] for x in samples), 2),\n        \"busy_pct\": weighted(\"busy_pct\"),\n        \"read_mib_sec\": weighted(\"read_mib_sec\"),\n        \"write_mib_sec\": weighted(\"write_mib_sec\"),\n        \"read_ms\": weighted(\"read_ms\", \"reads\"),\n        \"write_ms\": weighted(\"write_ms\", \"writes\"),\n        \"max_interval_read_ms\": max(\n            (r[\"read_ms\"] for r in samples if r[\"reads\"]), default=\"\"\n        ),\n    }",
+    [
+      [
+        "        \"write_mib_sec\": weighted(\"write_mib_sec\"),\n",
+        ""
+      ],
+      [
+        "max_interval_read_ms",
+        "peak_read_ms"
+      ]
+    ]
+  ],
+  [
+    "trial-main",
+    "Set the default output limit to 2048, temperature to 0.5 and seed to 42.",
+    "def main():\n    parser = argparse.ArgumentParser(description=__doc__)\n    parser.add_argument(\"server\")\n    parser.add_argument(\"name\")\n    parser.add_argument(\"sequence\", nargs=\"?\", default=\"\")\n    parser.add_argument(\n        \"--mode\",\n        choices=(\"same\", \"mark\", \"release\", \"128\", \"256\", \"384\", \"512\", \"640\", \"768\"),\n        default=\"same\",\n    )\n    parser.add_argument(\"--engine\", type=int)\n    parser.add_argument(\"--limit\", type=int, default=1536)\n    parser.add_argument(\"--temperature\", type=float, default=0.7)\n    parser.add_argument(\"--seed\", type=int, default=359)\n    parser.add_argument(\"--idle\", type=float, default=0)\n    parser.add_argument(\"--metrics\", action=\"store_true\")\n    opts = parser.parse_args()\n    if (\n        not all(re.fullmatch(r\"[a-zA-Z0-9_-]+\", x) for x in (opts.server, opts.name))\n        or not set(opts.sequence) <= CASES.keys()\n    ):\n        parser.error(\"Bad name or prompt sequence\")\n    run(opts)",
+    [
+      [
+        "default=1536",
+        "default=2048"
+      ],
+      [
+        "default=0.7",
+        "default=0.5"
+      ],
+      [
+        "default=359",
+        "default=42"
+      ]
+    ]
+  ],
+  [
+    "window-adaptive_width",
+    "Use a moving window of 24 observations, wait for 10 observations, and return six drafts when the ratio reaches 0.65 in place of 0.62.",
+    "def adaptive_width(request):\n    \"\"\"Count steps producing both early drafts and a bonus or later token.\n\n    Keep only a bounded set of binary observations on the request object.\n    Never inspect token identities or keep state across requests.\n    \"\"\"\n    total = request.num_output_tokens\n    state = getattr(request, \"_rake_history\", None)\n    if state is None:\n        state = (total, deque(maxlen=32))\n    last, hits = state\n    advance = total - last\n    if advance < 0 or advance > 9:\n        hits.clear()\n    elif last and advance:\n        hits.append(advance >= 3)\n    request._rake_history = (total, hits)\n    if len(hits) < 8:\n        return 4\n    ratio = (2 + sum(hits)) / (4 + len(hits))\n    low = 0.38 if request.sampling_params.temperature < 0.01 else 0.30\n    if ratio < low:\n        return 2\n    if ratio >= 0.70:\n        return 8\n    if ratio >= 0.62:\n        return 6\n    return 4",
+    [
+      [
+        "maxlen=32",
+        "maxlen=24"
+      ],
+      [
+        "len(hits) < 8",
+        "len(hits) < 10"
+      ],
+      [
+        ">= 0.62",
+        ">= 0.65"
+      ]
+    ]
+  ],
+  [
+    "startup_read-review",
+    "Require 10 probes and change both ValueError messages to start with Missing in place of Incomplete.",
+    "def review(label):\n    print(label)\n    data = [\n        json.loads(x) for x in (HERE / f\"data/{label}.startup\").read_text().splitlines()\n    ]\n    rows = stages(data)\n    if not rows or rows[-1][\"phase\"] != \"ready\":\n        raise ValueError(\"Incomplete startup\")\n    with (HERE / f\"data/{label}.startup-gpu\").open() as f:\n        gpu = list(csv.reader(f, skipinitialspace=True))\n    warm = json.loads((HERE / f\"data/{label}.warm\").read_text())\n    if not len(warm[\"probes\"]) == 8 or warm[\"phase\"] != \"ready\":\n        raise ValueError(\"Incomplete warmup\")\n    print(\n        \"First sample, seconds after launch\",\n        round(data[0][\"mono\"] - data[0][\"api\"][\"born\"], 2),\n    )\n    print(\"HTTP health and warmup, seconds\", warm[\"health_s\"], warm[\"warm_s\"])\n    print(\"Peak VRAM, MiB\", max(int(s[1]) for s in gpu))\n    print(\"Maximum scope swap, bytes\", max(s[\"swap.current\"] for s in data))\n    print(\n        \"Stalled on I/O by first observed HTTP startup, seconds\", data[-1][\"io\"] / 1e6\n    )\n    for row in rows:\n        print(\n            row[\"phase\"],\n            round(row[\"seconds\"], 2),\n            round(row[\"interval_io_stall_pct\"], 1),\n            \"% waiting\",\n        )\n\n    return rows, warm[\"probes\"]",
+    [
+      [
+        "== 8",
+        "== 10"
+      ],
+      [
+        "Incomplete",
+        "Missing"
+      ]
+    ]
+  ],
+  [
+    "concurrent_chat-offline",
+    "Write the output to batches.csv and change the overlapping run error text to Concurrent traces overlap.",
+    "def offline():\n    from analyse import write\n\n    results = []\n    last = 0\n    for n, tag in enumerate((\"concurrent\", \"concurrentback\")):\n        path = HERE / \"data\" / (tag + \".trace\")\n        if n and not path.exists():\n            continue\n        data = list(map(json.loads, path.read_text().splitlines()))\n        if data[0][\"start\"] < last:\n            raise ValueError(\"Overlapping runs\")\n        last = data[-1][\"end\"]\n        results.extend({\"run\": tag, **x} for x in summarize(data, reverse=bool(n)))\n    write(HERE / \"concurrent.csv\", results)\n    for x in results:\n        print(\n            x[\"clients\"],\n            \"clients\",\n            round(x[\"aggregate_tps\"], 1),\n            \"aggregate\",\n            round(x[\"median_user_tps\"], 1),\n            \"per request\",\n            x[\"same\"],\n            \"identical\",\n        )",
+    [
+      [
+        "concurrent.csv",
+        "batches.csv"
+      ],
+      [
+        "Overlapping runs",
+        "Concurrent traces overlap"
+      ]
+    ]
+  ],
+  [
+    "combined-combine",
+    "Rename the local sets prompts to seen_prompts and temps to temperatures throughout this function.",
+    "def combine(keys, arms):\n    pairs = []\n    prompts = set()\n    temps = set()\n    for text in keys:\n        name, _, prefix = text.partition(\"/\")\n        selected = [\n            r\n            for r in observations(name)\n            if r[\"k\"] in arms and (not prefix or r[\"case\"].startswith(prefix + \"-\"))\n        ]\n        for pair in group_pairs(selected):\n            base = pair[4]\n            if set(pair) != set(arms) or base[\"prompt\"] in prompts or base[\"rep\"] != 0:\n                raise ValueError(\"Missing arm or repeated prompt\")\n            prompts.add(base[\"prompt\"])\n            temps.add(base[\"temperature\"])\n            pairs.append(\n                {k: dict(r, case=name + \"-\" + r[\"case\"]) for k, r in pair.items()}\n            )\n    if len(temps) != 1:\n        raise ValueError(\"Changed sampling mode\")\n    return pairs",
+    [
+      [
+        "prompts",
+        "seen_prompts"
+      ],
+      [
+        "temps",
+        "temperatures"
+      ]
+    ]
+  ]
+]

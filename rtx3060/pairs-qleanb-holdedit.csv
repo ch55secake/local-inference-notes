@@ -1,0 +1,13 @@
+first,second,suite,case,input,first_tokens,second_tokens,first_ms,second_ms,speedup,same_text,same_python_ast,first_decode,second_decode,first_cached,second_cached
+qleanb,holdedit,edits,1,127,80,80,200.086,157.37,1.2714,True,True,563.35,1110.65,0,
+qleanb,holdedit,edits,2,116,75,75,200.11,135.528,1.4765,True,True,525.08,999.095,0,
+qleanb,holdedit,edits,3,126,85,85,341.711,296.267,1.1534,True,True,297.352,354.241,0,
+qleanb,holdedit,edits,4,120,73,73,180.187,105.632,1.7058,True,True,603.244,1616.476,0,
+qleanb,holdedit,edits,5,129,84,84,190.099,111.085,1.7113,True,True,691.794,1847.135,0,
+qleanb,holdedit,edits,6,124,80,80,189.622,120.643,1.5718,True,True,607.303,1330.076,0,
+qleanb,holdedit,fresh,1,365,327,327,616.801,416.046,1.4825,True,True,674.684,1143.203,0,
+qleanb,holdedit,fresh,2,242,199,199,479.615,285.557,1.6796,True,True,526.044,1063.048,0,
+qleanb,holdedit,fresh,3,187,143,143,293.844,215.823,1.3615,True,True,669.68,1045.302,0,
+qleanb,holdedit,fresh,4,402,353,353,610.154,391.721,1.5576,True,True,766.474,1452.242,0,
+qleanb,holdedit,fresh,5,311,268,268,410.92,324.646,1.2657,True,True,921.301,1309.319,0,
+qleanb,holdedit,fresh,6,549,509,509,998.522,528.071,1.8909,True,True,631.99,1516.729,0,

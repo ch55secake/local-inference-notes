@@ -1,0 +1,2 @@
+bash serve.sh lfm1 $HOME/qwen3/models/lfm 
+

@@ -1,0 +1,1 @@
+bash measure.sh qzbest qzbest --mode chat --rounds 3 

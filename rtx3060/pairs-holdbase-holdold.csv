@@ -1,0 +1,13 @@
+first,second,suite,case,input,first_tokens,second_tokens,first_ms,second_ms,speedup,same_text,same_python_ast,first_decode,second_decode,first_cached,second_cached
+holdbase,holdold,holdout,1,62,257,257,2534.572,1522.339,1.6649,True,True,103.385,172.036,,
+holdbase,holdold,holdout,2,63,239,239,2354.366,1576.701,1.4932,True,True,103.31,155.171,,
+holdbase,holdold,holdout,3,53,86,86,862.989,537.845,1.6045,True,True,103.555,171.635,,
+holdbase,holdold,holdout,4,61,248,251,2437.944,1605.279,1.5187,False,False,103.206,159.977,,
+holdbase,holdold,holdout,5,68,640,640,6344.739,4475.925,1.4175,False,False,101.438,153.475,,
+holdbase,holdold,holdout,6,64,252,252,2475.714,1806.116,1.3707,True,True,103.223,142.645,,
+holdbase,holdold,mixed,1,65,293,293,2880.93,2018.68,1.4271,True,False,103.057,147.585,,
+holdbase,holdold,mixed,2,77,297,296,2923.334,1907.314,1.5327,False,False,102.843,158.905,,
+holdbase,holdold,mixed,3,56,369,344,3629.448,2064.927,1.7577,False,False,102.423,169.613,,
+holdbase,holdold,mixed,4,65,184,184,1823.021,1072.061,1.7005,True,False,102.888,179.105,,
+holdbase,holdold,mixed,5,63,196,196,1933.202,1178.314,1.6407,True,False,102.818,171.7,,
+holdbase,holdold,mixed,6,65,244,261,2411.886,1606.102,1.5017,False,False,102.633,167.115,,

@@ -1,0 +1,14 @@
+[
+ ["note", "Write a text to Sam. My train is cancelled. I can still get to the West Gate by quarter past six if I take the tram. Ask if that's OK. Only the message."],
+ ["prose", "Write a short essay on the design of a fountain pen. Start with the nib."],
+ ["code", "Write a Python function that returns the longest increasing contiguous slice of a list of numbers, breaking ties by earliest position. Include six test cases. Give code only."],
+ ["chat", "Explain why street names sometimes change halfway down the same road. Two plausible reasons in less than 100 words."],
+ ["email", "Invite Jo and Matt to an online review on Tuesday at 2 pm UK time. The agenda is the postcard design. Ask for accessibility feedback by Monday. Write a short email."],
+ ["story", "In 200 words, tell the story of the last book being returned to a library before it closes for renovation. Use one line of dialogue."],
+ ["code", "Write a single SQLite query that returns the two best results per team. Table scores has columns id, team, score. Break ties by lower id. Explain with a tiny example."],
+ ["prose", "Write a short essay about the appeal of night trains."],
+ ["email", "Write a friendly note to a venue to ask whether our group of eight can move from 6 pm to 7 pm on the same day. Include a subject line."],
+ ["note", "Send Pat a message asking to swap Sunday morning for Saturday afternoon. I can bring the borrowed camera either day. Be concise."],
+ ["story", "Write the opening two paragraphs of a story set in a museum of ordinary objects. Give a title and start with an action."],
+ ["chat", "Why does a wire whisk do a better job than a spoon at beating eggs? Keep it under 100 words."]
+]

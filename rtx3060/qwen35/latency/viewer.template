@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Where did the text go? · Rake</title>
+<style>
+*{box-sizing:border-box}
+:root{font-family:system-ui,-apple-system,sans-serif;color:#182f33;background:#f5f6f3;--hot:#ad471c;--cool:#06675b;--line:#d9e0dd;--muted:#51696a}
+body{margin:0}main{max-width:990px;padding:32px 24px 50px;margin:auto}
+h1{font-size:clamp(32px,6vw,50px);font-weight:680;letter-spacing:-.05em;margin:8px 0 10px;line-height:1.09}
+p{line-height:1.52;max-width:78ch;margin:0 0 18px}header{margin-bottom:25px}
+small,footer{color:var(--muted);font-size:13px;line-height:1.5}
+.kicker{font:600 12px ui-monospace,monospace;text-transform:uppercase;letter-spacing:.065em;color:var(--cool)}
+.controls,.plothead,.results,.readout,.limit{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between}
+button,select{font:inherit;font-size:14px;border:1px solid #c9d5d0;border-radius:7px;padding:8px 12px;background:white;color:inherit;cursor:pointer}
+button[aria-pressed=true]{color:white;background:#1b4043;border-color:#1b4043}
+button:hover,select:hover{border-color:var(--cool)}
+section{border:1px solid var(--line);background:#fff;border-radius:13px;margin:12px 0 17px;padding:22px 24px}
+.plothead{margin-bottom:15px}h2{font-size:19px;letter-spacing:-.022em;margin:0;font-weight:640}
+.a{color:var(--hot)}.b{color:var(--cool)}
+.results{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:stretch}
+.summary{padding:12px 0 9px;border-top:3px solid;min-width:0}
+.summary b{display:block;font-size:15px;font-weight:650}
+.summary strong{font-size:28px;letter-spacing:-.045em;font-weight:660}
+dl{display:grid;grid-template-columns:auto auto;gap:5px 12px;color:#30484a;margin:8px 0 2px;font-size:14px}
+dd,dt{margin:0}dd{text-align:right;font-weight:580}
+.readout, .summary{font-variant-numeric:tabular-nums}
+.readout{font-size:14px;font-weight:630;justify-content:flex-start;margin-top:3px}
+.readout span{margin-right:10px}
+svg{display:block;width:100%;overflow:visible;touch-action:pan-y;cursor:crosshair}
+input{display:block;width:calc(100% - 60px);margin:0 12px 10px 48px;accent-color:#1b4043;cursor:ew-resize}
+figcaption{border-top:1px solid var(--line);margin-top:17px;padding-top:14px;font-size:15px;line-height:1.5}
+figure{margin:12px 0 0}summary{cursor:pointer;font-size:15px;font-weight:610}
+details p{font-size:15px;white-space:pre-line;margin-top:12px}
+footer{margin-top:20px;}
+@media(max-width:620px){main{padding:22px 12px}section{padding:16px 13px}.limit{gap:6px;justify-content:start}
+button,select{padding:7px 9px;font-size:13px}.summary strong{font-size:24px}.results{gap:12px}dl{display:block;font-size:13px}dd{text-align:left;margin:0 0 5px}.readout{font-size:13px;gap:6px}.readout span{margin-right:1px}h2{font-size:17px}}
+</style>
+<main>
+<header>
+<span class="kicker">Rake &nbsp; / &nbsp; RTX 3060 &nbsp; / &nbsp; Qwen3.5-9B</span>
+<h1>Where did the text go?</h1>
+<p>These replies match word for word. The steps show how many tokens reached the client. A flat line means the reader was waiting for more text.</p>
+</header>
+<div class="controls">
+<nav class="limit" id="tabs" aria-label="Test conditions"></nav>
+<select id="prompt" aria-label="Reply in the test"></select>
+</div>
+<section>
+<div class="plothead"><h2 id="title"></h2><small id="count"></small></div>
+<div class="results"><div class="summary a"></div><div class="summary b"></div></div>
+<figure>
+<small>Tokens received</small>
+<svg id="plot" role="img" aria-label="Cumulative token count over elapsed seconds"></svg>
+<input type="range" id="cursor" min="0" value="0" step="0.01" aria-label="Time since request in seconds">
+<div id="readout" class="readout" aria-live="polite"></div>
+<figcaption id="note"></figcaption>
+</figure>
+</section>
+<details><summary>Read the matching reply</summary><p id="essay"></p></details>
+<footer>One local vLLM client, temperature 0.7 and seed 359. First text excludes setup and connection time. Pauses measure the interval between content events. API faults count Linux major page faults during the request. No responses were replayed by a cache.<br><span id="source"></span></footer>
+</main>
+<script>
+const panels=@@ROWS@@;
+const byId=id=>document.getElementById(id);
+const plot=byId('plot'), cursor=byId('cursor'), select=byId('prompt');
+let panel, selected, width, height, total;
+const x=t=>48+(width-60)*t/total;
+const y=n=>height-30-(height-47)*n/selected.curves[0].tokens;
+function read() {
+  const t=Number(cursor.value);
+  const counts=selected.curves.map(s=>s.events.reduce((v,p)=>p[0]<=1000*t?p[1]:v,0));
+  byId('trace').setAttribute('transform','translate('+x(t)+' 0)');
+  counts.forEach((n,i)=>byId('dot'+i).setAttribute('cy',y(n)));
+  byId('readout').innerHTML='<span>'+t.toFixed(2)+' s</span>'+counts.map((n,i)=>'<span class="'+(i?'b':'a')+'">'+panel.titles[i]+' · '+n+'</span>').join('');
+}
+function draw() {
+  width=Math.max(235,plot.clientWidth);
+  height=width<540?220:270;
+  plot.setAttribute('viewBox','0 0 '+width+' '+height);
+  plot.setAttribute('height',height);
+  const max=selected.curves[0].tokens;
+  let markup='';
+  for(const n of [0,Math.floor(max/200)*100,max]) {
+    markup+='<path stroke="#d9e0dd" d="M48 '+y(n)+'H'+(width-12)+'"/><text x="39" y="'+(y(n)+4)+'" font-size="12" fill="#51696a" text-anchor="end">'+n+'</text>';
+  }
+  const step=Math.ceil(total/(width<490?4:8));
+  for(let i=0;i<=total;i+=step){
+    markup+='<text x="'+x(i)+'" y="'+(height-9)+'" text-anchor="middle" font-size="12" fill="#51696a">'+i+'s</text>';
+  }
+  for(const i of [1,0]){
+    const s=selected.curves[i];
+    let d='M48 '+y(0);
+    for(const [ms,n] of s.events)d+='H'+x(ms/1000).toFixed(2)+'V'+y(n).toFixed(2);
+    const colour=i?'#06675b':'#ad471c';
+    markup+='<path stroke="'+colour+'" stroke-width="'+(i?3.1:1.9)+'" opacity=".93" fill="none" d="'+d+'"/><circle cx="'+x(s.seconds)+'" cy="'+y(max)+'" r="4" fill="'+colour+'"/>';
+  }
+  plot.innerHTML=markup+'<g id="trace"><path d="M0 9V'+(height-30)+'" stroke="#536566" stroke-dasharray="4 3"/><circle id="dot1" r="5" fill="#06675b" stroke="white"/><circle id="dot0" r="4" fill="#ad471c" stroke="white"/></g>';
+  read();
+}
+function show(idx) {
+  selected=panel.rows[idx];
+  const curves=selected.curves;
+  byId('title').textContent=selected.prompt;
+  byId('count').textContent=curves[0].tokens+' tokens';
+  byId('essay').textContent=selected.reply;
+  byId('note').textContent=panel.note;
+  byId('source').textContent='Trace IDs '+curves.map(c=>c.run).join(' and ')+'.';
+  document.querySelectorAll('.summary').forEach((box,i)=>{
+    const s=curves[i];
+    box.innerHTML='<b>'+panel.titles[i]+'</b><strong>'+s.seconds.toFixed(2)+' s</strong><dl>'+
+      [['First text',s.first.toFixed(0)+' ms'],['Longest gap',s.max.toFixed(0)+' ms'],['Gaps over 100 ms',s.over],['API faults',s.faults.toLocaleString('en-US')]].map(pair=>'<dt>'+pair[0]+'</dt><dd>'+pair[1]+'</dd>').join('')+'</dl>';
+  });
+  total=Math.ceil(Math.max(...curves.map(s=>s.seconds)));
+  cursor.max=total;
+  cursor.value=Math.min(panel.focus,total/1.2);
+  draw();
+}
+function choose(idx){
+  panel=panels[idx];
+  [...byId('tabs').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===idx)));
+  select.replaceChildren();
+  panel.rows.forEach((row,i)=>select.add(new Option((i+1)+' · '+row.prompt.split(' ').pop(),i)));
+  select.hidden=panel.rows.length<2;
+  show(0);
+}
+panels.forEach((p,i)=>{
+  const button=document.createElement('button');
+  button.textContent=p.title;
+  button.onclick=()=>choose(i);
+  byId('tabs').appendChild(button);
+});
+select.onchange=()=>show(Number(select.value));
+cursor.oninput=read;
+plot.onpointerdown=e=>{
+  cursor.value=(e.clientX-plot.getBoundingClientRect().left-48)*total/(width-60);
+  read();
+};
+window.addEventListener('resize',draw);
+choose(0);
+</script>
+</html>

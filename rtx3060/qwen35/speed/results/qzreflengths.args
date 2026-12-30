@@ -1,0 +1,1 @@
+bash measure.sh qzref qzreflengths --mode lengths --rounds 3 

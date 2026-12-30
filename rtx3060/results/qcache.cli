@@ -1,0 +1,2 @@
+bash serve.sh qcache $MODEL_STAGE/q4 
+--enable-prefix-caching --enable-prompt-tokens-details

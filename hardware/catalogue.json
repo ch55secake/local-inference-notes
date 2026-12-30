@@ -1,0 +1,835 @@
+[
+  {
+    "repo": "Qwen/Qwen4-35B-A3B",
+    "revision": "c93e56b88723044caa5fb44d752795e41f7a0cc8",
+    "declared_bytes": 113646523896.0,
+    "files": {
+      "model-00001-of-00033.safetensors": {
+        "bytes": 3840087952,
+        "parts": {
+          "ple": 12
+        }
+      },
+      "model-00002-of-00033.safetensors": {
+        "bytes": 3840087968,
+        "parts": {
+          "ple": 12
+        }
+      },
+      "model-00003-of-00033.safetensors": {
+        "bytes": 3840087968,
+        "parts": {
+          "ple": 12
+        }
+      },
+      "model-00004-of-00033.safetensors": {
+        "bytes": 3840087968,
+        "parts": {
+          "ple": 12
+        }
+      },
+      "model-00005-of-00033.safetensors": {
+        "bytes": 3840087968,
+        "parts": {
+          "ple": 12
+        }
+      },
+      "model-00006-of-00033.safetensors": {
+        "bytes": 3840087968,
+        "parts": {
+          "ple": 12
+        }
+      },
+      "model-00007-of-00033.safetensors": {
+        "bytes": 3840087968,
+        "parts": {
+          "ple": 12
+        }
+      },
+      "model-00008-of-00033.safetensors": {
+        "bytes": 3840087968,
+        "parts": {
+          "ple": 12
+        }
+      },
+      "model-00009-of-00033.safetensors": {
+        "bytes": 3840087976,
+        "parts": {
+          "ple": 12
+        }
+      },
+      "model-00010-of-00033.safetensors": {
+        "bytes": 3840087976,
+        "parts": {
+          "ple": 12
+        }
+      },
+      "model-00011-of-00033.safetensors": {
+        "bytes": 3657863056,
+        "parts": {
+          "ple": 8,
+          "text": 3,
+          "vision": 7
+        }
+      },
+      "model-00012-of-00033.safetensors": {
+        "bytes": 3758097088,
+        "parts": {
+          "text": 5
+        }
+      },
+      "model-00013-of-00033.safetensors": {
+        "bytes": 3221226048,
+        "parts": {
+          "text": 4
+        }
+      },
+      "model-00014-of-00033.safetensors": {
+        "bytes": 3221226048,
+        "parts": {
+          "text": 4
+        }
+      },
+      "model-00015-of-00033.safetensors": {
+        "bytes": 3221226048,
+        "parts": {
+          "text": 4
+        }
+      },
+      "model-00016-of-00033.safetensors": {
+        "bytes": 3221226048,
+        "parts": {
+          "text": 4
+        }
+      },
+      "model-00017-of-00033.safetensors": {
+        "bytes": 3221291720,
+        "parts": {
+          "text": 5
+        }
+      },
+      "model-00018-of-00033.safetensors": {
+        "bytes": 3221226048,
+        "parts": {
+          "text": 4
+        }
+      },
+      "model-00019-of-00033.safetensors": {
+        "bytes": 3238003400,
+        "parts": {
+          "text": 5
+        }
+      },
+      "model-00020-of-00033.safetensors": {
+        "bytes": 3223389032,
+        "parts": {
+          "text": 6
+        }
+      },
+      "model-00021-of-00033.safetensors": {
+        "bytes": 3225420512,
+        "parts": {
+          "text": 5
+        }
+      },
+      "model-00022-of-00033.safetensors": {
+        "bytes": 3221226048,
+        "parts": {
+          "text": 4
+        }
+      },
+      "model-00023-of-00033.safetensors": {
+        "bytes": 3221242576,
+        "parts": {
+          "text": 5
+        }
+      },
+      "model-00024-of-00033.safetensors": {
+        "bytes": 3221226048,
+        "parts": {
+          "text": 4
+        }
+      },
+      "model-00025-of-00033.safetensors": {
+        "bytes": 3222274752,
+        "parts": {
+          "text": 5
+        }
+      },
+      "model-00026-of-00033.safetensors": {
+        "bytes": 3221226048,
+        "parts": {
+          "text": 4
+        }
+      },
+      "model-00027-of-00033.safetensors": {
+        "bytes": 3292529656,
+        "parts": {
+          "text": 7
+        }
+      },
+      "model-00028-of-00033.safetensors": {
+        "bytes": 3223323344,
+        "parts": {
+          "text": 5
+        }
+      },
+      "model-00029-of-00033.safetensors": {
+        "bytes": 3221291736,
+        "parts": {
+          "text": 5
+        }
+      },
+      "model-00030-of-00033.safetensors": {
+        "bytes": 3221242576,
+        "parts": {
+          "text": 5
+        }
+      },
+      "model-00031-of-00033.safetensors": {
+        "bytes": 3990681344,
+        "parts": {
+          "mtp": 8,
+          "text": 110,
+          "vision": 56
+        }
+      },
+      "model-00032-of-00033.safetensors": {
+        "bytes": 3983571640,
+        "parts": {
+          "mtp": 9,
+          "ple": 3,
+          "text": 292,
+          "vision": 143
+        }
+      },
+      "model-00033-of-00033.safetensors": {
+        "bytes": 1775812056,
+        "parts": {
+          "mtp": 14,
+          "ple": 6,
+          "text": 470,
+          "vision": 127
+        }
+      }
+    }
+  },
+  {
+    "repo": "Qwen/Qwen4-35B-A3B-FP8",
+    "revision": "96ea0a8503cae69ab63ba4710bce595e50d2998e",
+    "declared_bytes": 60156564986,
+    "files": {
+      "model-00001-of-00033.safetensors": {
+        "bytes": 1920045114,
+        "parts": {
+          "ple": 13
+        }
+      },
+      "model-00002-of-00033.safetensors": {
+        "bytes": 1920044992,
+        "parts": {
+          "ple": 12
+        }
+      },
+      "model-00003-of-00033.safetensors": {
+        "bytes": 1920044992,
+        "parts": {
+          "ple": 12
+        }
+      },
+      "model-00004-of-00033.safetensors": {
+        "bytes": 1920044992,
+        "parts": {
+          "ple": 12
+        }
+      },
+      "model-00005-of-00033.safetensors": {
+        "bytes": 1920044992,
+        "parts": {
+          "ple": 12
+        }
+      },
+      "model-00006-of-00033.safetensors": {
+        "bytes": 1920044992,
+        "parts": {
+          "ple": 12
+        }
+      },
+      "model-00007-of-00033.safetensors": {
+        "bytes": 1920044992,
+        "parts": {
+          "ple": 12
+        }
+      },
+      "model-00008-of-00033.safetensors": {
+        "bytes": 1920044992,
+        "parts": {
+          "ple": 12
+        }
+      },
+      "model-00009-of-00033.safetensors": {
+        "bytes": 1920045000,
+        "parts": {
+          "ple": 12
+        }
+      },
+      "model-00010-of-00033.safetensors": {
+        "bytes": 1920045000,
+        "parts": {
+          "ple": 12
+        }
+      },
+      "model-00011-of-00033.safetensors": {
+        "bytes": 1841239424,
+        "parts": {
+          "ple": 8,
+          "text": 1026,
+          "vision": 7
+        }
+      },
+      "model-00012-of-00033.safetensors": {
+        "bytes": 1880020064,
+        "parts": {
+          "text": 3584
+        }
+      },
+      "model-00013-of-00033.safetensors": {
+        "bytes": 1611445048,
+        "parts": {
+          "text": 3072
+        }
+      },
+      "model-00014-of-00033.safetensors": {
+        "bytes": 1611445048,
+        "parts": {
+          "text": 3072
+        }
+      },
+      "model-00015-of-00033.safetensors": {
+        "bytes": 1611445048,
+        "parts": {
+          "text": 3072
+        }
+      },
+      "model-00016-of-00033.safetensors": {
+        "bytes": 1611446584,
+        "parts": {
+          "text": 3072
+        }
+      },
+      "model-00017-of-00033.safetensors": {
+        "bytes": 1611513792,
+        "parts": {
+          "text": 3073
+        }
+      },
+      "model-00018-of-00033.safetensors": {
+        "bytes": 1611448120,
+        "parts": {
+          "text": 3072
+        }
+      },
+      "model-00019-of-00033.safetensors": {
+        "bytes": 1628225560,
+        "parts": {
+          "text": 3073
+        }
+      },
+      "model-00020-of-00033.safetensors": {
+        "bytes": 1613611120,
+        "parts": {
+          "text": 3074
+        }
+      },
+      "model-00021-of-00033.safetensors": {
+        "bytes": 1615642608,
+        "parts": {
+          "text": 3073
+        }
+      },
+      "model-00022-of-00033.safetensors": {
+        "bytes": 1611448120,
+        "parts": {
+          "text": 3072
+        }
+      },
+      "model-00023-of-00033.safetensors": {
+        "bytes": 1611464648,
+        "parts": {
+          "text": 3073
+        }
+      },
+      "model-00024-of-00033.safetensors": {
+        "bytes": 1611448120,
+        "parts": {
+          "text": 3072
+        }
+      },
+      "model-00025-of-00033.safetensors": {
+        "bytes": 1612496832,
+        "parts": {
+          "text": 3073
+        }
+      },
+      "model-00026-of-00033.safetensors": {
+        "bytes": 1611448120,
+        "parts": {
+          "text": 3072
+        }
+      },
+      "model-00027-of-00033.safetensors": {
+        "bytes": 1682752024,
+        "parts": {
+          "text": 3075
+        }
+      },
+      "model-00028-of-00033.safetensors": {
+        "bytes": 1613545432,
+        "parts": {
+          "text": 3073
+        }
+      },
+      "model-00029-of-00033.safetensors": {
+        "bytes": 1611513808,
+        "parts": {
+          "text": 3073
+        }
+      },
+      "model-00030-of-00033.safetensors": {
+        "bytes": 1611464648,
+        "parts": {
+          "text": 3073
+        }
+      },
+      "model-00031-of-00033.safetensors": {
+        "bytes": 2380878184,
+        "parts": {
+          "mtp": 1542,
+          "text": 1644,
+          "vision": 56
+        }
+      },
+      "model-00032-of-00033.safetensors": {
+        "bytes": 3983573400,
+        "parts": {
+          "mtp": 9,
+          "ple": 3,
+          "text": 292,
+          "vision": 143
+        }
+      },
+      "model-00033-of-00033.safetensors": {
+        "bytes": 1775814456,
+        "parts": {
+          "mtp": 14,
+          "ple": 6,
+          "text": 470,
+          "vision": 127
+        }
+      }
+    }
+  },
+  {
+    "repo": "Brian6145/Qwen4-35B-A3B-AWQ-INT4",
+    "revision": "0263a46e68b020fc4b6f2ebe6699a3ff3c9571e0",
+    "declared_bytes": 65691865912,
+    "files": {
+      "model-00001-of-00013.safetensors": {
+        "bytes": 3178568268,
+        "parts": {
+          "ple": 17,
+          "text": 6180
+        }
+      },
+      "model-00002-of-00013.safetensors": {
+        "bytes": 2560059976,
+        "parts": {
+          "ple": 16
+        }
+      },
+      "model-00003-of-00013.safetensors": {
+        "bytes": 2560059976,
+        "parts": {
+          "ple": 16
+        }
+      },
+      "model-00004-of-00013.safetensors": {
+        "bytes": 2560059976,
+        "parts": {
+          "ple": 16
+        }
+      },
+      "model-00005-of-00013.safetensors": {
+        "bytes": 2560059976,
+        "parts": {
+          "ple": 16
+        }
+      },
+      "model-00006-of-00013.safetensors": {
+        "bytes": 2560059976,
+        "parts": {
+          "ple": 16
+        }
+      },
+      "model-00007-of-00013.safetensors": {
+        "bytes": 2560059984,
+        "parts": {
+          "ple": 16
+        }
+      },
+      "model-00008-of-00013.safetensors": {
+        "bytes": 2560059992,
+        "parts": {
+          "ple": 16
+        }
+      },
+      "model-00009-of-00013.safetensors": {
+        "bytes": 4886078240,
+        "parts": {
+          "ple": 15,
+          "text": 24795
+        }
+      },
+      "model-00010-of-00013.safetensors": {
+        "bytes": 5373018384,
+        "parts": {
+          "text": 30892
+        }
+      },
+      "model-00011-of-00013.safetensors": {
+        "bytes": 5372471288,
+        "parts": {
+          "text": 30292
+        }
+      },
+      "model-00012-of-00013.safetensors": {
+        "bytes": 5372970136,
+        "parts": {
+          "text": 30643
+        }
+      },
+      "model-00013-of-00013.safetensors": {
+        "bytes": 3125319312,
+        "parts": {
+          "text": 1113,
+          "vision": 333
+        }
+      },
+      "model_extra_tensors.safetensors": {
+        "bytes": 515565864,
+        "parts": {
+          "mtp": 797
+        }
+      }
+    }
+  },
+  {
+    "repo": "ldd19/Qwen4-35B-A3B-AWQ-W4A16-FP8PLE",
+    "revision": "4814c0c91835681d937dfdbd4f3097f1e4d0ca7f",
+    "declared_bytes": 45364296834,
+    "files": {
+      "model-00011-of-00033-noPLE.safetensors": {
+        "bytes": 439623688,
+        "parts": {
+          "text": 2306,
+          "vision": 7
+        }
+      },
+      "model-00012-of-00033.safetensors": {
+        "bytes": 831124312,
+        "parts": {
+          "text": 4608
+        }
+      },
+      "model-00013-of-00033.safetensors": {
+        "bytes": 831124312,
+        "parts": {
+          "text": 4608
+        }
+      },
+      "model-00014-of-00033.safetensors": {
+        "bytes": 831124312,
+        "parts": {
+          "text": 4608
+        }
+      },
+      "model-00015-of-00033.safetensors": {
+        "bytes": 831124312,
+        "parts": {
+          "text": 4608
+        }
+      },
+      "model-00016-of-00033.safetensors": {
+        "bytes": 831126616,
+        "parts": {
+          "text": 4608
+        }
+      },
+      "model-00017-of-00033.safetensors": {
+        "bytes": 831194592,
+        "parts": {
+          "text": 4609
+        }
+      },
+      "model-00018-of-00033.safetensors": {
+        "bytes": 831128920,
+        "parts": {
+          "text": 4608
+        }
+      },
+      "model-00019-of-00033.safetensors": {
+        "bytes": 847906272,
+        "parts": {
+          "text": 4609
+        }
+      },
+      "model-00020-of-00033.safetensors": {
+        "bytes": 833291904,
+        "parts": {
+          "text": 4610
+        }
+      },
+      "model-00021-of-00033.safetensors": {
+        "bytes": 835323384,
+        "parts": {
+          "text": 4609
+        }
+      },
+      "model-00022-of-00033.safetensors": {
+        "bytes": 831128920,
+        "parts": {
+          "text": 4608
+        }
+      },
+      "model-00023-of-00033.safetensors": {
+        "bytes": 831145448,
+        "parts": {
+          "text": 4609
+        }
+      },
+      "model-00024-of-00033.safetensors": {
+        "bytes": 831128920,
+        "parts": {
+          "text": 4608
+        }
+      },
+      "model-00025-of-00033.safetensors": {
+        "bytes": 832177624,
+        "parts": {
+          "text": 4609
+        }
+      },
+      "model-00026-of-00033.safetensors": {
+        "bytes": 831128920,
+        "parts": {
+          "text": 4608
+        }
+      },
+      "model-00027-of-00033.safetensors": {
+        "bytes": 902432520,
+        "parts": {
+          "text": 4611
+        }
+      },
+      "model-00028-of-00033.safetensors": {
+        "bytes": 833226216,
+        "parts": {
+          "text": 4609
+        }
+      },
+      "model-00029-of-00033.safetensors": {
+        "bytes": 831194608,
+        "parts": {
+          "text": 4609
+        }
+      },
+      "model-00030-of-00033.safetensors": {
+        "bytes": 831145448,
+        "parts": {
+          "text": 4609
+        }
+      },
+      "model-00031-of-00033.safetensors": {
+        "bytes": 2795631896,
+        "parts": {
+          "mtp": 8,
+          "text": 2412,
+          "vision": 56
+        }
+      },
+      "model-00032-of-00033.safetensors": {
+        "bytes": 3983571640,
+        "parts": {
+          "mtp": 9,
+          "ple": 3,
+          "text": 292,
+          "vision": 143
+        }
+      },
+      "model-00033-of-00033-noPLE.safetensors": {
+        "bytes": 1775811408,
+        "parts": {
+          "mtp": 14,
+          "ple": 3,
+          "text": 470,
+          "vision": 127
+        }
+      },
+      "model-fp8-ple.safetensors": {
+        "bytes": 20480480642,
+        "parts": {
+          "ple": 132
+        }
+      }
+    }
+  },
+  {
+    "repo": "Avesed/Qwen4-35B-A3B-INT4-W4A16",
+    "revision": "884221765326a0002c6137dab4b945c0fe9fc539",
+    "declared_bytes": 46874404434,
+    "files": {
+      "model-w4a16-00001.safetensors": {
+        "bytes": 5372419040,
+        "parts": {
+          "ple": 9,
+          "text": 23197
+        }
+      },
+      "model-w4a16-00002.safetensors": {
+        "bytes": 5372001672,
+        "parts": {
+          "text": 22966
+        }
+      },
+      "model-w4a16-00003.safetensors": {
+        "bytes": 5372338600,
+        "parts": {
+          "text": 23020
+        }
+      },
+      "model-w4a16-00004.safetensors": {
+        "bytes": 5372002200,
+        "parts": {
+          "text": 22966
+        }
+      },
+      "model-w4a16-00005.safetensors": {
+        "bytes": 4905162856,
+        "parts": {
+          "mtp": 31,
+          "text": 896,
+          "vision": 333
+        }
+      },
+      "ngram-extra-model-00011-of-00033.safetensors": {
+        "bytes": 1280030008,
+        "parts": {
+          "ple": 8
+        }
+      },
+      "ngram-model-00001-of-00033.safetensors": {
+        "bytes": 1920045114,
+        "parts": {
+          "ple": 13
+        }
+      },
+      "ngram-model-00002-of-00033.safetensors": {
+        "bytes": 1920044992,
+        "parts": {
+          "ple": 12
+        }
+      },
+      "ngram-model-00003-of-00033.safetensors": {
+        "bytes": 1920044992,
+        "parts": {
+          "ple": 12
+        }
+      },
+      "ngram-model-00004-of-00033.safetensors": {
+        "bytes": 1920044992,
+        "parts": {
+          "ple": 12
+        }
+      },
+      "ngram-model-00005-of-00033.safetensors": {
+        "bytes": 1920044992,
+        "parts": {
+          "ple": 12
+        }
+      },
+      "ngram-model-00006-of-00033.safetensors": {
+        "bytes": 1920044992,
+        "parts": {
+          "ple": 12
+        }
+      },
+      "ngram-model-00007-of-00033.safetensors": {
+        "bytes": 1920044992,
+        "parts": {
+          "ple": 12
+        }
+      },
+      "ngram-model-00008-of-00033.safetensors": {
+        "bytes": 1920044992,
+        "parts": {
+          "ple": 12
+        }
+      },
+      "ngram-model-00009-of-00033.safetensors": {
+        "bytes": 1920045000,
+        "parts": {
+          "ple": 12
+        }
+      },
+      "ngram-model-00010-of-00033.safetensors": {
+        "bytes": 1920045000,
+        "parts": {
+          "ple": 12
+        }
+      }
+    }
+  },
+  {
+    "repo": "cyankiwi/Qwen3.5-4B-AWQ-4bit",
+    "revision": "d3e78b50c727b1f34802f440ca84b25781625352",
+    "declared_bytes": null,
+    "files": {
+      "model-00001-of-00001.safetensors": {
+        "bytes": 4040461440,
+        "parts": {
+          "mtp": 29,
+          "text": 826,
+          "vision": 297
+        }
+      }
+    }
+  },
+  {
+    "repo": "cyankiwi/Qwen3.5-9B-AWQ-4bit",
+    "revision": "e4d2d39cede8c5d1716d824cd843e2889c648083",
+    "declared_bytes": null,
+    "files": {
+      "model-00001-of-00003.safetensors": {
+        "bytes": 3456160672,
+        "parts": {
+          "text": 400
+        }
+      },
+      "model-00002-of-00003.safetensors": {
+        "bytes": 5362274088,
+        "parts": {
+          "mtp": 14,
+          "text": 427,
+          "vision": 293
+        }
+      },
+      "model-00003-of-00003.safetensors": {
+        "bytes": 250154144,
+        "parts": {
+          "mtp": 15,
+          "vision": 40
+        }
+      }
+    }
+  }
+]

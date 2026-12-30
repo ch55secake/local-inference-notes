@@ -1,0 +1,1 @@
+bash lean.sh $HOME/qwen3/models/q4 qleanb

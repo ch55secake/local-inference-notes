@@ -1,0 +1,2 @@
+bash align_env.sh gap47 $HOME/qwen3/models/q4 
+--max-num-seqs 4 --max-num-batched-tokens 8192 --performance-mode interactivity --speculative-config '{"method":"aligned_gap","num_speculative_tokens":47,"prompt_lookup_min":1,"prompt_lookup_max":12}'

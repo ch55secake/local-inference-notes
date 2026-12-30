@@ -1,0 +1,174 @@
+[
+  [
+    "check",
+    "Rename the parameter old_name to reference everywhere it occurs in the function.",
+    "def check(name, path, old_name, mode):\n    old = {\n        r[\"case\"]: r\n        for r in map(json.loads, (OLD / (old_name + \".jsonl\")).read_text().splitlines())\n        if r[\"mode\"] == mode\n    }\n    current = {\n        r[\"case\"]: validate(r)\n        for r in map(json.loads, path.read_text().splitlines())\n        if r[\"k\"] == 4 and r[\"rep\"] == 0\n    }\n    if not old or old.keys() != current.keys():\n        raise ValueError(\"Missing matched prompt\")\n    for key, r in current.items():\n        prior = old[key]\n        if not all(\n            prior[f] == r[f]\n            for f in (\"prompt\", \"temperature\", \"seed\", \"limit\", \"input_tokens\")\n        ):\n            raise ValueError(\"Changed settings for \" + key)\n        yield {\n            \"run\": name,\n            \"case\": key,\n            \"previous\": old_name,\n            \"equal\": all(prior[f] == r[f] for f in (\"reply\", \"generated\", \"finish\")),\n            \"old_tokens\": prior[\"generated\"],\n            \"new_tokens\": r[\"generated\"],\n            \"old_ms\": prior[\"e2e_ms\"],\n            \"new_ms\": r[\"e2e_ms\"],\n            \"same_drafts\": prior[\"counts\"][\"drafts\"] == r[\"counts\"][\"drafts\"],\n        }",
+    [
+      [
+        "old_name",
+        "reference"
+      ]
+    ]
+  ],
+  [
+    "compare",
+    "Rename the two keyword arguments boot_lo and boot_hi to lower and upper, respectively. Leave their values alone.",
+    "def compare(group, arm, base):\n    a = [p[base] for p in group]\n    b = [\n        p[arm] if arm != \"rule\" else p[3 if p[base][\"case\"].startswith(\"story-\") else 4]\n        for p in group\n    ]\n    pct, lo, hi = paired_gain(a, b)\n    same = [\n        (x, y)\n        for x, y in zip(a, b)\n        if x[\"reply\"] == y[\"reply\"]\n        and x[\"finish\"] == y[\"finish\"]\n        and x[\"generated\"] == y[\"generated\"]\n    ]\n    return dict(\n        baseline=base,\n        arm=arm,\n        **aggregate(b),\n        pct_tps=pct,\n        boot_lo=lo,\n        boot_hi=hi,\n        time_saved_pct=100\n        * (1 - sum(x[\"e2e_ms\"] for x in b) / sum(x[\"e2e_ms\"] for x in a)),\n        sooner=sum(x[\"e2e_ms\"] > y[\"e2e_ms\"] for x, y in zip(a, b)),\n        higher_tps=sum(\n            x[\"generated\"] * y[\"e2e_ms\"] < y[\"generated\"] * x[\"e2e_ms\"]\n            for x, y in zip(a, b, strict=True)\n        ),\n        same_sooner=sum(x[\"e2e_ms\"] > y[\"e2e_ms\"] for x, y in same),\n        same=len(same),\n        same_base_s=sum(x[\"e2e_ms\"] for x, y in same) / 1000,\n        same_arm_s=sum(y[\"e2e_ms\"] for x, y in same) / 1000,\n    )",
+    [
+      [
+        "boot_lo=",
+        "lower="
+      ],
+      [
+        "boot_hi=",
+        "upper="
+      ]
+    ]
+  ],
+  [
+    "dataset",
+    "Round floating-point summary values to three decimal places. Change the output dictionary key \"stats\" to \"metrics\".",
+    "def dataset(name, rows):\n    if len({(r[\"suite\"], r[\"temperature\"]) for r in rows}) != 1:\n        raise ValueError(\"One suite and temperature per dataset\")\n    if any(x[\"end\"] > y[\"start\"] for x, y in itertools.pairwise(rows)):\n        raise ValueError(\"Overlapping traces\")\n    first = rows[0]\n    groups = group_pairs([validate(r) for r in rows])\n    arms = sorted(groups[0], key=lambda k: (k != 4, -k))\n    base = arms[0]\n    label = LABELS.get(first[\"suite\"], first[\"suite\"])\n    kind = \"greedy\" if first[\"temperature\"] == 0 else f\"T {first['temperature']}\"\n    cases = []\n    for pair in groups:\n        r = pair[base]\n        cases.append(\n            {\n                \"case\": r[\"case\"],\n                \"prompt\": r[\"prompt\"],\n                \"rep\": r[\"rep\"],\n                \"limit\": r[\"limit\"],\n                \"seed\": r[\"seed\"],\n                \"expected\": r[\"expected\"],\n                \"results\": {str(k): compact(pair[k]) for k in arms},\n            }\n        )\n    return {\n        \"name\": name,\n        \"label\": f\"{label} \u00b7 {kind}\",\n        \"arms\": arms,\n        \"cases\": cases,\n        \"stats\": [\n            {k: round(v, 5) if type(v) is float else v for k, v in stat.items()}\n            for stat in summarise(name, rows)\n        ],\n    }",
+    [
+      [
+        "round(v, 5)",
+        "round(v, 3)"
+      ],
+      [
+        "\"stats\":",
+        "\"metrics\":"
+      ]
+    ]
+  ],
+  [
+    "check_complete",
+    "Change the allowed maximum timing difference to 0.0001 and replace the error text \"Invalid chunk timing\" with \"Invalid timestamps\".",
+    "def check_complete(rows, plan):\n    if len(rows) != len(plan) or not rows:\n        raise ValueError(f\"Expected {len(plan)} responses, got {len(rows)}\")\n    from run import repeated\n\n    for r, expected in zip(rows, plan, strict=True):\n        analyse.validate(r)\n        for name, val in expected.items():\n            key = {\"text\": \"prompt\", \"cap\": \"limit\"}.get(name, name)\n            if r[key] != val:\n                raise ValueError(f\"Changed {name} in {r['case']}\")\n        if (\"correct\" in r) != (r[\"expected\"] is not None):\n            raise ValueError(\"Missing or spurious answer score\")\n        if r[\"words\"] != len(r[\"reply\"].split()) or repeated(r[\"reply\"]) != (\n            r[\"dup12\"],\n            r[\"max_copy\"],\n        ):\n            raise ValueError(\"Incorrect word or repetition count\")\n        visible = r[\"visible_chunks_ms\"]\n        delta = max((b - a for a, b in itertools.pairwise(visible)), default=0)\n        if not (\n            visible[0] == r[\"visible_ms\"]\n            and visible[-1] <= r[\"e2e_ms\"]\n            and abs(delta - r[\"max_gap_ms\"]) <= 0.000051\n            and r[\"chunks\"][0][0] == r[\"first_token_ms\"]\n        ):\n            raise ValueError(\"Invalid chunk timing\")\n        c = r[\"counts\"]\n        if r[\"k\"] != -1 and any(\n            c.get(f\"verified_tokens_per_pos_{i}\", 0)\n            != (c[\"drafts\"] if i < (r[\"k\"] or 4) else 0)\n            for i in range(8)\n        ):\n            raise ValueError(\"Inconsistent verification by position\")\n    analyse.group_pairs(rows)\n    if any(x[\"end\"] > y[\"start\"] for x, y in itertools.pairwise(rows)):\n        raise ValueError(\"Two requests overlapped\")",
+    [
+      [
+        "0.000051",
+        "0.0001"
+      ],
+      [
+        "Invalid chunk timing",
+        "Invalid timestamps"
+      ]
+    ]
+  ],
+  [
+    "main",
+    "Delete the tuple for essays from the loop and change the output filename from baseline.csv to replies.csv.",
+    "def main():\n    output = []\n    for name, ref, mode in [\n        (\"control\", \"wsfix\", \"g\"),\n        (\"essays\", \"wsfive\", \"b\"),\n        (\"everyday\", \"wsstrict\", \"b\"),\n    ]:\n        path = HERE / \"data\" / (name + \".jsonl\")\n        if path.is_file():\n            rows = list(check(name, path, ref, mode))\n            print(name, sum(r[\"equal\"] for r in rows), \"identical of\", len(rows))\n            output.extend(rows)\n    if output:\n        write(HERE / \"baseline.csv\", output)",
+    [
+      [
+        "        (\"essays\", \"wsfive\", \"b\"),\n",
+        ""
+      ],
+      [
+        "baseline.csv",
+        "replies.csv"
+      ]
+    ]
+  ],
+  [
+    "summarise",
+    "Change the ordered list of groups to story, code, review using double quotes. Keep everything else exactly as it is, including the existing rule.",
+    "def summarise(name, rows):\n    pairs = group_pairs(rows)\n    widths = sorted(pairs[0], key=lambda k: (k != 4, -k))\n    base = 4 if 4 in widths else widths[0]\n    subsets = {\"all\": pairs}\n    if pairs[0][base][\"suite\"] == \"contrast\":\n        for kind in [\"code\", \"story\"]:\n            subsets[kind] = [p for p in pairs if p[base][\"case\"].startswith(kind + \"-\")]\n    for key, group in subsets.items():\n        if not group:\n            continue\n        arms = list(widths)\n        if key == \"all\" and len(subsets) > 1 and {3, 4} <= set(widths):\n            arms.append(\"rule\")\n        for k in arms:\n            yield dict(run=name, group=key, **compare(group, k, base))",
+    [
+      [
+        "[\"code\", \"story\"]",
+        "[\"story\", \"code\", \"review\"]"
+      ]
+    ]
+  ],
+  [
+    "main",
+    "Save the tables under the new filenames launch.csv and probes.csv. Leave all input filenames as they are.",
+    "def main():\n    data = [\n        json.loads(x) for x in (HERE / \"data/look.startup\").read_text().splitlines()\n    ]\n    rows = stages(data)\n    if not rows or rows[-1][\"phase\"] != \"ready\":\n        raise ValueError(\"Incomplete startup\")\n    with (HERE / \"data/look.startup-gpu\").open() as f:\n        gpu = list(csv.reader(f, skipinitialspace=True))\n    warm = json.loads((HERE / \"data/look.warm\").read_text())\n    if not len(warm[\"probes\"]) == 8 or warm[\"phase\"] != \"ready\":\n        raise ValueError(\"Incomplete warmup\")\n    print(\n        \"First sample, seconds after launch\",\n        round(data[0][\"mono\"] - data[0][\"api\"][\"born\"], 2),\n    )\n    print(\"HTTP health and warmup, seconds\", warm[\"health_s\"], warm[\"warm_s\"])\n    print(\"Peak VRAM, MiB\", max(int(s[1]) for s in gpu))\n    print(\"Maximum scope swap, bytes\", max(s[\"swap.current\"] for s in data))\n    print(\n        \"Stalled on I/O by first observed HTTP startup, seconds\", data[-1][\"io\"] / 1e6\n    )\n    write(HERE / \"phases.csv\", rows)\n    write(HERE / \"warmup.csv\", warm[\"probes\"])\n    for row in rows:\n        print(\n            row[\"phase\"],\n            round(row[\"seconds\"], 2),\n            round(row[\"interval_io_stall_pct\"], 1),\n            \"% waiting\",\n        )",
+    [
+      [
+        "phases.csv",
+        "launch.csv"
+      ],
+      [
+        "warmup.csv",
+        "probes.csv"
+      ]
+    ]
+  ],
+  [
+    "test_wrong_counts_invalid",
+    "Use a draft count of two in both the test record and the nested dictionary, and increment accepted_tokens by 2 instead of 1.",
+    "def test_wrong_counts_invalid(self):\n    r = copy.deepcopy(self.data[0])\n    r[\"k\"] = 3\n    r[\"params\"] = {\"vllm_xargs\": {\"rake_steps\": 3}}\n    with self.assertRaises(ValueError):\n        validate(r)\n    r[\"k\"] = 0\n    r[\"params\"] = None\n    r[\"counts\"][\"accepted_tokens\"] += 1\n    with self.assertRaises(ValueError):\n        validate(r)",
+    [
+      [
+        "r[\"k\"] = 3",
+        "r[\"k\"] = 2"
+      ],
+      [
+        "\"rake_steps\": 3",
+        "\"rake_steps\": 2"
+      ],
+      [
+        "+= 1",
+        "+= 2"
+      ]
+    ]
+  ],
+  [
+    "render",
+    "Change the text of the ValueError for empty input to \"No runs available\". Change the separators argument to use a space after each colon but keep the comma separator as is.",
+    "def render(datasets):\n    if not datasets:\n        raise ValueError(\"No validated datasets\")\n    template = (HERE / \"reader.template\").read_text()\n    if template.count(\"%DATA%\") != 1:\n        raise ValueError(\"Missing or duplicate data slot\")\n    payload = json.dumps(\n        datasets, ensure_ascii=False, allow_nan=False, separators=(\",\", \":\")\n    ).replace(\"<\", r\"\\u003c\")\n    return template.replace(\"%DATA%\", payload)",
+    [
+      [
+        "No validated datasets",
+        "No runs available"
+      ],
+      [
+        "separators=(\",\", \":\")",
+        "separators=(\",\", \": \")"
+      ]
+    ]
+  ],
+  [
+    "test_incomplete_pairs",
+    "Replace every k=3 with k=6, and update seed=2222 to seed=8118.",
+    "def test_incomplete_pairs(self):\n    with self.assertRaises(ValueError):\n        group_pairs(self.data + [dict(self.data[0], k=3)])\n    with self.assertRaises(ValueError):\n        group_pairs(self.data + [self.data[0]])\n    with self.assertRaises(ValueError):\n        group_pairs(self.data + [dict(self.data[0], seed=2222, k=3)])",
+    [
+      [
+        "k=3",
+        "k=6"
+      ],
+      [
+        "seed=2222",
+        "seed=8118"
+      ]
+    ]
+  ],
+  [
+    "edits",
+    "When a replacement fails, raise KeyError(kind) instead of ValueError(kind). Change \"Markdown fences\" in the prompt text to \"code fences\".",
+    "def edits():\n    for kind, instruction, before, changes in CASES:\n        after = before\n        for old, new in changes:\n            if old not in after:\n                raise ValueError(kind)\n            after = after.replace(old, new)\n        prompt = (\n            instruction\n            + \" Return the complete edited snippet only. Preserve indentation, blank lines and all other text exactly. No commentary or Markdown fences.\\n\\n\"\n            + before\n        )\n        yield kind, prompt, after",
+    [
+      [
+        "ValueError(kind)",
+        "KeyError(kind)"
+      ],
+      [
+        "Markdown fences",
+        "code fences"
+      ]
+    ]
+  ],
+  [
+    "test_install_once",
+    "Rename the inner class Fake to FakeScheduler and update all references in the method to match.",
+    "def test_install_once(self):\n    class Fake:\n        def _update_after_schedule(self, scheduler_output):\n            return scheduler_output.num_spec_tokens_to_schedule\n\n    with (\n        patch.dict(\n            sys.modules, {\"vllm.v1.core.sched.scheduler\": NS(Scheduler=Fake)}\n        ),\n        patch.object(window, \"version\", return_value=\"0.36.0\"),\n    ):\n        window.register()\n        update = Fake._update_after_schedule\n        window.register()\n        self.assertIs(Fake._update_after_schedule, update)\n        self.assertEqual(update(self.owner(3), self.batch()), 3)\n    with (\n        patch.object(window, \"version\", return_value=\"different\"),\n        self.assertRaises(RuntimeError),\n    ):\n        window.register()",
+    [
+      [
+        "Fake",
+        "FakeScheduler"
+      ]
+    ]
+  ]
+]

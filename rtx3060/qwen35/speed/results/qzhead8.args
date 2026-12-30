@@ -1,0 +1,1 @@
+bash measure.sh qzhead8 qzhead8 --mode chat --rounds 3 

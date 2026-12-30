@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en-GB">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Qwen replies on Rake</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f5f4ef;color:#172c2a;margin:0;font:16px/1.52 system-ui,sans-serif}
+main{max-width:1500px;padding:clamp(16px,3.7vw,70px);margin:auto}
+header,nav,.line{display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+h1{font:normal clamp(37px,4vw,62px)/1.07 Georgia,serif;letter-spacing:-.038em;margin:.14em 0 .35em}
+h2{font-size:1.18rem;margin:0;letter-spacing:-.02em}
+small,footer,dt{font-size:13px;color:#465e5a}
+.cap{font:600 12px/1.7 ui-monospace,monospace;letter-spacing:.08em;color:#287362;text-transform:uppercase}
+select,button{appearance:auto;border:1px solid #9aaeaa;border-radius:7px;background:#fff;color:inherit;font:500 15px system-ui;min-height:43px;padding:8px 12px;cursor:pointer}
+button{font-size:20px;min-width:46px;line-height:1}
+button:disabled{opacity:.4;cursor:default}
+button:hover:not(:disabled),select:hover{background:#e3f1ec}
+:focus-visible{outline:3px solid #21715c;outline-offset:3px}
+nav{gap:8px}
+nav label{display:flex;flex-direction:column}
+#prompt{border-top:1px solid #aec1ba;padding:19px 0 22px;margin-top:16px;font:21px/1.45 Georgia,serif;max-width:100%}
+#prompt div{max-width:1000px}
+#prompt div+div{margin-top:10px}
+#prompt span{display:block;margin-bottom:3px}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:16px;align-items:start}
+article{background:#fff;border:1px solid #d2dbd5;border-top:4px solid var(--accent);border-radius:9px;padding:clamp(16px,1.7vw,26px);min-width:0}
+article:nth-child(1){--accent:#637785}
+article:nth-child(2){--accent:#04755b}
+article:nth-child(3){--accent:#9b633a}
+.elapsed{color:var(--accent);font:600 17px ui-monospace,monospace}
+dl{display:flex;justify-content:space-between;flex-wrap:wrap;gap:9px;border-block:1px solid #dfe6e1;margin:16px 0;padding:12px 0}
+dd{margin:1px 0 0;font:500 15px ui-monospace,monospace}
+.reply{white-space:pre-wrap;overflow-wrap:anywhere}
+article select{max-width:100%;margin:4px 0 0;padding:2px 5px;min-height:30px;font-size:13px;color:#324f4a}
+article small{display:block;margin:4px 0 0;line-height:30px}
+footer{margin-top:22px;max-width:1000px}
+@media(max-width:500px){header{gap:4px}nav{width:100%;justify-content:start}select{max-width:calc(100vw - 156px);flex:1}}
+</style>
+<main>
+<header>
+<div><div class="cap">Rake &nbsp; / &nbsp; RTX 3060 &nbsp; / &nbsp; vLLM</div>
+<h1>Everyday replies</h1></div>
+<nav aria-label="Browse prompts">
+<button id="back" aria-label="Previous prompt">←</button>
+<select id="pick" aria-label="Choose a prompt"></select>
+<button id="forward" aria-label="Next prompt">→</button>
+</nav>
+</header>
+<section id="prompt" aria-label="Prompt" aria-live="polite"></section>
+<section id="cards" aria-label="Saved replies"></section>
+<footer>Recorded locally, one request at a time, with a warm server and prefix caching disabled. Each heading gives the full reply time. First text includes prefill. Output rates cover decoding after the first token event. Wording and length vary between samples. Replies are shown verbatim.</footer>
+</main>
+<script type="application/json" id="records">DATA_GOES_HERE</script>
+<script>
+const data=JSON.parse(document.querySelector('#records').textContent)
+const get=id=>document.getElementById(id)
+const menu=get('pick')
+const selected=Array(data.models.length).fill(0)
+const labels={texts:'Text',email:'Email',chat:'Chat',long:'Writing'}
+function add(parent,tag,text,cls){
+ const node=document.createElement(tag)
+ if(cls)node.className=cls
+ if(text!==undefined)node.textContent=text
+ parent.appendChild(node)
+ return node
+}
+data.questions.forEach((q,i)=>{
+ const [kind,n]=q.id.split('-')
+ add(menu,'option',String(i+1).padStart(2,'0')+' / 24   ·   '+labels[kind]+' '+n).value=i
+})
+function show(idx){
+ const i=Math.min(23,Math.max(0,Number(idx)||0))
+ menu.selectedIndex=i
+ get('back').disabled=i===0
+ get('forward').disabled=i===23
+ const prompt=get('prompt')
+ prompt.replaceChildren()
+ const q=data.questions[i]
+ q.turns.forEach(msg=>{
+  const block=add(prompt,'div')
+  add(block,'span',q.turns.length>1 ? msg.role : 'Prompt','cap')
+  block.append(document.createTextNode(msg.content))
+ })
+ const cards=get('cards')
+ cards.replaceChildren()
+ data.models.forEach((initial,index)=>{
+  const variants=[initial,...(initial.alternatives||[])]
+  const m=variants[selected[index]]
+  const r=m.replies[i]
+  const card=add(cards,'article')
+  const head=add(card,'div',undefined,'line')
+  add(head,'h2',m.name)
+  add(head,'span',(r.e2e_ms/1000).toFixed(2)+' s','elapsed')
+  if(variants.length===1)add(card,'small',m.method)
+  else{
+   const select=add(card,'select')
+   select.setAttribute('aria-label',m.name+' profile')
+   variants.forEach((v,k)=>add(select,'option',v.method).value=k)
+   select.selectedIndex=selected[index]
+   select.onchange=()=>{
+    selected[index]=select.selectedIndex
+    show(i)
+    get('cards').children[index].querySelector('select').focus({preventScroll:true})
+   }
+  }
+  const dl=add(card,'dl')
+  for(const [label,val] of [['Prefill',Math.round(r.prefill_ms)+' ms'],['First text',Math.round(r.visible_ms)+' ms'],['Tokens/s',Math.round(r.decode_tps)],['Words',r.words]]){
+    const block=add(dl,'div')
+    add(block,'dt',label)
+    add(block,'dd',val)
+  }
+  if(r.finish!=='stop')add(card,'small','Output limit reached')
+  add(card,'div',r.reply,'reply')
+ })
+}
+menu.onchange=()=>show(menu.selectedIndex)
+get('back').onclick=()=>show(menu.selectedIndex-1)
+get('forward').onclick=()=>show(menu.selectedIndex+1)
+document.addEventListener('keydown',e=>{
+ if(e.target.tagName==='SELECT'||e.altKey||e.metaKey||e.ctrlKey)return
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight')show(menu.selectedIndex+(e.key==='ArrowLeft'?-1:1))
+})
+show(0)
+</script>
+</html>

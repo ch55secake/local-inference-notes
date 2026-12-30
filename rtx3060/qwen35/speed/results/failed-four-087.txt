@@ -1,0 +1,7 @@
+RAKE_DRAFT_BITS=4 bash fast9.sh 9b p4s96 qzmar
+Shared MTP verified both target layers by identity. Avoided 4068474880 temporary bytes.
+Rake draft Marlin W4 group 32 verified. Relative errors to dequantized 0.002101 and original 0.089982.
+Rake draft projects [0,98304) plus [248032,248320). Full target, probabilistic, standard verification.
+(EngineCore pid=2515971) INFO 12-29 18:20:31 [model_runner.py:472] Model loading took 7.88 GiB memory and 3.754350 seconds
+(EngineCore pid=2515971) INFO 12-29 18:20:38 [gpu_worker.py:905] Available KV cache memory: 1.29 GiB
+ValueError: To serve at least one request with the model's max seq len (4096), (0.45 GiB KV cache is needed, which is larger than the available KV cache memory (0.3 GiB). The KV cache gets what is left after the model, its activations, CUDA graphs and warmup within `gpu_memory_utilization`=0.87; increase it (with the extensible KV cache it defaults to 1.0) or decrease `max_model_len` or `max_num_seqs`. CUDA graphs take less with fewer or smaller capture sizes in the compilation config. Decreasing `max_model_len` also reduces what is needed. See https://docs.vllm.ai/en/latest/configuration/conserving_memory/ for more details.

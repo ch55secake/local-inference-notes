@@ -1,0 +1,7 @@
+kernel,withheld,at_ready,added_after_ready
+_compute_cumulative_log_p_kernel,2,2,0
+_compute_local_logits_stats_kernel,2,2,0
+_penalties_kernel,1,1,0
+_rejection_kernel,6,3,0
+_resample_kernel,6,5,0
+_temperature_kernel,1,1,0

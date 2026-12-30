@@ -1,0 +1,16 @@
+Tue Dec 29 13:23:09 UTC 2026
+some avg10=2.47 avg60=8.01 avg300=15.81 total=172114208
+some avg10=7.20 avg60=4.89 avg300=7.26 total=272401868
+      2 cargo
+Tue Dec 29 13:23:12 UTC 2026
+some avg10=2.20 avg60=7.78 avg300=15.71 total=172169352
+some avg10=9.33 avg60=5.35 avg300=7.34 total=273122203
+      2 cargo
+Tue Dec 29 13:23:19 UTC 2026
+some avg10=1.83 avg60=7.00 avg300=15.33 total=172278908
+some avg10=11.26 avg60=6.49 avg300=7.54 total=273935716
+      2 cargo
+Tue Dec 29 13:23:30 UTC 2026
+some avg10=1.18 avg60=6.05 avg300=14.83 total=172415630
+some avg10=4.14 avg60=5.49 avg300=7.28 total=273936644
+      2 cargo

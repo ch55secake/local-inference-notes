@@ -1,0 +1,13 @@
+first,second,suite,case,input,first_tokens,second_tokens,first_ms,second_ms,speedup,same_text,same_python_ast,first_decode,second_decode,first_cached,second_cached
+qe3b,holdcal,new_code,1,42,102,102,593.888,477.458,1.2439,True,True,185.348,241.465,,
+qe3b,holdcal,new_code,2,45,94,94,584.448,449.663,1.2997,True,True,174.918,235.266,,
+qe3b,holdcal,new_code,3,39,229,229,1434.295,1072.898,1.3368,True,True,164.863,223.88,,
+qe3b,holdcal,new_code,4,51,168,168,919.378,713.55,1.2885,True,True,193.262,251.276,,
+qe3b,holdcal,new_code,5,39,74,74,471.651,379.952,1.2413,True,True,174.253,219.268,,
+qe3b,holdcal,new_code,6,41,126,126,823.609,655.521,1.2564,True,True,160.759,206.671,,
+qe3b,holdcal,writing,1,74,304,304,2160.573,1684.866,1.2823,True,True,143.525,186.099,,
+qe3b,holdcal,writing,2,79,194,194,1250.724,1016.53,1.2304,True,True,160.848,200.533,,
+qe3b,holdcal,writing,3,74,162,162,1143.959,966.201,1.184,True,True,147.721,176.699,,
+qe3b,holdcal,writing,4,66,50,50,333.911,270.869,1.2327,True,True,176.409,221.64,,
+qe3b,holdcal,writing,5,89,1536,1536,9458.769,7741.993,1.2217,True,False,163.264,199.696,,
+qe3b,holdcal,writing,6,77,252,252,1743.556,1421.459,1.2266,True,True,148.671,182.977,,

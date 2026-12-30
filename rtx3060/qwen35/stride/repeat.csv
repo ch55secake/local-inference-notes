@@ -1,0 +1,15 @@
+left,right,arm,requests,same,left_s,right_s
+edits,editsback,4,12,12,3.48949,3.22485
+edits,editsback,3,12,12,3.37293,3.37345
+edits,editsback,2,12,12,3.80238,3.81509
+control,xdefault,4,6,6,7.79315,7.82701
+patches,xpatches,4,12,12,10.29593,10.26702
+xpatches,xback,4,12,12,10.26702,10.35989
+xpatches,xback,6,12,12,9.5063,9.53643
+xpatches,xback,8,12,12,9.71028,9.76516
+editg,xsmall,4,12,12,3.19088,3.21304
+xnew,xconfirm,4,12,12,11.05175,11.05274
+greedy,xgreedy,4,24,24,30.61435,30.70869
+fiction,xstories,4,12,12,19.42986,19.49305
+fiction,xstories,2,12,12,18.43492,18.50704
+hold,xnormal,4,12,12,16.6152,16.7509

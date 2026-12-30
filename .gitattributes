@@ -1,0 +1,13 @@
+# Keep captured line endings so offline replay is byte-for-byte comparable.
+*.csv -text whitespace=cr-at-eol
+*.jsonl -text linguist-generated=true
+*.trace -text linguist-generated=true
+*.startup -text linguist-generated=true
+*.startup-gpu -text linguist-generated=true
+*.gpu -text linguist-generated=true
+*.power -text linguist-generated=true
+rtx3060/**/compare.html linguist-generated=true
+rtx3060/**/results/*.txt -text whitespace=cr-at-eol
+rtx3060/**/results/*.args -text whitespace=-blank-at-eol
+rtx3060/**/results/*.cli -text whitespace=-blank-at-eol,-blank-at-eof
+*.pdf binary

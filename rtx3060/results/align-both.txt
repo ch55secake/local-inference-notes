@@ -1,0 +1,1 @@
+GPU and CPU agreed on all 192 synthetic draft rows at K=31 and K=47, including reordered and inactive slots.

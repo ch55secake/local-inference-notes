@@ -1,0 +1,1 @@
+bash measure.sh qzshort qzshort --mode chat --rounds 3 

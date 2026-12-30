@@ -1,0 +1,13 @@
+first,second,suite,case,input,first_tokens,second_tokens,first_ms,second_ms,speedup,same_text,same_python_ast,first_decode,second_decode,first_cached,second_cached
+qmatch,holdedit,edits,1,127,80,80,820.803,157.37,5.2158,True,True,103.528,1110.65,,
+qmatch,holdedit,edits,2,116,75,75,771.273,135.528,5.6909,True,True,103.426,999.095,,
+qmatch,holdedit,edits,3,126,85,85,869.547,296.267,2.935,True,True,103.428,354.241,,
+qmatch,holdedit,edits,4,120,73,73,753.131,105.632,7.1298,True,True,103.517,1616.476,,
+qmatch,holdedit,edits,5,129,84,84,864.804,111.085,7.7851,True,True,103.4,1847.135,,
+qmatch,holdedit,edits,6,124,80,80,821.677,120.643,6.8108,True,True,103.321,1330.076,,
+qmatch,holdedit,fresh,1,365,327,327,3382.845,416.046,8.1309,True,True,100.252,1143.203,,
+qmatch,holdedit,fresh,2,242,199,199,2031.311,285.557,7.1135,True,True,102.274,1063.048,,
+qmatch,holdedit,fresh,3,187,143,143,1453.851,215.823,6.7363,True,True,103.033,1045.302,,
+qmatch,holdedit,fresh,4,402,353,353,3672.42,391.721,9.3751,True,True,99.786,1452.242,,
+qmatch,holdedit,fresh,5,311,268,268,2764.224,324.646,8.5146,True,True,100.791,1309.319,,
+qmatch,holdedit,fresh,6,549,509,509,5373.849,528.071,10.1764,True,True,98.018,1516.729,,

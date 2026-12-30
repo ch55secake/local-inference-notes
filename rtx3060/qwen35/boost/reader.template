@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Qwen3.5 on Rake · Reply comparison</title>
+<style>
+*{box-sizing:border-box}
+:root{font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#152e31;background:#f6f7f4;--ink:#163539;--muted:#516364;--line:#d6dfdc;--sea:#046859;--rust:#994013;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+body{margin:0} main{max-width:1040px;margin:auto;padding:40px 25px 52px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(36px,5.3vw,58px);letter-spacing:-.055em;line-height:1.05;margin:11px 0}
+.intro{font-size:17px;max-width:78ch;color:var(--muted)} h2{font-size:21px;font-weight:650;line-height:1.25;letter-spacing:-.025em}
+.kicker{font:600 12px/1.35 var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--sea)}
+header{margin-bottom:26px} nav,.flex,.pair,.run, .stats{display:flex;flex-wrap:wrap;gap:9px;align-items:center}
+button,select{font:inherit;font-size:14px;cursor:pointer;color:inherit;border-radius:7px;background:white;border:1px solid #bdcfca;padding:8px 13px;text-align:left}
+button:hover,select:hover{border-color:var(--sea)} button[aria-pressed=true]{color:white;background:var(--ink);border-color:var(--ink)}
+button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #108775;outline-offset:2px}
+section{padding:22px 25px;border:1px solid var(--line);border-radius:13px;background:#fff;margin:14px 0}
+.flex{justify-content:space-between;gap:12px} .small,footer,small{font-size:13px;color:var(--muted);line-height:1.55}
+.list{margin:18px 0 15px;font-variant-numeric:tabular-nums}
+.r{display:grid;grid-template-columns:1.48fr 2.55fr 1.05fr 1fr .92fr;align-items:center;gap:12px;min-height:48px;padding:6px 10px;border-bottom:1px solid #e6ebe8}
+.r>span{text-align:right}.r>span:first-child{text-align:left}.r>span:nth-child(2){text-align:left}
+button.r{font-size:15px;font-weight:480;width:100%;border:0;border-bottom:1px solid #e6ebe8;border-radius:0;padding-block:10px}
+.r[data-active=true]{background:#e9f6f0;border-radius:7px;color:#0a5349}.r[data-active=true] .label:before{content:"● ";font-size:12px}
+.r:hover:not(.th){background:#f1f7f5}.bar{display:grid;grid-template-columns:1fr 54px;align-items:center;gap:11px}
+b{font-weight:650}.label{font-weight:630}.bar b{text-align:right;font-weight:650}.track{background:#eaf0ee;border-radius:4px;height:11px}.track i{display:block;background:#168373;width:0;height:100%;border-radius:4px}
+.r[data-quick=true] .track i{background:#bd602d}.r[data-ref=true] .track i{background:#657b7c}
+.th{font-size:13px;color:var(--muted);min-height:32px;line-height:1.25}
+#delta{font-weight:580;margin:16px 0 6px}.promptrow{margin-top:14px}.promptrow select{width:100%;max-width:100%;text-overflow:ellipsis}
+#question{margin:14px 0 17px;font-size:17px;line-height:1.45;max-width:84ch}
+.stats{gap:10px 19px;font-variant-numeric:tabular-nums;color:var(--muted);padding:8px 0 12px;font-size:14px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:21px}
+article{border-top:3px solid #728182;padding-top:12px;min-width:0}article:last-of-type{border-color:var(--sea)}
+article h3{font-size:17px;font-weight:630}.reply{font:16px/1.62 Georgia,Cambria,serif;overflow-wrap:anywhere;white-space:pre-wrap;max-height:540px;overflow:auto;padding-right:8px}
+.reply.code{font:13px/1.55 var(--mono)}.stats{padding:6px 0 0}.pause{margin:1px 0 12px}article.quick{border-color:#bd602d} .quick h3{color:var(--rust)}
+summary{cursor:pointer;font-weight:600;margin-bottom:9px}pre{font:13px/1.7 var(--mono);overflow-wrap:anywhere;white-space:pre-wrap;border-radius:8px;padding:12px 15px;background:var(--ink);color:#f1faf5}
+footer{margin:20px 0 0;max-width:97ch}#caution.active{color:var(--rust);font-weight:550} label{font-size:14px;font-weight:600}
+@media(max-width:740px){main{padding:24px 12px 30px}section{padding:16px 12px}button,select{font-size:13px;padding:7px 9px}nav{gap:6px}.r{grid-template-columns:1.4fr 1.7fr .88fr .86fr;gap:8px;padding:7px 4px}button.r{font-size:14px;padding-inline:4px}.r>span:last-child{display:none}.th{font-size:12px}.bar{grid-template-columns:1fr 43px;gap:3px}.pair{grid-template-columns:1fr}.reply{max-height:360px}.intro{font-size:16px}.r[data-active=true] .label:before{content:""}}
+@media(max-width:480px){.track{display:none}.bar{display:block!important}.r{grid-template-columns:1.35fr .84fr .87fr .81fr;gap:6px}.r>span:nth-child(2){text-align:right}.kicker{font-size:10px;letter-spacing:.02em}button.r{font-size:13px}.th{font-size:11px;letter-spacing:-.01em}.stats{gap:6px 13px} .label{overflow-wrap:anywhere}h2{font-size:19px}}
+</style>
+<main>
+<header>
+<div class="kicker">Rake &nbsp; / &nbsp; RTX 3060 12 GB &nbsp; / &nbsp; vLLM 0.36.0</div>
+<h1>How fast is the reply?</h1>
+<p class="intro">Each test ran one Qwen3.5 request at a time. Select a profile to read its actual replies alongside Steady. Total times include the wait for first text.</p>
+</header>
+<nav aria-label="Prompt set" id="sets"></nav>
+<section>
+<div class="flex"><h2 id="title"></h2><span class="small">Select a row to compare ↓</span></div>
+<div class="list" id="list"></div>
+<p id="delta" aria-live="polite"></p>
+<p id="caution" class="small"></p>
+</section>
+<section>
+<div class="flex"><h2>Read the replies</h2><span id="settings" class="small"></span></div>
+<div class="promptrow"><label for="which">Prompt</label> <select id="which"></select></div>
+<p id="question"></p>
+<div class="pair" id="pair"></div>
+</section>
+<section>
+<details open>
+<summary>Try this configuration on Rake</summary>
+<p class="small">Sign in. Start the server in one terminal and send the request from another once the server is ready.</p>
+<pre id="run"></pre>
+<p class="small">Switch between normal and quick requests on the same Swift server. Stop it with <code>bash stop.sh demo</code> before switching models.</p>
+</details>
+</section>
+<footer>
+Each rate divides all returned tokens by total request time, excluding server startup. The first-text column shows the median. Replies have different lengths and can contain mistakes. The 256-token tests compare greedy prefixes and deliberately stop early. All other sets use the same sampling settings across profiles. Timings were recorded locally on a single RTX 3060.
+</footer>
+</main>
+<script>
+const data=@@DATA@@
+const $=id=>document.getElementById(id), make=(tag,cls="",content="")=>{const el=document.createElement(tag);el.className=cls;el.textContent=content;return el};
+const names={bret:'Steady 9B',qs9a:'Swift 9B','qs9a-quick':'9B quick',qs4a:'Swift 4B','qs4a-quick':'4B quick'};
+const titles={
+ess:['Cheese','Chocolate','Spices','Maps','Bread','Jazz'],
+fix:['Bicycle gears','Making a bowl','Python text wrapper','Day and night','Book repair','Python shopping list'],
+joint:['Bicycles','Glass','Libraries','Parcel delivery','Borrowed scarf','Practice time','Client demo','Planting bulbs','Thank-you note','Phone chargers','Street names','Snow and sound','Python transpose','TypeScript calendar','Rust slices','Cricket match','The tailor','The revolving door'],
+fresh:['Brass instruments','Mechanical watches','Compilers','Meeting update','Rooftop garden','Python bar chart','Leftover yarn','Canals','Python tuples','Parcel mix-up','Wallpaper','Fresh bread']};
+let key='ess',selected='qs9a-quick';
+const fmt=(n,d=1)=>n.toFixed(d), sum=(xs,f)=>xs.reduce((s,x)=>s+f(x),0),median=xs=>{xs=[...xs].sort((a,b)=>a-b);return (xs[(xs.length-1)>>1]+xs[xs.length>>1])/2};
+function stats(xs){const ms=sum(xs,x=>x.ms),n=sum(xs,x=>x.tokens);return {tps:n*1000/ms,sec:ms/1000,first:median(xs.map(x=>x.first)),n}}
+function choose(set){
+ key=set;
+ const panel=data[key];if(!(selected in panel.series))selected=selected.replace('-quick','');
+ if(!(selected in panel.series))selected='bret';
+ for(const el of $('sets').children)el.setAttribute('aria-pressed',el.dataset.key===key);
+ $('title').textContent=panel.title;
+ $('which').replaceChildren(...panel.items.map((p,i)=>new Option((i+1)+' · '+titles[set][i],i)));
+ $('settings').textContent=key==='fix'?'Greedy · capped at 256 tokens':'Temperature 0.7 · top-p 1';
+ draw();
+}
+function draw(){
+ const panel=data[key], ref=panel.series.bret;
+ const rows=Object.entries(panel.series).map(([id,xs])=>({id,...stats(xs)}));
+ const max=Math.max(...rows.map(r=>r.tps));
+ const head=make('div','r th');
+ for(const label of ['Profile','Tokens/s','Total time','First text','Tokens'])head.append(make('span','',label));
+ $('list').replaceChildren(head);
+ for(const r of rows){
+  const button=make('button','r');button.dataset.active=r.id===selected;button.dataset.quick=r.id.endsWith('-quick');button.dataset.ref=r.id==='bret';
+  button.setAttribute('aria-pressed',r.id===selected);
+  const bar=make('span','bar'),track=make('span','track'),fill=make('i');
+  fill.style.width=100*r.tps/max+'%';track.append(fill);bar.append(track,make('b','',fmt(r.tps)));
+  button.append(make('span','label',names[r.id]),bar,make('span','',fmt(r.sec,2)+' s'),make('span','',Math.round(r.first)+' ms'),make('span','',r.n.toLocaleString('en-GB')));
+  button.onclick=()=>{selected=r.id;draw();$('list').querySelector('[data-active=true]').focus({preventScroll:true})};
+  $('list').append(button);
+ }
+ const alt=panel.series[selected], base=stats(ref),r=stats(alt);
+ const change=100*(1-r.sec/base.sec),won=alt.filter((x,i)=>x.ms<ref[i].ms).length,same=alt.filter((x,i)=>x.reply===ref[i].reply).length;
+ $('delta').textContent=selected==='bret'?'Steady is the reference profile. Choose another profile to see the time difference.':names[selected]+' took '+fmt(Math.abs(change))+'% '+(change>0?'less':'more')+' time overall. It finished sooner on '+won+' of '+alt.length+' prompts. '+(same===0?'Each reply changed.':same===1?'One reply matched exactly.':same+' replies matched exactly.');
+ const quick=selected.endsWith('-quick'),small=selected.includes('4a');
+ $('caution').classList.toggle('active',quick);
+ $('caution').textContent=(small?'Switching to 4B changes the model. ':'')+(quick?'Quick mode relaxes verification. It can introduce mistakes, even when the reply sounds fluent.':key==='fix'?'These are incomplete 256-token prefixes, useful for comparing a fixed amount of work.':'Both the speed of generation and the number of words can change the time to finish.');
+ detail();
+}
+function detail(){
+ const panel=data[key],idx=+$('which').value;
+ $('question').textContent=panel.items[idx];
+ const other=selected==='bret'?(panel.series.qs9a?'qs9a':'bret'):selected;
+ $('pair').replaceChildren();
+ for(const id of ['bret',other]){
+ const x=panel.series[id][idx];const box=make('article',id.includes('quick')?'quick':'');
+ const stats=make('div','stats');for(const text of [fmt(x.ms/1000,3)+' s',x.tokens+' tokens',fmt(1000*x.tokens/x.ms)+' t/s',Math.round(x.first)+' ms to first text'])stats.append(make('span','',text));
+ const reply=make('div','reply');reply.tabIndex=0;
+ if(x.reply.includes(String.fromCharCode(96,96,96))){reply.classList.add('code');reply.textContent=x.reply;}
+ else{x.reply.split(/(\*\*[^*]+\*\*)/g).forEach((part,index)=>reply.append(index%2?make('b','',part.slice(2,-2)):document.createTextNode(part)))}
+ const gap=make('p','small pause','Longest text gap '+fmt(x.gap)+' ms');
+ box.append(make('h3','',names[id]),stats,gap,reply);$('pair').append(box);
+ }
+ const mode=selected==='bret'?'steady':(selected.includes('4a')?'swift4':'swift'),extra=selected.includes('quick')?' --quick':'';
+ const seed={ess:359,fix:2110+idx,joint:92910+idx,fresh:11340+idx}[key];
+ const prompt="'"+panel.items[idx].replaceAll("'","'\\''")+"'";
+ $('run').textContent="cd ~/qwen35\nbash chat9.sh demo "+mode+"\n\n# Second terminal\ncd ~/qwen35\npython3 -SB status9.py demo --memory\nprintf '%s\\n' "+prompt+" | python3 -SB ask9.py demo --gaps"+extra+(key==='fix'?' --temperature 0 --max-tokens 256':'')+(seed!==359?' --seed '+seed:'');
+}
+for(const k of ['ess','joint','fresh','fix']){if(!data[k])continue;const b=make('button','',data[k].title);b.dataset.key=k;b.onclick=()=>choose(k);$('sets').append(b)}
+$('which').onchange=detail;choose('ess');
+</script>
+</html>

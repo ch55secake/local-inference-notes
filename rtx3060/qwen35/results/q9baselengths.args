@@ -1,0 +1,1 @@
+bash measure.sh q9base q9baselengths --mode lengths --rounds 3 

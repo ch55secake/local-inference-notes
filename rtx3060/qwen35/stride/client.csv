@@ -1,0 +1,8 @@
+run,case,option,same,mean_drafts,total_s,passed
+xpatches,generate-1,default,True,4.0,0.70619,True
+xpatches,generate-1,6,True,6.0,0.65312,True
+xpatches,generate-1,8,True,8.0,0.65586,True
+xstories,fiction-1,2,True,2.0,1.38043,
+xnew,dataset-3,auto,True,7.42029,1.28526,True
+xpatches,generate-1,4,True,4.0,0.70019,True
+xpatches,generate-1,default,True,4.0,0.70163,True

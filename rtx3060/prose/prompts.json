@@ -1,0 +1,42 @@
+{
+  "texts": [
+    "Text my friend to say the train is running late and I'll get to the cafe about ten past seven. Keep it casual and give me just the message.",
+    "My flatmate left me a slice of homemade cheesecake. Write a warm one-sentence thank you I can send them.",
+    "Write a quick message to my five-a-side team. The game has moved from Wednesday to Thursday, same pitch and time. Ask who can still make it. Only the message, please.",
+    "Help me politely turn down a birthday dinner on Saturday. I'm visiting my parents then, but I'd love to get coffee next week. Keep it to two short sentences.",
+    "My friend just said 'I got the job!!' Give me a short, excited reply that sounds like a real person. Just the reply.",
+    "Write a brief message to the group chat asking if anyone left a green water bottle in my car after our hike. Mention I can bring it to lunch tomorrow."
+  ],
+  "email": [
+    "Draft an email to Robin asking to move our Tuesday 10 am meeting to Wednesday afternoon. I have a workshop that morning. Keep it friendly and offer an alternative if Wednesday is full. Sign it Alex.",
+    "Write a short email to a customer whose blue backpack is delayed by two days. Apologise, say the new delivery date is Friday, and offer to send the tracking link. Do not invent a tracking number.",
+    "Write a warm thank-you email to a colleague who covered my shift on short notice. Mention that it let me attend my sister's graduation and offer to return the favour.",
+    "Write an email to the community centre asking whether a room is available for a book club of 12 people on the first Thursday evening of every month. Ask about fees and step-free access.",
+    "Send me a draft for an internal Monday update. We finished the first round of interviews, two candidates are coming back on Friday and we need feedback from the panel by noon Thursday. Keep it under 100 words.",
+    "Write a short but firm follow-up to a supplier who promised a revised quote last week. Ask for a confirmed delivery date and a breakdown of shipping charges. I need an answer by 3 pm tomorrow."
+  ],
+  "chat": [
+    "How come the moon is sometimes visible in the daytime?",
+    "I've got a free afternoon, it's raining and I don't want to spend much. What are a few fun things I could do?",
+    "What's the difference between a latte and a flat white? Give me the short version.",
+    [
+      "I'm trying to read a little more after work.",
+      "What usually gets in the way?",
+      "Mostly my phone. What's a realistic way to start tonight without making it a big project?"
+    ],
+    [
+      "I'm planning a small picnic for four people.",
+      "What sort of food do you like, and will you have a cooler?",
+      "Vegetarian, no cooler, and no cutlery. Can you suggest a simple menu?"
+    ],
+    "Why do people say a song is stuck in their head? Is there a name for that?"
+  ],
+  "long": [
+    "Explain why sunsets can turn orange and pink to a curious twelve-year-old. Give two or three clear paragraphs and a simple everyday analogy.",
+    "Write a 140-word welcome note for a neighbourhood newsletter. It is the start of spring, a tool library is opening in May and volunteers are needed for a park clean-up on Saturday. Use a relaxed, friendly voice.",
+    "Write a short story of around 150 words about a lost umbrella that turns up somewhere surprising. No title, just the story.",
+    "Explain the difference between weather and climate in about 150 words. Use one memorable example and no bullet points.",
+    "Draft a two-paragraph message to a team about moving away from unnecessary meetings. Suggest an experiment for the next two weeks, explain how to handle urgent decisions, and invite concerns. Aim for about 130 words.",
+    "Write about 150 words introducing a small photography exhibition about empty train stations at dawn. Give it an observant, understated tone, without naming any real photographers."
+  ]
+}

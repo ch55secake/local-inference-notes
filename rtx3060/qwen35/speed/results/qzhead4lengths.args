@@ -1,0 +1,1 @@
+bash measure.sh qzhead4 qzhead4lengths --mode lengths --rounds 3 

@@ -1,0 +1,7 @@
+first,second,suite,case,input,first_tokens,second_tokens,first_ms,second_ms,speedup,same_text,same_python_ast,first_decode,second_decode,first_cached,second_cached
+holdplain,holdnativeb,transfer,1,334,294,294,3046.117,359.26,8.4789,True,True,100.585,1237.357,,
+holdplain,holdnativeb,transfer,2,462,420,420,4392.251,430.074,10.2128,True,True,99.072,1601.801,,
+holdplain,holdnativeb,transfer,3,528,485,485,5131.999,504.112,10.1803,True,True,97.867,1542.392,,
+holdplain,holdnativeb,transfer,4,526,473,473,5017.414,468.928,10.6998,True,True,97.755,1667.299,,
+holdplain,holdnativeb,transfer,5,449,413,413,4345.915,490.073,8.8679,True,True,98.585,1263.776,,
+holdplain,holdnativeb,transfer,6,203,155,155,1589.738,284.923,5.5795,True,True,102.212,774.642,,

@@ -1,0 +1,74 @@
+[
+  [
+    "essay",
+    "Write me a short essay about the invention of the bicycle"
+  ],
+  [
+    "essay",
+    "Write me a short essay about glass"
+  ],
+  [
+    "essay",
+    "Write me a short essay about the history of libraries"
+  ],
+  [
+    "message",
+    "Send Rory a short text to say the parcel is behind the flowerpot. Nothing else please."
+  ],
+  [
+    "message",
+    "I accidentally took my friend's light blue scarf after dinner. Write a casual apology and ask when I can return it."
+  ],
+  [
+    "message",
+    "Tell the team that practice starts an hour late tomorrow because the hall is booked. Short message only."
+  ],
+  [
+    "email",
+    "Draft a three-sentence email to a client confirming the demo is on Thursday at 3 pm, and ask if we should invite anyone else."
+  ],
+  [
+    "email",
+    "In about 100 words, invite everyone on my street to help plant bulbs on Saturday morning. Meet at the park gate at 10. They can borrow tools."
+  ],
+  [
+    "email",
+    "Write me a brief, warm thank-you email to my neighbour Theo for watering the garden while we were away. Sign it Robin."
+  ],
+  [
+    "conversation",
+    "Why does my phone sometimes say it's charging slowly? Explain the common reasons in a short paragraph."
+  ],
+  [
+    "conversation",
+    "What’s the difference between a street, a road, and an avenue? Keep the answer under 150 words."
+  ],
+  [
+    "conversation",
+    "Explain why it gets quiet outside when it snows. Two paragraphs please."
+  ],
+  [
+    "code",
+    "Write a short Python function to transpose a rectangular list of lists. Include an example. Code only."
+  ],
+  [
+    "code",
+    "Write a TypeScript function that groups a list of events by their ISO date string. Include one example of the result."
+  ],
+  [
+    "code",
+    "Explain the difference between a Rust slice and a Vec using one small example. Keep it to 120 words plus code."
+  ],
+  [
+    "story",
+    "Write a 150-word ghost story set at a village cricket match. There is only one spectator."
+  ],
+  [
+    "story",
+    "Write the opening two paragraphs of a story about a tailor with a secret. Describe the shop from the point of view of a new customer."
+  ],
+  [
+    "story",
+    "Write a short, funny account of a cat trying to use a revolving door. Give it a title and two paragraphs."
+  ]
+]

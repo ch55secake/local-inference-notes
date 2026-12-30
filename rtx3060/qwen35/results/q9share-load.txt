@@ -1,0 +1,8 @@
+Shared MTP verified both target layers by identity. Avoided 4068474880 temporary bytes.
+(EngineCore pid=2247482) INFO 12-29 16:57:10 [model_runner.py:472] Model loading took 7.66 GiB memory and 189.579282 seconds
+(EngineCore pid=2247482) INFO 12-29 16:57:59 [gpu_worker.py:905] Available KV cache memory: 1.52 GiB
+(EngineCore pid=2247482) INFO 12-29 16:59:35 [core.py:440] init engine (profile, create kv cache, warmup model) took 144.33 s
+a19f73b7d410fefdcbe1d0155ac1d97ae071fdcb5ddb048826adb452306955e7  shared_mtp.py
+5a7760bac92be71e6077d3bbafd6fb2e96c75e1c0a698a2b6b79a0a33a1751d5  .venv/lib/python3.12/site-packages/vllm/models/qwen3_5/nvidia/mtp.py
+f622a9b19e787065cb16ca91e375c0f7f8187721f33dd0ecf58cd20657f7737c  .venv/lib/python3.12/site-packages/vllm/v1/worker/gpu/spec_decode/mtp/speculator.py
+906dc2e7654a997e53badf6d304356fc12f1a10082db6d8893ee5ac007b56de0  .venv/lib/python3.12/site-packages/vllm/v1/worker/gpu/spec_decode/eagle/utils.py

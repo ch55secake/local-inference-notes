@@ -1,0 +1,1 @@
+GPU and CPU agreed on all 96 synthetic draft rows, including reordered and inactive slots.

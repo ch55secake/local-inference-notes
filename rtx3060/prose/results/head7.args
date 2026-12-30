@@ -1,0 +1,1 @@
+bash prose.sh msgprojection head7 --temperature 0.7 --seed 359 --limit 1536 

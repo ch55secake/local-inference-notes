@@ -1,0 +1,5 @@
+run,workload,n,stopped,median_prompt_tokens,median_prefill_ms,median_queue_ms,median_visible_ms,median_elapsed_ms,median_words,total_words,output_tokens,request_seconds,words_per_s,output_tps_including_wait,median_decode_tps,prefill_tps,pooled_decode_tps,tokens_per_stream_step,ms_per_stream_step,note
+qzhead8,new,12,12,41.0,48.737,0.035,55.23,906.735,79.5,1540,2121,20.5534,74.93,103.19,114.223,810.16,106.543,2.556,23.994,
+qzhead4,new,12,12,41.0,87.817,0.09,98.46,978.868,75.5,1499,2124,19.715,76.03,107.74,118.408,593.89,112.985,2.523,22.333,
+qzret,new,12,12,41.0,51.816,0.071,152.086,2933.041,79.0,1515,2084,79.1842,19.13,26.32,47.25,715.47,31.924,2.555,80.031,High host pressure
+qzbest,new,12,12,41.0,84.891,0.083,116.118,1268.022,79.5,1544,2126,44.8599,34.42,47.39,83.632,552.66,53.662,4.546,84.719,High host pressure

@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Qwen3.5-9B | Single-user streams</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#162e33;--gray:#4c6264;--paper:#f5f5ef;--hair:#d5ddd6;--a:#116a65;--b:#ab4623}
+body{margin:0;color:var(--ink);background:var(--paper);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1230px;margin:auto;padding:clamp(15px,3.4vw,52px)}
+h1{font:normal clamp(32px,4vw,53px)/1.09 Georgia,serif;letter-spacing:-.03em;margin:7px 0}
+header,nav,.line{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.kicker,b,dt{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase}
+.kicker,b{color:var(--a)}
+p{margin:7px 0}
+.note,footer,small{font-size:13px;color:var(--gray)}
+details{font-size:14px;color:var(--gray);margin:11px 0 0}
+summary{cursor:pointer;font-weight:600;color:var(--a)}
+table{width:100%;margin-top:10px;border-collapse:collapse;background:#fff;font-variant-numeric:tabular-nums}
+th,td{padding:7px 10px;border-bottom:1px solid var(--hair);text-align:right}
+th:first-child{font-weight:500;text-align:left}
+nav{margin-top:24px;border-block:1px solid var(--hair);padding:14px 0;justify-content:flex-start}
+.controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+select,button{font:inherit;background:white;color:var(--ink);border:1px solid #b6c7c3;border-radius:6px;min-height:40px;padding:6px 11px;cursor:pointer;max-width:100%}
+button:hover,select:hover{border-color:var(--a)}
+button:disabled{opacity:.45}
+:focus-visible{outline:3px solid #217870;outline-offset:2px}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.profile,.reply{background:#fff;padding:16px 19px;border-radius:8px;border:1px solid var(--hair);border-top:3px solid var(--color);min-width:0}
+.pair>:first-child{--color:var(--a)}
+.pair>:last-child{--color:var(--b)}
+.profile select{width:100%;font-weight:550;font-size:14px}
+.badge{font:600 13px/1.6 ui-monospace,monospace;color:var(--color);margin-bottom:6px}
+.measures{display:flex;gap:10px 20px;flex-wrap:wrap;padding:12px 0 2px}
+dl,dd{margin:0}
+dt{color:var(--gray);text-transform:none;font:normal 12px/1.4 system-ui,sans-serif;letter-spacing:0}
+dd{font-size:21px;font-weight:600;font-variant-numeric:tabular-nums}
+#prompt{white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;margin:15px 0 18px}
+#chart{position:relative;margin:16px 0 8px}
+svg{display:block;width:100%;overflow:visible;font:12px ui-monospace,monospace}
+.grid{stroke:#cad6d0;stroke-width:1}
+.axis{fill:#4b6663}
+.plot{fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:2.25}
+.result{margin:14px 0;font-weight:550}
+.reply pre{white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.55 system-ui,sans-serif;margin:15px 0 0}
+footer{border-top:1px solid var(--hair);padding-top:14px;margin-top:24px}
+.a{color:var(--a)}.b{color:var(--b)}
+@media(max-width:710px){.pair{grid-template-columns:100%;gap:11px}.profile,.reply{padding:12px}.measures{gap:7px 14px}dd{font-size:18px}nav{gap:8px}.controls{max-width:100%}}
+</style>
+<main>
+  <header><div><div class="kicker">Rake / RTX 3060 · 12 GiB</div><h1>Qwen3.5-9B in a single chat</h1></div>
+  <small>vLLM 0.36.0 · 4,096 tokens · thinking off</small></header>
+  <p class="note">The cards summarize 24 warm English messages. The chart and replies below show one request from each run. Select another pair to compare.</p>
+  <div class="pair" style="margin-top:18px">
+    <section class="profile"><div class="badge">A / <span id="aid"></span></div><select id="a" aria-label="Run A"></select><div id="as" class="measures"></div></section>
+    <section class="profile"><div class="badge">B / <span id="bid"></span></div><select id="b" aria-label="Run B"></select><div id="bs" class="measures"></div></section>
+  </div>
+  <p class="note" id="warning"></p>
+  <details><summary>Memory, longer inputs and pooled speed</summary>
+    <table>
+      <thead><tr><th scope="col">Measurement</th><th scope="col" id="colA" class="a">A</th><th scope="col" id="colB" class="b">B</th></tr></thead>
+      <tbody id="detail"></tbody>
+    </table>
+    <p class="note">GiB values come from the engine for model allocation and the device for peaks and free memory. A dash means no length sweep was recorded. The driver reserves part of the 12 GiB. Pooled speed gives longer replies more weight.</p>
+  </details>
+  <nav>
+    <select id="group" aria-label="Test set">
+      <option value="messages">24 messages · 0.7</option>
+      <option value="greedy">6 short texts · greedy</option>
+      <option value="outside">8 copy tests · greedy</option>
+      <option value="holdout">12 fresh prompts · 0.7</option>
+    </select>
+    <div class="controls"><button id="back" aria-label="Previous prompt">←</button><select id="question" aria-label="Prompt"></select><button id="next" aria-label="Next prompt">→</button></div>
+    <small id="position"></small>
+  </nav>
+  <div id="prompt"></div>
+  <div class="line"><b>Output tokens delivered</b><span><strong class="a">A · solid</strong> &nbsp; <strong class="b">B · dashed</strong></span></div>
+  <div id="chart"></div>
+  <div class="result" id="comparison" aria-live="polite"></div>
+  <div class="pair">
+    <article class="reply"><div class="badge" id="alabel"></div><div class="note" id="atime"></div><pre id="atext"></pre></article>
+    <article class="reply"><div class="badge" id="blabel"></div><div class="note" id="btime"></div><pre id="btext"></pre></article>
+  </div>
+  <footer>Timings start when the client sends the request. Each step in the chart corresponds to a streamed token count. Decode speed excludes the first event. Peak GiB includes startup and any additional tests recorded for that run. Chat GiB covers the 24-message trial alone. The 8-bit and 4-bit output options change the main model's precision. All runs use the same underlying AWQ weights on disk. These are synthetic examples. Equal seeds do not ensure identical sampled replies.</footer>
+</main>
+<script type="application/json" id="traces">__DATA__</script>
+<script>
+'use strict';
+const get=id=>document.getElementById(id), {prompts,runs}=JSON.parse(get('traces').textContent);
+const num=(v,n=1)=>Number(v).toFixed(n), seconds=m=>num(m/1000,3)+' s';
+const put=(id,v)=>get(id).textContent=v;
+let current=[];
+function opts(el,items,selected){
+  el.replaceChildren(...items.map(([k,v])=>new Option(v,k)));
+  if(items.some(([k])=>k===selected)) el.value=selected;
+}
+function prepare(reset){
+  const kind=get('group').value;
+  const choices=Object.entries(runs).filter(([k,v])=>v[kind]).map(([k,v])=>[k,v.name+'  /  '+k]);
+  for(const key of ['a','b']){
+    const prev=get(key).value||(key==='a'?'qzref':'qzhead8');
+    const fallback=key==='a'?(choices.find(([k])=>k==='qzret')||choices[0]):choices[choices.length-1];
+    opts(get(key),choices,choices.some(([k])=>k===prev)?prev:fallback[0]);
+  }
+  if(choices.length>1 && get('a').value===get('b').value)get('a').value=choices.find(([k])=>k!==get('b').value)[0];
+  opts(get('question'),prompts[kind].map((p,i)=>[String(i),p.name]),reset?'0':get('question').value);
+  show();
+}
+function metric(name,value){
+  const d=document.createElement('dl'),t=document.createElement('dt'),v=document.createElement('dd');
+  t.textContent=name;v.textContent=value;d.append(t,v);return d;
+}
+function table(){
+  const ids=[get('a').value,get('b').value], data=ids.map(id=>runs[id].summary);
+  put('colA','A · '+ids[0]); put('colB','B · '+ids[1]);
+  const readings=[
+    ['Model allocation','model_gib',1,2,'GiB'],
+    ['Launch to chat sampler','launch_to_chat_sampler_s',1,1,'s'],
+    ['Startup peak','startup_peak_mib',1024,2,'GiB'],
+    ['Message peak','chat_peak_mib',1024,2,'GiB'],
+    ['Length sweep peak','sweep_peak_mib',1024,2,'GiB'],
+    ['Minimum free','min_free_mib',1024,2,'GiB'],
+    ['Peak temperature','peak_temp_c',1,1,'°C'],
+    ['Median message prefill','median_prefill_ms',1,1,'ms'],
+    ['4,000-token prefill','long_prefill_ms',1000,2,'s'],
+    ['Pooled streaming','pooled_decode_tps',1,1,'tok/s'],
+  ];
+  get('detail').replaceChildren(...readings.map(([name,k,unit,d,suffix])=>{
+    const tr=document.createElement('tr'),head=document.createElement('th');
+    head.scope='row';head.textContent=name;tr.append(head);
+    for(const r of data){
+      const td=document.createElement('td');
+      td.textContent=r[k]?num(Number(r[k])/unit,d)+' '+suffix:'—';
+      tr.append(td);
+    }
+    return tr;
+  }));
+}
+function show(){
+  const kind=get('group').value,i=Number(get('question').value),items=prompts[kind];
+  put('position',(i+1)+' of '+items.length);
+  put('prompt',items[i].text);
+  let changed=false;
+  current=['a','b'].map(key=>{
+    const tag=get(key).value,run=runs[tag],r=run[kind][i],s=run.summary;
+    put(key+'id',tag);
+    get(key+'s').replaceChildren(
+      metric('Median tokens/s',num(s.median_decode_tps)),
+      metric('First text',num(s.median_visible_ms,0)+' ms'),
+      metric('Chat GiB',num(s.chat_peak_mib/1024,2)),
+      metric('Peak GiB',num(s.whole_run_peak_mib/1024,2)));
+    if(s.main_head_bits!=='16')changed=true;
+    put(key+'label',key.toUpperCase()+' / '+tag+' · '+r.generated+' tokens · '+seconds(r.e2e_ms));
+    put(key+'time',num(r.decode_tps)+' tokens/s · '+num(r.visible_ms,0)+' ms to first text'+(r.prefill_ms==null?'':' · '+num(r.prefill_ms,0)+' ms prefill')+' · '+r.finish);
+    put(key+'text',r.reply); return r;
+  });
+  let note=changed?'This pair includes an experimental change to the main output layer. The final token probabilities can differ.':'Both main output layers retain the original precision.';
+  if([get('a').value,get('b').value].some(id=>['qzret','qzbest'].includes(id)))note+=' The repeats overlapped heavy host activity. Long stalls affect elapsed time and pooled speed.';
+  put('warning',note);
+  const [l,r]=current;
+  let outcome=l.reply===r.reply?'Identical text. ':'Different text. ';
+  const gap=l.e2e_ms-r.e2e_ms;
+  outcome+=Math.abs(gap)<.5?'Times agree within a millisecond.':(gap>0?'B':'A')+' finished '+seconds(Math.abs(gap))+' earlier.';
+  put('comparison',outcome);
+  table(); draw();
+}
+function draw(){
+  const el=get('chart'),w=Math.max(240,el.clientWidth),h=205,left=45,right=w-18,top=10,bottom=h-29;
+  const maxT=Math.max(...current.map(c=>c.e2e_ms)),maxN=Math.max(...current.map(c=>c.generated));
+  const x=t=>left+(right-left)*t/maxT,y=n=>bottom-(bottom-top)*n/maxN;
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 '+w+' '+h);svg.setAttribute('role','img');
+  svg.setAttribute('aria-label','Cumulative output tokens against seconds since the request started');
+  const item=(name,attrs,txt)=>{
+    const e=document.createElementNS(svg.namespaceURI,name);
+    for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);
+    if(txt!=null)e.textContent=txt;svg.append(e);
+  };
+  for(let k=0;k<=4;k++){
+    const tick=Math.round(maxN*k/4);
+    item('line',{x1:left,x2:right,y1:y(tick),y2:y(tick),class:'grid'});
+    item('text',{x:left-8,y:y(tick)+4,'text-anchor':'end',class:'axis'},tick);
+  }
+  const n=w<480?3:6;
+  for(let k=0;k<=n;k++){
+    const t=maxT*k/n;
+    item('text',{x:x(t),y:h-6,'text-anchor':k===n?'end':'middle',class:'axis'},num(t/1000,maxT<2000?2:1)+'s');
+  }
+  current.forEach((r,i)=>{
+    let d='M'+left+' '+bottom;
+    for(const [t,count] of r.chunks)d+='H'+num(x(t),2)+'V'+num(y(count),2);
+    d+='H'+num(x(r.e2e_ms),2);
+    const color=i?'#ab4623':'#116a65';
+    item('path',{d,class:'plot',stroke:color,'stroke-dasharray':i?'7 4':'none'});
+    item('circle',{cx:x(r.e2e_ms),cy:y(r.generated),r:4,fill:color});
+  });
+  el.replaceChildren(svg);
+}
+function move(step){const q=get('question');q.selectedIndex=(q.selectedIndex+step+q.length)%q.length;show()}
+get('group').onchange=()=>prepare(true);
+for(const key of ['a','b','question'])get(key).onchange=show;
+get('back').onclick=()=>move(-1);get('next').onclick=()=>move(1);
+window.addEventListener('keydown',e=>{
+  if(e.target.tagName==='SELECT'||e.metaKey||e.altKey||e.ctrlKey)return;
+  if(e.key==='ArrowLeft')move(-1);if(e.key==='ArrowRight')move(1);
+});
+window.addEventListener('resize',draw);prepare(true);
+</script>
+</html>

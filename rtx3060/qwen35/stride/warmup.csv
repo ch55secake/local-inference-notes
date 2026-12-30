@@ -1,0 +1,17 @@
+server,mode,first_ms,elapsed_ms,tokens
+look,normal,13467.715,13525.124,12
+look,quick,1867.195,1918.246,12
+look,greedy,205.908,243.278,12
+look,write,169.084,230.822,12
+look,draft,46.83,116.351,12
+look,raw,296.192,345.802,12
+look,normal-one,44.156,124.941,12
+look,quick-one,54.503,97.061,12
+large,normal,725.653,779.063,12
+large,quick,819.256,877.471,12
+large,greedy,194.698,234.635,12
+large,write,66.353,131.009,12
+large,draft,70.632,136.374,12
+large,raw,76.142,132.879,12
+large,normal-one,59.206,136.095,12
+large,quick-one,57.458,101.814,12

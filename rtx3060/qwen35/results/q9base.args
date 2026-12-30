@@ -1,0 +1,1 @@
+bash measure.sh q9base q9base --mode chat --rounds 3 

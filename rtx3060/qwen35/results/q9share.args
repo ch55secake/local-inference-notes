@@ -1,0 +1,1 @@
+bash measure.sh q9share q9share --mode chat --rounds 3 

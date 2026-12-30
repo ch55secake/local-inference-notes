@@ -1,0 +1,20 @@
+server,client,row,flags,init_ms,first_wall_ms,first_http_ms,wall_s,http_s,tokens
+wx,wall,1,--quick,,87.179,46,2.53179,2.479,487
+wx,wall,2,normal,,74.772,34,2.45265,2.404,410
+wx,wall,3,--quick --raw,,83.099,39,1.72992,1.678,386
+wx,wall,4,normal,,80.886,37,2.46035,2.407,410
+wx,wall,5,--quick,,81.198,40,2.52606,2.477,487
+wz,wall,1,--quick,,76.61,36,2.24292,2.191,474
+wz,wall,2,normal,,75.16,35,2.58494,2.533,495
+wz,wall,3,--quick --raw,,76.38,35,2.37142,2.319,565
+wz,wall,4,normal,,74.921,34,2.58593,2.533,495
+wz,wall,5,--quick,,77.036,35,2.24415,2.191,474
+wz,interactive,1,--quick,41.33,36.318,35,2.18979,2.188,474
+wz,interactive,2,--quick,41.33,35.766,35,2.19144,2.191,474
+wz,interactive,3,--quick,41.33,34.966,34,2.19377,2.193,474
+wz,interactive,4,normal,45.12,50.233,49,2.5498,2.548,495
+wz,interactive,5,normal,45.12,58.551,58,2.55669,2.556,495
+wz,interactive,6,normal,45.12,50.451,50,2.54808,2.547,495
+wz,interactive,7,--quick --raw,40.95,121.121,120,2.40699,2.406,565
+wz,interactive,8,--quick --raw,40.95,42.562,42,2.32782,2.327,565
+wz,interactive,9,--quick --raw,40.95,35.815,35,2.32284,2.322,565

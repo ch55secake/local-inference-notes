@@ -1,0 +1,1 @@
+bash prose.sh msgplain plain0b --temperature 0 --limit 1536 --seed 359 

@@ -1,0 +1,13 @@
+first,second,suite,case,input,first_tokens,second_tokens,first_ms,second_ms,speedup,same_text,same_python_ast,first_decode,second_decode,first_cached,second_cached
+ng31,gap31b,edits,1,127,80,80,125.761,131.696,0.9549,True,True,1072.552,1017.768,,
+ng31,gap31b,edits,2,116,75,75,149.332,134.22,1.1126,True,True,832.843,1002.829,,
+ng31,gap31b,edits,3,126,85,85,266.265,293.938,0.9059,True,True,405.198,354.056,,
+ng31,gap31b,edits,4,120,73,73,135.434,104.971,1.2902,True,True,970.381,1621.152,,
+ng31,gap31b,edits,5,129,84,84,125.567,109.808,1.1435,True,True,1399.448,1874.794,,
+ng31,gap31b,edits,6,124,80,80,132.656,117.903,1.1251,True,True,1065.062,1339.334,,
+ng31,gap31b,fresh,1,365,327,327,460.797,411.02,1.1211,True,True,981.992,1150.304,,
+ng31,gap31b,fresh,2,242,199,199,423.707,280.506,1.5105,True,True,609.296,1077.121,,
+ng31,gap31b,fresh,3,187,143,143,214.526,212.235,1.0108,True,True,1040.344,1044.742,,
+ng31,gap31b,fresh,4,402,353,353,457.509,507.485,0.9015,True,True,1142.633,1465.749,,
+ng31,gap31b,fresh,5,311,268,268,325.433,321.728,1.0115,True,True,1305.887,1317.11,,
+ng31,gap31b,fresh,6,549,509,509,714.307,522.404,1.3673,True,True,975.452,1527.25,,

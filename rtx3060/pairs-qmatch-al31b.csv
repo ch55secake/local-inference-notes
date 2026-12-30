@@ -1,0 +1,13 @@
+first,second,suite,case,input,first_tokens,second_tokens,first_ms,second_ms,speedup,same_text,same_python_ast,first_decode,second_decode,first_cached,second_cached
+qmatch,al31b,edits,1,127,80,80,820.803,129.593,6.3337,True,True,103.528,1052.651,,
+qmatch,al31b,edits,2,116,75,75,771.273,167.112,4.6153,True,True,103.426,722.565,,
+qmatch,al31b,edits,3,126,85,85,869.547,385.721,2.2543,True,True,103.428,256.657,,
+qmatch,al31b,edits,4,120,73,73,753.131,110.101,6.8404,True,True,103.517,1597.496,,
+qmatch,al31b,edits,5,129,84,84,864.804,112.872,7.6618,True,True,103.4,1863.249,,
+qmatch,al31b,edits,6,124,80,80,821.677,122.187,6.7247,True,True,103.321,1289.073,,
+qmatch,al31b,fresh,1,365,327,327,3382.845,496.96,6.8071,True,True,100.252,900.887,,
+qmatch,al31b,fresh,2,242,199,199,2031.311,286.531,7.0893,True,True,102.274,1077.684,,
+qmatch,al31b,fresh,3,187,143,143,1453.851,201.755,7.206,True,True,103.033,1187.717,,
+qmatch,al31b,fresh,4,402,353,353,3672.42,394.565,9.3075,True,True,99.786,1454.111,,
+qmatch,al31b,fresh,5,311,268,268,2764.224,328.041,8.4265,True,True,100.791,1305.37,,
+qmatch,al31b,fresh,6,549,509,509,5373.849,534.819,10.048,True,True,98.018,1510.621,,

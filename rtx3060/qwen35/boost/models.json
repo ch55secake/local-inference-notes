@@ -1,0 +1,4 @@
+{
+  "q35-4b": ["cyankiwi/Qwen3.5-4B-AWQ-4bit", "d3e78b50c727b1f34802f440ca84b25781625352"],
+  "q35-9b": ["cyankiwi/Qwen3.5-9B-AWQ-4bit", "e4d2d39cede8c5d1716d824cd843e2889c648083"]
+}

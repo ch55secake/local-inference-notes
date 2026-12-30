@@ -1,0 +1,4 @@
+Qwen3.5-9B on swift. Request --quick for relaxed verification.
+Host RAM 0.57 GiB including file cache, soft limit 6 GiB, swap disabled (0.0 MiB used).
+Server scope I/O stalls since launch 225.26 s, 10-second average 82.8%.
+wy is loading.

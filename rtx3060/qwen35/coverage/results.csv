@@ -1,0 +1,8 @@
+workload,replies,temperature,hit_cap,reported_output_tokens,retokenized_text,rake_missing,hyperqwen_missing,rake_coverage_pct,hyperqwen_coverage_pct,more_covered_replies,tied,fewer_covered_replies
+"Everyday, mixed",30,0.7,0,7909,7878,342,165,95.659,97.906,13,9,8
+"Everyday, excluding code",25,0.7,0,5640,5614,98,109,98.254,98.058,8,9,8
+Cheese essays,5,0.7,4,6639,6638,134,164,97.981,97.529,0,0,5
+Code generation,12,0,1,6473,6461,654,199,89.878,96.92,12,0,0
+Stories,12,0,0,3311,3299,49,34,98.515,98.969,6,2,4
+Python edits,24,0,0,5565,5541,676,259,87.8,95.326,24,0,0
+"Additional Python edits, instruction last",24,0,0,6121,6097,722,222,88.158,96.359,24,0,0

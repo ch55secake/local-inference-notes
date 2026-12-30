@@ -1,0 +1,158 @@
+[
+  [
+    "generate",
+    "Make the ordinal in each yielded record one-based by adding 1 to idx.",
+    "def generate(name, widths, repeats, limit, greedy):\n    candidates = list(deck(name))\n    orderset = orders(widths)\n    for rep in range(repeats):\n        for i, (case, prompt, seed, cap, expected) in enumerate(candidates):\n            order = orderset[(i + rep * len(orderset) // 2) % len(orderset)]\n            for idx, k in enumerate(order):\n                yield {\n                    \"suite\": name,\n                    \"case\": case,\n                    \"rep\": rep,\n                    \"k\": k,\n                    \"ordinal\": idx,\n                    \"text\": prompt,\n                    \"temperature\": 0 if greedy else 0.7,\n                    \"seed\": seed,\n                    \"cap\": limit or cap,\n                    \"expected\": expected,\n                }",
+    [
+      [
+        "\"ordinal\": idx,",
+        "\"ordinal\": idx + 1,"
+      ]
+    ]
+  ],
+  [
+    "measure",
+    "In the tag f-string change only the final prefix from -k to -w, preserving the braces and variable name.",
+    "def measure(host, item):\n    k = item[\"k\"]\n    tag = f\"{item['suite']}-{item['case']}-{item['rep']}-k{k}\"\n    opt = {\"vllm_xargs\": {\"rake_steps\": k}} if k else None\n    row = take(\n        host,\n        tag,\n        item[\"text\"],\n        item[\"temperature\"],\n        item[\"seed\"],\n        item[\"cap\"],\n        False,\n        opt,\n    )\n    ct = row[\"counts\"]\n    drafts = ct.get(\"drafts\", 0)\n    if not row[\"isolated\"] or row[\"quick\"] or row[\"cached\"]:\n        raise ValueError(\"This was not an isolated, uncached, normal-mode request.\")\n    if (\n        ct[\"draft_tokens\"] != (k or 4) * drafts\n        or ct.get(\"verified_tokens\") != ct[\"draft_tokens\"]\n    ):\n        raise ValueError(f\"Inconsistent draft counters for k={k}: {ct}\")\n    row.update(\n        {a: item[a] for a in (\"suite\", \"case\", \"rep\", \"ordinal\", \"k\", \"expected\")}\n    )\n    row[\"dup12\"], row[\"max_copy\"] = repeated(row[\"reply\"])\n    row[\"max_gap_ms\"] = round(\n        max(\n            (b - a for a, b in itertools.pairwise(row[\"visible_chunks_ms\"])), default=0\n        ),\n        4,\n    )\n    if item[\"expected\"] is not None:\n        row[\"correct\"] = row[\"finish\"] == \"stop\" and check(\n            row[\"reply\"], item[\"expected\"]\n        )\n    return row",
+    [
+      [
+        "-k{k}\"",
+        "-w{k}\""
+      ]
+    ]
+  ],
+  [
+    "compact",
+    "Add the entry \"words\": r[\"words\"], immediately after the entry for n.",
+    "def compact(r):\n    return {\n        \"answer\": r[\"reply\"],\n        \"n\": r[\"generated\"],\n        \"ms\": round(r[\"e2e_ms\"], 2),\n        \"first\": round(r[\"visible_ms\"], 2),\n        \"peak\": round(r[\"max_gap_ms\"], 2),\n        \"done\": r[\"finish\"] == \"stop\",\n        \"right\": r.get(\"correct\"),\n        \"prefill\": round(1000 * r[\"counts\"][\"request_prefill_time_seconds_sum\"], 3),\n        \"token\": round(r[\"first_token_ms\"], 2),\n    }",
+    [
+      [
+        "        \"n\": r[\"generated\"],",
+        "        \"n\": r[\"generated\"],\n        \"words\": r[\"words\"],"
+      ]
+    ]
+  ],
+  [
+    "group_pairs",
+    "Extend the tuple of fields to compare by appending \"quick\" after \"expected\".",
+    "def group_pairs(rows):\n    groups = defaultdict(dict)\n    for r in rows:\n        key = (r[\"suite\"], r[\"case\"], r[\"rep\"], r[\"temperature\"])\n        pair = groups[key]\n        if r[\"k\"] in pair:\n            raise ValueError(\"Duplicate arm\")\n        if pair:\n            old = next(iter(pair.values()))\n            for field in (\"prompt\", \"seed\", \"input_tokens\", \"limit\", \"expected\"):\n                if old[field] != r[field]:\n                    raise ValueError(\"Mismatched condition \" + field)\n        pair[r[\"k\"]] = r\n    widths = {tuple(sorted(p)) for p in groups.values()}\n    if len(widths) != 1:\n        raise ValueError(\"Missing or inconsistent arm\")\n    return list(groups.values())",
+    [
+      [
+        "\"limit\", \"expected\")",
+        "\"limit\", \"expected\", \"quick\")"
+      ]
+    ]
+  ],
+  [
+    "paired_gain",
+    "Set the default number of draws to 2000 and change the seed passed to Random to 8102.",
+    "def paired_gain(a, b, draws=5000):\n    # Resample prompts, keeping all repetitions of the same prompt together.\n    grouped = defaultdict(lambda: [0, 0, 0, 0])\n    for x, y in zip(a, b, strict=True):\n        if x[\"case\"] != y[\"case\"] or x[\"rep\"] != y[\"rep\"]:\n            raise ValueError(\"Order mismatch\")\n        v = grouped[x[\"case\"]]\n        v[0] += x[\"generated\"]\n        v[1] += x[\"e2e_ms\"]\n        v[2] += y[\"generated\"]\n        v[3] += y[\"e2e_ms\"]\n\n    def gain(blocks):\n        ta, sa, tb, sb = map(sum, zip(*blocks))\n        return 100 * (tb * sa / (ta * sb) - 1)\n\n    v = list(grouped.values())\n    obs = gain(v)\n    if len(v) < 4:\n        return obs, None, None\n    rng = Random(2425)\n    g = sorted(gain(rng.choices(v, k=len(v))) for _ in range(draws))\n    return obs, g[int(draws * 0.025)], g[int(draws * 0.975)]",
+    [
+      [
+        "draws=5000",
+        "draws=2000"
+      ],
+      [
+        "Random(2425)",
+        "Random(8102)"
+      ]
+    ]
+  ],
+  [
+    "measure",
+    "Change only the name of the output field \"cases\" to \"requests\" and the output field \"steps\" to \"rounds\".",
+    "def measure(rows):\n    steps = sum(r[\"counts\"][\"drafts\"] for r in rows)\n    accepted = [\n        sum(r[\"counts\"][f\"accepted_tokens_per_pos_{p}\"] for r in rows) for p in range(4)\n    ]\n    if not all(\n        r[\"isolated\"] and r[\"counts\"][\"draft_tokens\"] == r[\"counts\"][\"drafts\"] * 4\n        for r in rows\n    ):\n        raise ValueError(\"Expected isolated four-draft requests.\")\n    if not steps or not all(a >= b for a, b in zip([steps] + accepted, accepted)):\n        raise ValueError(\"Invalid acceptance pattern\")\n    # Use the median of the per-request average step times. No request removed.\n    step = median(\n        (r[\"e2e_ms\"] - r[\"first_token_ms\"]) / r[\"counts\"][\"drafts\"] for r in rows\n    )\n    p = [s / steps for s in accepted]\n    return {\n        \"cases\": len(rows),\n        \"steps\": int(steps),\n        \"p1\": p[0],\n        \"p2\": p[1],\n        \"p3\": p[2],\n        \"p4\": p[3],\n        \"step_ms\": step,\n        \"breakeven_k3_ms\": step * p[3] / (1 + sum(p)),\n        \"breakeven_k2_ms\": step * (p[2] + p[3]) / (1 + sum(p)),\n    }",
+    [
+      [
+        "\"cases\":",
+        "\"requests\":"
+      ],
+      [
+        "\"steps\":",
+        "\"rounds\":"
+      ]
+    ]
+  ],
+  [
+    "stats",
+    "Include the extra mode \"i\" after \"v\" in the tuple of allowed modes. Change the label \"combined\" to \"mixed\".",
+    "def stats(base):\n    groups = defaultdict(list)\n    for key in (\"wsstrict\", \"wsblind\", \"wsfive\", \"wsfix\"):\n        with (base / (key + \".jsonl\")).open() as f:\n            for r in map(json.loads, f):\n                mode = r[\"mode\"]\n                if mode not in (\"b\", \"g\", \"v\"):\n                    continue\n                groups[(key, mode)].append(r)\n                if key in (\"wsstrict\", \"wsblind\"):\n                    groups[(\"combined\", mode)].append(r)\n                if key == \"wsstrict\":\n                    groups[(r[\"case\"].split(\"-\")[0], mode)].append(r)\n    for (suite, mode), rows in groups.items():\n        yield {\"suite\": suite, \"mode\": mode, **measure(rows)}",
+    [
+      [
+        "(\"b\", \"g\", \"v\")",
+        "(\"b\", \"g\", \"v\", \"i\")"
+      ],
+      [
+        "\"combined\"",
+        "\"mixed\""
+      ]
+    ]
+  ],
+  [
+    "gpu_report",
+    "Include the lowest observed temperature as well as the highest. Copy the entire \"max_c\" line right after itself, changing only max_c to min_c and max to min on the new line.",
+    "def gpu_report(path):\n    with path.open() as f:\n        samples = list(csv.reader(f, skipinitialspace=True))\n    if not samples or any(len(s) != 7 for s in samples):\n        raise ValueError(f\"Invalid GPU samples in {path.name}\")\n    return {\n        \"run\": path.stem,\n        \"samples\": len(samples),\n        \"max_c\": max(float(s[1]) for s in samples),\n        \"peak_w\": max(float(s[2]) for s in samples),\n        \"max_vram_mib\": max(float(s[4]) for s in samples),\n        \"thermal_samples\": sum(s[6] == \"Active\" for s in samples),\n    }",
+    [
+      [
+        "        \"max_c\": max(float(s[1]) for s in samples),",
+        "        \"max_c\": max(float(s[1]) for s in samples),\n        \"min_c\": min(float(s[1]) for s in samples),"
+      ]
+    ]
+  ],
+  [
+    "stages",
+    "Remove the single line for the \"scope_high_events\" field and change the name \"peak_mib\" to \"ram_peak_mib\".",
+    "def stages(data):\n    events = []\n    first = data[0][\"api\"][\"born\"]\n    last = first\n    io = 0\n    for s in data:\n        event = s.get(\"phase\")\n        if not event or (events and events[-1][\"phase\"] == event):\n            continue\n        events.append(\n            {\n                \"phase\": event,\n                \"seconds\": s[\"mono\"] - first,\n                \"interval\": s[\"mono\"] - last,\n                \"interval_io_stall_s\": (s[\"io\"] - io) / 1e6,\n                \"interval_io_stall_pct\": 100\n                * (s[\"io\"] - io)\n                / 1e6\n                / (s[\"mono\"] - last),\n                \"ram_mib\": s[\"current\"] / 2**20,\n                \"peak_mib\": s[\"peak\"] / 2**20,\n                \"swap_mib\": s[\"swap.current\"] / 2**20,\n                \"scope_high_events\": s[\"high_events\"],\n                \"available_mib\": s[\"MemAvailable\"] / 1024,\n            }\n        )\n        last = s[\"mono\"]\n        io = s[\"io\"]\n    return events",
+    [
+      [
+        "                \"scope_high_events\": s[\"high_events\"],\n",
+        ""
+      ],
+      [
+        "\"peak_mib\":",
+        "\"ram_peak_mib\":"
+      ]
+    ]
+  ],
+  [
+    "plan",
+    "Change the prompt filename from contrast.json to mixed.json and change the base seed from 849200 to 921700.",
+    "def plan():\n    prompts = json.loads((HERE / \"contrast.json\").read_text())\n    if len(prompts) != 24:\n        raise ValueError(\"Expected 24 prompts\")\n    for j, order in enumerate(itertools.permutations((1, 2, 4))):\n        cases = [\n            {\n                \"index\": i,\n                \"name\": f\"{prompts[i][0]}-{i + 1}\",\n                \"prompt\": prompts[i][1],\n                \"seed\": 849200 + i,\n            }\n            for i in range(4 * j, 4 * j + 4)\n        ]\n        if sum(c[\"name\"].startswith(\"code-\") for c in cases) != 2:\n            raise ValueError(\"Expected balanced block\")\n        for size in order:\n            yield j + 1, size, cases",
+    [
+      [
+        "contrast.json",
+        "mixed.json"
+      ],
+      [
+        "849200",
+        "921700"
+      ]
+    ]
+  ],
+  [
+    "select",
+    "Use the new option name \"lookahead\" in place of \"rake_steps\".",
+    "def select(owner, batch):\n    ids = batch.num_scheduled_tokens\n    if len(ids) != 1 or batch.skip_drafts:\n        return\n    params = owner.requests[next(iter(ids))].sampling_params\n    settings = getattr(params, \"extra_args\", None) or {}\n    k = settings.get(\"rake_steps\")\n    if type(k) is not int or k not in (2, 3, 4):\n        return\n    if (\n        owner.num_spec_tokens != 4\n        or owner.dynamic_sd_lookup != [0, 4, 3, 2, 2]\n        or batch.num_spec_tokens_to_schedule != 4\n    ):\n        raise RuntimeError(\"Expected the single-request 4/3/2 dynamic schedule.\")\n    batch.num_spec_tokens_to_schedule = k",
+    [
+      [
+        "\"rake_steps\"",
+        "\"lookahead\""
+      ]
+    ]
+  ],
+  [
+    "run",
+    "Rename prefill.trace to context.trace, and change the seed expression from 359 + trial to 903 + trial.",
+    "def run():\n    from prefill import measure, sized\n    from track import active, read_config\n\n    cfg = read_config(\"look\")[0]\n    if active(cfg):\n        raise ValueError(\"Server busy\")\n    path = ROOT / \"prefill.trace\"\n    with path.open(\"x\") as f:\n        prompts = {n: sized(cfg, n) for n in SIZES}\n        for trial, n in sequence():\n            if active(cfg):\n                raise ValueError(\"Another client is active\")\n            r = measure(cfg, str(n), prompts[n], 359 + trial, 8, trial, n)\n            print(json.dumps(r, separators=(\",\", \":\")), file=f, flush=True)\n            print(\n                trial,\n                n,\n                round(r[\"prefill_ms\"], 2),\n                round(r[\"visible_ms\"], 2),\n                flush=True,\n            )",
+    [
+      [
+        "prefill.trace",
+        "context.trace"
+      ],
+      [
+        "359 + trial",
+        "903 + trial"
+      ]
+    ]
+  ]
+]

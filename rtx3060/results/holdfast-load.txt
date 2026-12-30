@@ -1,0 +1,8 @@
+Tue Dec 29 14:12:59 UTC 2026
+some avg10=1.93 avg60=12.02 avg300=13.14 total=646304206
+some avg10=9.43 avg60=10.96 avg300=13.36 total=755705998
+      1 cargo
+Tue Dec 29 14:13:09 UTC 2026
+some avg10=2.97 avg60=10.89 avg300=12.86 total=646813369
+some avg10=15.97 avg60=11.83 avg300=13.46 total=757520488
+      1 cargo

@@ -1,0 +1,2 @@
+bash serve.sh smolt $HOME/qwen3/models/smol 
+--performance-mode throughput --max-num-seqs 128 --max-num-batched-tokens 8192 --stream-interval 8 --disable-log-stats --disable-uvicorn-access-log

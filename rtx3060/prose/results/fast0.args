@@ -1,0 +1,1 @@
+bash prose.sh msgtuned fast0 --temperature 0 --seed 359 

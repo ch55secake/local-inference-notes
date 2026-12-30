@@ -1,0 +1,1 @@
+RAKE_DRAFT_BITS=4 RAKE_GPU_FRACTION=0.90 bash fast9.sh 9b p4s96 qzfour

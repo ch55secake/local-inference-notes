@@ -1,0 +1,150 @@
+{
+  "e4": {
+    "bytes": 112959272,
+    "tensor_check": {
+      "fc.weight": {
+        "shape": [
+          2560,
+          7680
+        ],
+        "rel_rmse": 0.106
+      },
+      "lm_head.weight": {
+        "shape": [
+          32000,
+          2560
+        ],
+        "rel_rmse": 0.0979
+      },
+      "midlayer.mlp.down_proj.weight": {
+        "shape": [
+          2560,
+          9728
+        ],
+        "rel_rmse": 0.101
+      },
+      "midlayer.mlp.gate_proj.weight": {
+        "shape": [
+          9728,
+          2560
+        ],
+        "rel_rmse": 0.0994
+      },
+      "midlayer.mlp.up_proj.weight": {
+        "shape": [
+          9728,
+          2560
+        ],
+        "rel_rmse": 0.0982
+      },
+      "midlayer.self_attn.k_proj.weight": {
+        "shape": [
+          1024,
+          5120
+        ],
+        "rel_rmse": 0.1014
+      },
+      "midlayer.self_attn.o_proj.weight": {
+        "shape": [
+          2560,
+          4096
+        ],
+        "rel_rmse": 0.0993
+      },
+      "midlayer.self_attn.q_proj.weight": {
+        "shape": [
+          4096,
+          5120
+        ],
+        "rel_rmse": 0.1019
+      },
+      "midlayer.self_attn.v_proj.weight": {
+        "shape": [
+          1024,
+          5120
+        ],
+        "rel_rmse": 0.1064
+      }
+    }
+  },
+  "e4g32": {
+    "bytes": 123189040,
+    "tensor_check": {
+      "fc.weight": {
+        "shape": [
+          2560,
+          7680
+        ],
+        "rel_rmse": 0.0893
+      },
+      "lm_head.weight": {
+        "shape": [
+          32000,
+          2560
+        ],
+        "rel_rmse": 0.0844
+      },
+      "midlayer.mlp.down_proj.weight": {
+        "shape": [
+          2560,
+          9728
+        ],
+        "rel_rmse": 0.0862
+      },
+      "midlayer.mlp.gate_proj.weight": {
+        "shape": [
+          9728,
+          2560
+        ],
+        "rel_rmse": 0.0852
+      },
+      "midlayer.mlp.up_proj.weight": {
+        "shape": [
+          9728,
+          2560
+        ],
+        "rel_rmse": 0.0844
+      },
+      "midlayer.self_attn.k_proj.weight": {
+        "shape": [
+          1024,
+          5120
+        ],
+        "rel_rmse": 0.0863
+      },
+      "midlayer.self_attn.o_proj.weight": {
+        "shape": [
+          2560,
+          4096
+        ],
+        "rel_rmse": 0.0852
+      },
+      "midlayer.self_attn.q_proj.weight": {
+        "shape": [
+          4096,
+          5120
+        ],
+        "rel_rmse": 0.0867
+      },
+      "midlayer.self_attn.v_proj.weight": {
+        "shape": [
+          1024,
+          5120
+        ],
+        "rel_rmse": 0.0895
+      }
+    }
+  },
+  "q4h8": {
+    "bytes": 3046873592,
+    "tensor_check": {
+      "lm_head.weight": {
+        "shape": [
+          151936,
+          2560
+        ],
+        "rel_rmse": 0.00648
+      }
+    }
+  }
+}

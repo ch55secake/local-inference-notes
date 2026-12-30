@@ -1,0 +1,2 @@
+[vllm.general_plugins]
+rake_swift = rake_swift:register

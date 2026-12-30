@@ -1,0 +1,46 @@
+source,first_token_ms,visible_ms,decode_tps,generated,seconds,gap50,gap95,gapmax,gapcount,case,prompt,finish,flags,wall_s,dup12,repeats
+westart,50.0,50.0,191.5,513.0,2.723,12.3,12.6,17.1,0.0,first,Write me a short essay about cheese,stop,--quick,2.789392928003508,0.0,1
+westart,54.0,54.0,194.0,452.0,2.379,12.0,12.4,15.3,0.0,normal,Write me a short essay about cheese,stop,,2.443530436998117,0.0,1
+westart,52.0,52.0,273.0,607.0,2.272,12.2,12.6,15.6,0.0,raw,Write me a short essay about cheese,stop,--quick --raw,2.341239145003783,0.15251,3
+westart,51.0,51.0,173.2,492.0,2.886,12.1,12.5,14.9,0.0,write,Write me a short essay about cheese,stop,--write,2.9543014689988922,0.0,1
+westart,54.0,54.0,169.8,486.0,2.911,12.3,12.6,16.2,0.0,both,Write me a short essay about cheese,stop,--write --quick,2.9784834450038034,0.0,1
+westart,51.0,51.0,208.0,120.0,0.623,11.8,12.0,12.2,0.0,greedy,Write me a short essay about cheese,length,--temperature 0 --max-tokens 120,0.6956493760008016,0.0,1
+westart,51.0,51.0,199.1,120.0,0.649,11.8,12.0,12.3,0.0,unit,Write me a short essay about cheese,length,--temperature 1 --max-tokens 120,0.7207315400009975,0.0,1
+westart,51.0,51.0,220.3,120.0,0.591,12.1,12.5,13.7,0.0,unit-quick,Write me a short essay about cheese,length,--temperature 1 --quick --max-tokens 120,0.6587177960027475,0.0,1
+wsidle,46.0,46.0,219.8,474.0,2.199,12.6,12.8,16.3,0.0,return,Write me a short essay about cheese,stop,--quick,2.2507427250020555,0.0,1
+wsidle,35.0,35.0,219.9,474.0,2.186,12.6,12.9,16.4,0.0,repeat,Write me a short essay about cheese,stop,--quick,2.2381534649975947,0.0,1
+wslong,45.0,45.0,206.9,1536.0,7.462,13.2,14.3,18.8,0.0,capped,Write me a really really really long essay about cheese,length,--quick,7.527629492004053,0.0,1
+wslong,50.0,50.0,166.6,1984.0,11.953,13.3,14.1,30.0,0.0,extended,Write me a long essay about cheese,stop,--write --long,12.018648250996193,0.0,1
+wslong,37.0,37.0,215.1,474.0,2.236,12.8,13.3,17.1,0.0,repeat,Write me a short essay about cheese,stop,--quick,2.285133233999659,0.0,1
+wsstart,39.0,39.0,219.9,474.0,2.19,12.6,13.2,24.8,0.0,first,Write me a short essay about cheese,stop,--quick,2.2556753710014164,0.0,1
+wsstart,33.0,33.0,198.1,495.0,2.528,12.3,12.8,15.7,0.0,normal,Write me a short essay about cheese,stop,,2.5830926119961077,0.0,1
+wsstart,37.0,37.0,244.0,565.0,2.349,12.5,13.1,51.4,0.0,raw,Write me a short essay about cheese,stop,--quick --raw,2.4017221380054252,0.0,1
+wsstart,125.0,125.0,176.2,462.0,2.742,12.5,13.1,238.8,1.0,write,Write me a short essay about cheese,stop,--write,3.2327148750046035,0.0,1
+wsstart,40.0,40.0,190.5,435.0,2.319,12.6,13.3,16.9,0.0,both,Write me a short essay about cheese,stop,--write --quick,2.372465888001898,0.0,1
+wsstart,33.0,33.0,219.7,120.0,0.575,12.1,12.2,12.4,0.0,greedy,Write me a short essay about cheese,length,--temperature 0 --max-tokens 120,0.6299734999993234,0.0,1
+wsstart,33.0,33.0,193.1,120.0,0.65,12.1,12.4,13.1,0.0,unit,Write me a short essay about cheese,length,--temperature 1 --max-tokens 120,0.7032761529990239,0.0,1
+wsstart,35.0,35.0,241.3,120.0,0.528,12.4,12.5,12.6,0.0,unit-quick,Write me a short essay about cheese,length,--temperature 1 --quick --max-tokens 120,0.5810021819997928,0.0,1
+wxstart,41.0,41.0,200.1,487.0,2.47,13.6,14.1,18.0,0.0,first,Write me a short essay about cheese,stop,--quick,184.14583060799487,0.0,1
+wxstart,189.0,189.0,172.4,410.0,2.561,13.3,13.8,16.6,0.0,normal,Write me a short essay about cheese,stop,,3.9471768329967745,0.0,1
+wxstart,35.0,35.0,234.5,386.0,1.677,13.5,14.0,16.6,0.0,raw,Write me a short essay about cheese,stop,--quick --raw,1.7279536799978814,0.0,1
+wxstart,359.0,359.0,156.1,448.0,2.909,13.4,13.7,17.5,0.0,write,Write me a short essay about cheese,stop,--write,2.9624122450040886,0.0,1
+wxstart,34.0,34.0,162.2,536.0,3.333,13.6,13.9,18.2,0.0,both,Write me a short essay about cheese,stop,--write --quick,3.3831813280048664,0.0,1
+wxstart,33.0,33.0,182.2,120.0,0.687,13.1,13.3,13.3,0.0,greedy,Write me a short essay about cheese,length,--temperature 0 --max-tokens 120,0.7372240990007413,0.0,1
+wxstart,33.0,33.0,178.0,120.0,0.702,13.2,13.3,13.4,0.0,unit,Write me a short essay about cheese,length,--temperature 1 --max-tokens 120,0.7558802850035136,0.0,1
+wxstart,33.0,33.0,177.8,120.0,0.703,13.4,13.5,13.6,0.0,unit-quick,Write me a short essay about cheese,length,--temperature 1 --quick --max-tokens 120,0.7548293899963028,0.0,1
+wystart,37.0,37.0,124.3,510.0,4.133,22.2,22.6,26.5,0.0,first,Write me a short essay about cheese,stop,--quick,4.1849347210009,0.0,1
+wystart,35.0,35.0,104.7,667.0,6.395,22.1,22.4,27.2,0.0,normal,Write me a short essay about cheese,stop,,6.447967369997059,0.0,1
+wystart,35.0,35.0,132.9,645.0,4.881,22.2,22.7,26.2,0.0,raw,Write me a short essay about cheese,stop,--quick --raw,4.930971147994569,0.0,1
+wystart,36.0,36.0,103.9,537.0,5.192,22.1,22.7,23.4,0.0,write,Write me a short essay about cheese,stop,--write,5.244373916997574,0.0,1
+wystart,43.0,43.0,107.0,513.0,4.829,22.3,22.9,26.7,0.0,both,Write me a short essay about cheese,stop,--write --quick,4.881650827999692,0.0,1
+wystart,35.0,35.0,109.5,120.0,1.122,21.7,21.9,21.9,0.0,greedy,Write me a short essay about cheese,length,--temperature 0 --max-tokens 120,1.1746600209953613,0.0,1
+wystart,36.0,36.0,111.5,120.0,1.104,21.8,22.1,22.6,0.0,unit,Write me a short essay about cheese,length,--temperature 1 --max-tokens 120,1.1572065710060997,0.0,1
+wystart,37.0,37.0,128.5,120.0,0.964,22.0,24.0,105.3,1.0,unit-quick,Write me a short essay about cheese,length,--temperature 1 --quick --max-tokens 120,1.016703392000636,0.0,1
+wzstart,48.0,48.0,220.1,474.0,2.196,12.6,13.1,17.1,0.0,first,Write me a short essay about cheese,stop,--quick,2.258206559003156,0.0,1
+wzstart,35.0,35.0,198.0,495.0,2.53,12.3,12.7,16.6,0.0,normal,Write me a short essay about cheese,stop,,2.581924338002864,0.0,1
+wzstart,48.0,48.0,247.2,565.0,2.33,12.5,12.8,17.0,0.0,raw,Write me a short essay about cheese,stop,--quick --raw,2.3835722250005347,0.0,1
+wzstart,36.0,36.0,176.6,462.0,2.646,12.4,12.7,161.7,1.0,write,Write me a short essay about cheese,stop,--write,2.6980101660010405,0.0,1
+wzstart,35.0,35.0,190.6,435.0,2.312,12.6,12.8,16.4,0.0,both,Write me a short essay about cheese,stop,--write --quick,2.363889755004493,0.0,1
+wzstart,127.0,127.0,220.1,120.0,0.667,12.1,12.2,12.5,0.0,greedy,Write me a short essay about cheese,length,--temperature 0 --max-tokens 120,0.7187659039991559,0.0,1
+wzstart,34.0,34.0,193.2,120.0,0.65,12.1,12.5,12.6,0.0,unit,Write me a short essay about cheese,length,--temperature 1 --max-tokens 120,0.7035148119975929,0.0,1
+wzstart,35.0,35.0,241.4,120.0,0.528,12.4,12.6,12.7,0.0,unit-quick,Write me a short essay about cheese,length,--temperature 1 --quick --max-tokens 120,0.5806603050004924,0.0,1

@@ -1,0 +1,16 @@
+{
+  "groups": 184,
+  "children": 1288,
+  "canonical": true,
+  "repaired": 11,
+  "old_targets_missing": true,
+  "repaired_kernels": {
+    "_apply_grammar_bitmask_kernel": 2,
+    "_causal_conv1d_update_kernel": 2,
+    "_compute_cumulative_log_p_kernel": 1,
+    "_compute_local_residual_mass_kernel": 1,
+    "_rejection_kernel": 1,
+    "_resample_kernel": 2,
+    "fused_sigmoid_gating_delta_rule_update_kernel": 2
+  }
+}

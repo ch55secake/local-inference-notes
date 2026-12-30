@@ -1,0 +1,1 @@
+bash prose.sh msgtuned tuned0 --temperature 0 --limit 1536 --seed 359 --reverse 

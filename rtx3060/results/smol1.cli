@@ -1,0 +1,2 @@
+bash serve.sh smol1 $HOME/qwen3/models/smol 
+

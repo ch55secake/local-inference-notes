@@ -1,0 +1,52 @@
+[
+  {
+    "case": "cheese-0",
+    "first_text_ms": 33111,
+    "generated": 386,
+    "seconds": 34.712,
+    "decode_tps": 240.5,
+    "finish": "stop",
+    "p95_ms": 13.8,
+    "max_ms": 16.6
+  },
+  {
+    "case": "cheese-1",
+    "first_text_ms": 34,
+    "generated": 1536,
+    "seconds": 6.409,
+    "decode_tps": 240.8,
+    "finish": "length",
+    "p95_ms": 14.4,
+    "max_ms": 15.6
+  },
+  {
+    "case": "cheese-2",
+    "first_text_ms": 45,
+    "generated": 1536,
+    "seconds": 6.337,
+    "decode_tps": 244,
+    "finish": "length",
+    "p95_ms": 14.4,
+    "max_ms": 15.6
+  },
+  {
+    "case": "cheese-3",
+    "first_text_ms": 35,
+    "generated": 1536,
+    "seconds": 5.599,
+    "decode_tps": 275.9,
+    "finish": "length",
+    "p95_ms": 14.4,
+    "max_ms": 15
+  },
+  {
+    "case": "cheese-4",
+    "first_text_ms": 43,
+    "generated": 1536,
+    "seconds": 5.136,
+    "decode_tps": 301.4,
+    "finish": "length",
+    "p95_ms": 14.5,
+    "max_ms": 15.2
+  }
+]

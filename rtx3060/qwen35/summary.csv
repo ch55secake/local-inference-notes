@@ -1,0 +1,7 @@
+run,workload,n,stopped,median_prompt_tokens,median_prefill_ms,median_queue_ms,median_visible_ms,median_elapsed_ms,median_words,total_words,output_tokens,request_seconds,words_per_s,output_tps_including_wait,median_decode_tps,prefill_tps,peak_device_mib,peak_temp_c,median_io_pressure_pct
+q3original,messages,24,24,42.5,,,49.823,1229.329,119.0,3589,4855,34.9958,102.56,138.73,145.74,,,,
+q3plain,messages,24,24,42.5,22.66,0.022,27.362,1655.25,123.0,3812,5137,51.0155,74.72,100.69,102.672,1679.51,,,
+q3tuned,messages,24,24,42.5,27.096,0.05,31.684,1174.025,127.0,3558,4834,34.3617,103.55,140.68,144.187,1477.29,,,
+q4m1,messages,24,24,46.5,94.802,0.083,105.704,1666.499,124.5,4206,5673,57.5431,73.09,98.59,103.464,501.02,6045,82.91,0.0
+q9base,messages,24,24,46.5,80.645,0.032,89.216,3694.995,149.0,4435,5938,119.9762,36.97,49.49,50.265,554.66,9119,83.72,3.41
+q9share,messages,24,24,46.5,90.436,0.079,104.175,3170.736,142.5,4200,5601,94.1446,44.61,59.49,62.495,540.46,9111,83.44,48.33

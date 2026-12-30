@@ -1,0 +1,2 @@
+bash serve.sh int4d3 $HOME/qwen3/models/q4 
+--max-num-seqs 4 --max-num-batched-tokens 8192 --performance-mode interactivity --speculative-config '{"method":"eagle3","model":"$HOME/qwen3/models/e4","num_speculative_tokens":3}'

@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Qwen3.5 · Speed and repetition on Rake</title>
+<style>
+:root{--ink:#142e37;--mute:#506368;--line:#d9e0dd;--teal:#096659;--quick:#b4451b;--accent:#e6f4ee;--paper:#fff;font:16px/1.52 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);background:#f6f7f4}
+*{box-sizing:border-box}body,h1,h2,h3,p{margin:0}
+main{max-width:1080px;margin:auto;padding:34px 25px 50px}
+h1{font-size:clamp(2rem,5vw,3.7rem);line-height:1.04;letter-spacing:-.045em;margin:13px 0}
+h2{font-size:1.32rem;line-height:1.28;letter-spacing:-.02em}
+h3{font-size:1.08rem;letter-spacing:-.014em}
+header>p{max-width:810px;font-size:17px;color:var(--mute)}
+a{color:var(--teal);text-underline-offset:3px}
+#latency{scroll-margin-top:15px}
+.kicker{font:600 12px/1.45 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.09em;color:var(--teal)}
+section{background:var(--paper);border:1px solid var(--line);padding:23px 25px;border-radius:14px;margin:16px 0}
+.muted,footer,small{color:var(--mute);font-size:.87rem;line-height:1.5}
+section>p{margin-top:8px}
+button,select{font:inherit;font-size:.92rem;color:inherit;cursor:pointer;padding:8px 13px;background:var(--paper);border:1px solid #aebebc;border-radius:8px;max-width:100%}
+button:hover,select:hover{border-color:var(--teal)}:focus-visible{outline:3px solid #32896e;outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:white}
+nav,.flex,.stats,.metrics{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+nav{margin:24px 0 14px}
+.flex{justify-content:space-between}
+#intro{margin:7px 0 13px}
+#table{font-variant-numeric:tabular-nums}
+.row{display:grid;grid-template-columns:1.55fr 2.1fr .84fr .8fr .91fr;gap:14px;padding:11px 9px;align-items:center;border-bottom:1px solid var(--line);line-height:1.28}
+.row b{font-weight:590}.row>*:nth-child(n+3){text-align:right}
+.hd{font-size:.8rem;color:var(--mute);padding-block:7px}
+.row.pick{background:#edf7f1}
+.row.old{background:#f1f3f3}
+.bar{display:grid;grid-template-columns:auto 3.4em;align-items:center;gap:10px;text-align:right}
+.track{height:12px;background:#ebeeec;border-radius:3px;overflow:hidden}
+.track i{display:block;background:var(--teal);height:100%;border-radius:3px}
+.row[data-rapid=true] i{background:#c06836}
+#metric{font-size:.85rem}
+#delta{font-size:1rem;margin-top:14px;font-weight:570}
+#which{width:100%;margin-top:12px;text-overflow:ellipsis}
+#prompt{font-size:1.1rem;margin:14px 0 18px;max-width:82ch;line-height:1.45}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+article{border-top:3px solid #819194;padding-top:12px;min-width:0}
+article:last-child{border-color:var(--teal)}
+article select{font-weight:600}
+.stats{gap:7px 16px;margin:10px 0;font-size:.89rem;line-height:1.42;font-variant-numeric:tabular-nums}
+.metrics{margin-top:7px;gap:7px 13px;font-size:.83rem;color:var(--mute)}
+.stats b{font-weight:640}
+.cap{color:#963e1e;font-weight:630}
+.reply{overflow:auto;overflow-wrap:anywhere;white-space:pre-wrap;max-height:490px;min-height:60px;padding:12px 12px 8px 0;font:16px/1.61 Georgia,"Times New Roman",serif;scrollbar-gutter:stable}
+.reply.code{font:13px/1.59 ui-monospace,monospace}
+mark{background:#ffe6ad;color:inherit}
+.hide-marks mark{background:none}
+#matching{padding:10px 0 5px}
+label{cursor:pointer;font-size:.87rem;display:flex;align-items:center;gap:6px}input{accent-color:var(--teal)}
+small{display:block;margin-top:13px}
+#starts>div{display:grid;grid-template-columns:1.7fr 1fr 1fr 1fr .9fr;gap:12px;align-items:center;line-height:1.28;border-bottom:1px solid var(--line);padding:11px 4px;font-variant-numeric:tabular-nums}
+#starts>div>*:not(:first-child){text-align:right}
+#starts{margin-top:10px}
+#firstnote{font-size:1.03rem}
+code{font: .9em ui-monospace,monospace}
+footer{padding:3px 4px}footer p+p{margin-top:8px}
+@media(max-width:730px){
+main{padding:22px 13px 35px}
+section{padding:17px 14px}.pair{grid-template-columns:minmax(0,1fr);gap:20px}
+nav{margin-top:17px}button,select{font-size:.87rem;padding:7px 10px}
+.row{font-size:.88rem;grid-template-columns:1.25fr .8fr .75fr .72fr .8fr;padding:9px 4px;gap:6px}
+.hd{font-size:.76rem}.track{display:none}.bar{display:block;text-align:right}
+.row>span:nth-child(2){text-align:right}
+#starts>div{font-size:.86rem;grid-template-columns:1.36fr 1.1fr 1fr 1fr .88fr;gap:6px}
+#starts>div.hd{font-size:.76rem}
+.reply{max-height:360px}
+}
+@media(max-width:410px){
+main{padding-inline:8px}section{padding:13px 10px}.row,#starts>div{font-size:12px;gap:4px}
+.hd,#starts>div.hd{font-size:11px}.row b{overflow-wrap:anywhere}
+header{padding-inline:4px}header>p{font-size:15px}
+.row{grid-template-columns:1.15fr .86fr .77fr .76fr .85fr}
+#starts>div{grid-template-columns:1.1fr .93fr .95fr .96fr .86fr;padding-inline:1px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="kicker">Rake &nbsp; / &nbsp; RTX 3060 · 12 GiB &nbsp; / &nbsp; vLLM</div>
+<h1>Speed and repetition in Qwen3.5</h1>
+<p>Compare writing speed and repetition on the 4B and 9B models. Switch between the timing of an entire answer and the speed after the first token. <a href="#latency">See the first-message delay</a>.</p>
+</header>
+<nav id="tabs" aria-label="Prompt sets"></nav>
+<section>
+<div class="flex">
+<h2 id="title"></h2>
+<select id="metric" aria-label="Speed measure">
+<option value="all">Tokens/s including first token</option>
+<option value="stream">Tokens/s while streaming</option>
+</select></div>
+<p id="intro" class="muted"></p>
+<div id="table"></div>
+<p id="delta" aria-live="polite"></p>
+<small>Times include sending the prompt and receiving the complete stream. Rates pool the requests in the set. The last column shows the largest share of repeated 12-word passages in any one reply.</small>
+</section>
+<section id="compare">
+<div class="flex"><h2>Read the answers</h2><label><input type="checkbox" checked id="highlight">Highlight repeated passages</label></div>
+<select id="which" aria-label="Choose prompt"></select>
+<p id="prompt"></p>
+<div class="pair">
+<article><select id="left" aria-label="First response"></select><div class="stats"></div><div class="metrics"></div><div class="reply" tabindex="0"></div></article>
+<article><select id="right" aria-label="Second response"></select><div class="stats"></div><div class="metrics"></div><div class="reply" tabindex="0"></div></article>
+</div>
+<p id="matching" class="muted"></p>
+</section>
+<section id="latency">
+<h2>What happened before the first word?</h2>
+<p id="firstnote"></p>
+<div id="starts"></div>
+<p id="shell" hidden></p>
+<p id="rerun" class="muted" hidden></p>
+<small>The original terminal timing began with the server already running. The next rows show separate launches. All first requests used the same short essay prompt with <code>--quick</code>. The first-text and total-reply columns start when the HTTP request is sent. A prompt submitted during the Swift 4B launch also waited 181.62 seconds in the client before the HTTP request. The cold sampler test withheld 18 compiler entries from a separate cache. Disk activity and RAM availability varied between launches.</small>
+</section>
+<footer>
+<p>Swift uses the previous 8-bit output layer. Sprint uses 4-bit scores and checks the leading candidates with the original weights. Normal and write use block verification. Swift quick and Sprint quick use relaxed verification with a repetition penalty. Original quick and raw use the old unrestricted quick settings. All profiles can make factual errors.</p>
+<p>Shading marks later occurrences of the same sequence of 12 words, ignoring case and punctuation. A repeated passage may be appropriate, especially in code. The repetition measure says nothing about factual correctness. A reply marked “limit” ran out of output tokens.</p>
+</footer>
+</main>
+<script id="payload" type="application/json">%%RESULTS%%</script>
+<script>
+"use strict";
+const data=JSON.parse(document.getElementById("payload").textContent);
+const id=x=>document.getElementById(x);
+const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
+const fixed=(n,d=1)=>n.toFixed(d), pct=n=>fixed(n*100)+"%", ms=n=>Math.round(n)+" ms", sec=n=>fixed(n,2)+" s";
+let suite;
+function option(el,label,value){const n=make("option",label);n.value=String(value);el.append(n)}
+function renderPanel(){
+  const idx=+id("which").value;
+  id("prompt").textContent=suite.asks[idx];
+  const a=+id("left").value, b=+id("right").value;
+  const same=suite.runs[a].replies[idx].text.join("")===suite.runs[b].replies[idx].text.join("");
+  id("matching").textContent=same?"The two response texts match exactly.":"These replies differ in wording or length. Compare the token counts as well as the speed.";
+  document.querySelectorAll("article").forEach((article,i)=>{
+    const run=suite.runs[i?b:a],r=run.replies[idx],stats=article.querySelector(".stats"),metrics=article.querySelector(".metrics");
+    stats.replaceChildren(make("b",sec(r.s)),make("span",r.tok.toLocaleString("en-US")+" tokens"),make("span",fixed(id("metric").value==="all"?r.tok/r.s:r.stream)+" tokens/s"));
+    metrics.replaceChildren(make("span",ms(r.first)+" to text"),make("span",fixed(r.gap)+" ms longest gap"),make("span",pct(r.dup)+" repeated"),make("span",r.end==="length"?"Limit":"Finished",r.end==="length"?"cap":""));
+    const out=article.querySelector(".reply");out.replaceChildren();
+    out.setAttribute("aria-label",run.name+" answer");
+    out.classList.toggle("code",r.text.join("").includes(String.fromCharCode(96).repeat(3)));
+    r.text.forEach((s,j)=>out.append(j%2?make("mark",s):document.createTextNode(s)));
+    out.scrollTop=0;
+  });
+}
+function render(){
+  const a=+id("left").value,b=+id("right").value;
+  const list=id("table"),byRate=id("metric").value==="all";
+  const rate=r=>byRate?r.tok/r.s:r.stream;
+  const max=Math.max(...suite.runs.map(rate));
+  list.replaceChildren();
+  const hd=make("div",undefined,"row hd");
+  for(const h of ["Setting","Tokens/s","Total","First text","Most repeated"])hd.append(make("span",h));
+  list.append(hd);
+  suite.runs.forEach((r,i)=>{
+    const row=make("div",undefined,"row"+(i===b?" pick":i===a?" old":""));
+    row.dataset.rapid=String(["q","v"].includes(r.mode));
+    const bar=make("span",undefined,"bar"),track=make("span",undefined,"track"),fill=make("i");
+    fill.style.width=(100*rate(r)/max)+"%";track.append(fill);bar.append(track,make("b",fixed(rate(r))));
+    row.append(make("b",r.name),bar,make("span",sec(r.s)),make("span",ms(r.first)),make("span",pct(r.worst)));
+    list.append(row);
+  });
+  const l=suite.runs[a],r=suite.runs[b],diff=r.s-l.s;
+  const identical=r.replies.filter((x,i)=>x.text.join("")===l.replies[i].text.join("")).length;
+  const faster=r.replies.filter((x,i)=>x.s<l.replies[i].s).length;
+  const n=suite.asks.length;
+  const wins=faster===0?l.name+" finished every request sooner.":faster===n?r.name+" finished every request sooner.":r.name+" finished "+faster+" of "+n+" requests sooner.";
+  const pairs=identical===0?"The text differed on every prompt.":identical===n?"Every reply matched exactly.":identical+" of "+n+" replies matched exactly.";
+  const comparison=a===b?"Select different settings below to compare their replies.":r.name+" took "+sec(Math.abs(diff))+(diff<0?" less":" more")+" than "+l.name+". "+wins+" "+pairs;
+  id("delta").textContent=comparison;
+  renderPanel();
+}
+function choose(i){
+  suite=data.suites[i];
+  [...id("tabs").children].forEach((el,j)=>el.setAttribute("aria-pressed",String(j===i)));
+  id("title").textContent=suite.asks.length+" sequential requests";
+  id("intro").textContent=suite.note+" First text is the median.";
+  ["left","right","which"].forEach(x=>id(x).replaceChildren());
+  suite.runs.forEach((r,j)=>{option(id("left"),r.name,j);option(id("right"),r.name,j)});
+  id("right").value=suite.choice;
+  suite.asks.forEach((p,j)=>option(id("which"),String(j+1).padStart(2,"0")+" · "+p,j));
+  id("which").value=suite.index;
+  render();
+}
+data.suites.forEach((t,i)=>{const b=make("button",t.title);b.onclick=()=>choose(i);id("tabs").append(b)});
+["left","right","metric"].forEach(e=>id(e).onchange=render);
+id("which").onchange=renderPanel;
+id("highlight").onchange=e=>id("compare").classList.toggle("hide-marks",!e.target.checked);
+const init=data.original[0],wait=init.first_text_ms/1000;
+id("firstnote").textContent="The first cheese essay took "+sec(init.seconds)+". The wait before visible text was "+sec(wait)+". Writing the rest took "+sec(init.seconds-wait)+".";
+function startRow(cells,header=false){
+ const el=make("div",undefined,header?"hd":"");
+ cells.forEach((x,i)=>el.append(make(i===0&&!header?"b":"span",x)));
+ id("starts").append(el);
+}
+startRow(["Launch","API startup","Warmup","First text","Total reply"],true);
+startRow(["Original","—","—",sec(wait),sec(init.seconds)]);
+for(const x of data.starts)startRow([x.title,sec(x.launch),sec(x.warm),ms(x.first),sec(x.finish)]);
+if(data.shell.length===2){
+ const [cold,hot]=data.shell;
+ id("shell").hidden=false;
+ id("shell").textContent="With Sprint already serving, median time to the first visible byte was "+ms(cold.first)+" across "+cold.n+" fresh Python commands and "+ms(hot.first)+" across "+hot.n+" prompts sent to an open client. The open-client timing starts when the prompt is submitted.";
+}
+if(data.rerun.length===2){
+ const [raw,quick]=data.rerun;
+ id("rerun").hidden=false;
+ id("rerun").textContent="On the Sprint restart, "+(raw.same+quick.same)+" of "+(raw.n+quick.n)+" cheese replies matched the first Sprint run exactly. Raw averaged "+fixed(raw.tps)+" tokens/s and quick averaged "+fixed(quick.tps)+" tokens/s including the first token. The longest pause on quick was "+ms(quick.max_gap)+".";
+}
+choose(0);
+</script>
+</body>
+</html>

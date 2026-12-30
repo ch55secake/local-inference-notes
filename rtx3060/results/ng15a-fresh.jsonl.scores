@@ -1,0 +1,6 @@
+{"case": 0, "ast_match": false, "prompt": 365, "generated": 327, "ttft_ms": 130.905, "e2e_ms": 498.911, "decode_tps": 886.7549466581281}
+{"case": 1, "ast_match": true, "prompt": 242, "generated": 199, "ttft_ms": 100.471, "e2e_ms": 388.684, "decode_tps": 687.3021476671728}
+{"case": 2, "ast_match": true, "prompt": 187, "generated": 143, "ttft_ms": 76.749, "e2e_ms": 222.24, "decode_tps": 976.9079866035001}
+{"case": 3, "ast_match": true, "prompt": 402, "generated": 353, "ttft_ms": 144.965, "e2e_ms": 498.151, "decode_tps": 997.4633769571444}
+{"case": 4, "ast_match": true, "prompt": 311, "generated": 268, "ttft_ms": 116.83, "e2e_ms": 364.427, "decode_tps": 1081.4286269988418}
+{"case": 5, "ast_match": true, "prompt": 549, "generated": 509, "ttft_ms": 195.675, "e2e_ms": 794.855, "decode_tps": 848.2686715348909}

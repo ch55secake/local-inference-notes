@@ -1,0 +1,13 @@
+first,second,suite,case,input,first_tokens,second_tokens,first_ms,second_ms,speedup,same_text,same_python_ast,first_decode,second_decode,first_cached,second_cached
+qmatch,holdnative,edits,1,127,80,80,820.803,128.442,6.3905,True,True,103.528,1135.46,,
+qmatch,holdnative,edits,2,116,75,75,771.273,144.466,5.3388,True,True,103.426,833.872,,
+qmatch,holdnative,edits,3,126,85,85,869.547,267.139,3.255,True,True,103.428,404.99,,
+qmatch,holdnative,edits,4,120,73,73,753.131,136.108,5.5333,True,True,103.517,968.549,,
+qmatch,holdnative,edits,5,129,84,84,864.804,126.409,6.8413,True,True,103.4,1405.261,,
+qmatch,holdnative,edits,6,124,80,80,821.677,134.419,6.1128,True,True,103.321,1063.039,,
+qmatch,holdnative,fresh,1,365,327,327,3382.845,464.318,7.2856,True,True,100.252,982.567,,
+qmatch,holdnative,fresh,2,242,199,199,2031.311,425.786,4.7707,True,True,102.274,608.889,,
+qmatch,holdnative,fresh,3,187,143,143,1453.851,215.954,6.7322,True,True,103.033,1039.024,,
+qmatch,holdnative,fresh,4,402,353,353,3672.42,458.077,8.017,True,True,99.786,1143.946,,
+qmatch,holdnative,fresh,5,311,268,268,2764.224,326.249,8.4727,True,True,100.791,1306.055,,
+qmatch,holdnative,fresh,6,549,509,509,5373.849,715.66,7.5089,True,True,98.018,976.013,,

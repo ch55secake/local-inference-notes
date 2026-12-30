@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>How far ahead should Qwen draft? · Rake</title>
+<style>
+:root{--text:#143039;--muted:#536767;--line:#d1dcd7;--soft:#f4f6f2;--teal:#086357;--faded:#e3f3ed;--copper:#ac461f;--mono:ui-monospace,SFMono-Regular,Consolas,monospace;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--text);background:var(--soft);font-variant-numeric:tabular-nums}
+*{box-sizing:border-box;min-width:0}body,h1,h2,h3,p,figure,pre{margin:0}
+main{max-width:1150px;margin:auto;padding:36px 26px 60px}
+header,footer{max-width:870px;margin-bottom:24px}
+#eyebrow,.mini{font:600 .74rem/1.5 var(--mono);text-transform:uppercase;letter-spacing:.095em;color:var(--teal)}
+h1{letter-spacing:-.048em;font-size:clamp(2rem,5vw,3.3rem);line-height:1.04;margin:13px 0}
+h2{font-size:1.32rem;letter-spacing:-.02em}h3{font-size:1.02rem}
+header p{font-size:1.04rem;color:var(--muted)}
+section{background:white;border:1px solid var(--line);border-radius:16px;padding:21px 25px;margin-bottom:17px}
+.controls{display:flex;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+label,.label,.caption,footer{color:var(--muted);font-size:.84rem}
+label,select{display:block}select,button{font:inherit;color:var(--text);background:white;border:1px solid #a5b9b2;border-radius:8px;padding:9px 12px;cursor:pointer}
+label{flex:1 1 265px;font-weight:580}select{font-size:.98rem;width:100%;margin-top:4px;font-weight:500;text-overflow:ellipsis;min-height:42px}
+button{padding:8px 14px;font-size:.94rem;min-height:42px}button:hover,select:hover{border-color:var(--teal)}button[aria-pressed=true]{color:#fff;background:var(--teal);border-color:var(--teal)}
+button:disabled{color:#81918d;border-color:var(--line);cursor:auto}
+button:focus-visible,select:focus-visible,pre:focus-visible{outline:3px solid #e59465;outline-offset:3px}
+#groups,.nav{display:flex;gap:6px;flex-wrap:wrap}
+#summary{display:grid;grid-template-columns:minmax(250px,1.7fr) repeat(4,minmax(80px,1fr));gap:16px 12px;align-items:center;margin:20px 0}
+#summary .value,#summary .label{text-align:right}
+.rate{display:grid;grid-template-columns:62px 1fr 65px;gap:8px;align-items:center;font-weight:600;font-size:.92rem}
+.track{height:12px;background:#ecf0ee;border-radius:3px;overflow:hidden}.bar{display:block;height:100%;border-radius:3px;background:var(--teal)}
+.base{background:#586d78}.rate b{text-align:right;font:600 1rem/1 var(--mono)}
+.value{font-size:.94rem;font-weight:580}.value small,small{display:block;color:var(--muted);font-size:.78rem;font-weight:400}
+.pos{color:var(--teal)}.neg{color:var(--copper)}
+#notes{border-top:1px solid var(--line);padding-top:14px}
+#rule{background:var(--faded);color:#094f46;padding:10px 12px;margin:14px 0 0;border-radius:8px;font-size:.9rem}
+#prompt{padding:13px 16px;background:var(--soft);border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+#caseinfo{margin:8px 0 16px}
+#changeFilter{margin:0 0 16px;font-size:.88rem}
+#diffs{font-size:.85rem}
+#diffs details{margin:10px 0}
+#diffs pre{max-height:310px}
+#diffs pre span{display:block;padding:0 5px}
+#diffs .missing{background:#fde8e0;color:#852c09}
+#diffs .sent{background:#dff3ef;color:#065748}
+#diffs .hunk{color:#536767;background:#f3f6f6}
+#answers{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(248px,100%),1fr))}
+details{border:1px solid var(--line);margin-bottom:12px;border-radius:10px}summary{padding:10px 14px;cursor:pointer;color:var(--teal);font-size:.89rem;font-weight:600}article{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+article>div{padding:12px}article small{margin-top:3px}
+pre{border-top:1px solid var(--line);padding:14px 12px;max-height:455px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:3;font:14px/1.6 var(--mono)}
+.status{font-size:.82rem;font-weight:580;margin:4px 0 0}footer p{margin:9px 0}
+@media(max-width:800px){#summary{grid-template-columns:1.12fr 1fr 1fr 1fr;gap:9px 0;align-items:start}#summary .label{display:none}.rate{grid-column:1/-1;border-top:1px solid var(--line);padding-top:13px}.value::before{content:attr(data-label);display:block;font-size:.73rem;color:var(--muted);font-weight:400}#summary .value{text-align:left;font-size:.9rem}.value small{font-size:.69rem}.rate b{font-size:.98rem}section{padding:16px}.controls{gap:10px}}
+@media(max-width:540px){main{padding:24px 10px 30px}header,footer{margin:0 8px 16px}h2{font-size:1.1rem}section{padding:13px}.value small{font-size:.67rem}.caption{font-size:.81rem}#groups{width:100%}#groups button{flex:1 1 65px;padding:8px}#answers{grid-template-columns:1fr}pre{max-height:285px}#caseinfo{margin-bottom:10px}.nav{width:100%;justify-content:space-between}}
+
+#timing{background:white;border:1px solid var(--line);border-radius:12px;margin:0 0 18px}
+#timing summary{font-size:.96rem;padding:12px 16px}
+.timing-body{display:grid;grid-template-columns:1fr 1fr;gap:28px;padding:5px 18px 18px}
+.timing-body h2{margin-bottom:10px;font-size:1.13rem}
+#sizeChoice{width:100%;accent-color:var(--teal);margin:12px 0 4px}
+#reading{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:8px 0}
+#reading strong{font:600 1.3rem/1.4 var(--mono);color:var(--teal)}
+#batchTimes{width:100%;border-collapse:collapse;text-align:right;margin:9px 0 12px}
+#batchTimes th:first-child,#batchTimes td:first-child{text-align:left}
+#batchTimes th,#batchTimes td{padding:6px 4px;font-variant-numeric:tabular-nums;border-bottom:1px solid var(--line);font-size:.88rem}
+#batchTimes th{color:var(--muted);font-size:.79rem}#batchTimes td:nth-child(2){color:var(--teal);font-weight:bold}
+#batchButtons{display:flex;gap:6px}#batchButtons button{padding:6px 12px;min-height:34px;font-size:.85rem}
+@media(max-width:800px){.timing-body{grid-template-columns:1fr;gap:16px;padding:5px 12px 14px}#reading strong{font-size:1.03rem}#batchTimes td,#batchTimes th{font-size:.78rem}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div id="eyebrow">Rake · RTX 3060 12 GB · vLLM</div>
+<h1>How far ahead should Qwen draft?</h1>
+<p>Qwen3.5-4B proposes a few tokens, then checks them together. Shorter drafts cost less to propose. A longer draft can move the reply further in one step.</p>
+</header>
+<details id="timing">
+<summary>Explore first-word latency and parallel requests</summary>
+<div class="timing-body">
+<div>
+<h2>One uncached prompt</h2>
+<label for="sizeChoice">Input length including the chat template</label>
+<input type="range" id="sizeChoice" min="0" max="7" value="4" step="1">
+<div id="reading" aria-live="polite"></div>
+<p class="caption" id="timingNote"></p>
+</div>
+<div>
+<h2>One GPU, up to four clients</h2>
+<div id="batchButtons"><button id="firstBatch">First pass</button><button id="warmBatch">Warm repeat</button></div>
+<table id="batchTimes"><thead><tr><th>Clients</th><th>Total t/s</th><th>User t/s</th><th>First text</th></tr></thead><tbody id="batchRows"></tbody></table>
+<p class="caption" id="batchNote"></p>
+</div>
+</div>
+</details>
+<div class="controls">
+<label>Run<select id="run"></select></label>
+<div id="groups" role="group" aria-label="Prompt group"></div>
+</div>
+<section>
+<h2 id="heading"></h2>
+<div id="summary" aria-live="polite"></div>
+<p id="notes" class="caption"></p>
+<p id="rule" hidden></p>
+</section>
+<section>
+<div class="controls">
+<label>Compare individual replies<select id="example"></select></label>
+<div class="nav"><button id="prev">← Previous</button><button id="next">Next →</button></div>
+</div>
+<button id="changeFilter" type="button" hidden aria-pressed="false">Only changed scores</button>
+<p id="prompt"></p>
+<details id="alternate" hidden><summary>View the same prompt with the instruction last</summary><pre id="other"></pre></details>
+<p class="caption" id="caseinfo"></p>
+<details id="target" hidden><summary>Expected result</summary><pre id="expected"></pre></details>
+<div id="diffs"></div>
+<div id="answers"></div>
+</section>
+<footer>
+<p>Speed is total generated tokens divided by total elapsed request time, including the initial wait. One request ran at a time on a warm server. First text is the median wait to the first visible character. The longest gap measures pauses between visible chunks. Each interval is a 95% paired bootstrap over prompts. The edit order views use greedy decoding. Changing the run updates the link to this comparison.</p>
+<p>All arms use the Sprint 4B target with approximate output scoring and the standard block verifier. A matching seed can yield different replies. The equality count requires matching text, token count and stop reason. A capped reply measures partial generation. The score on exact tasks counts correct answers per minute including the time spent on incorrect answers. Prefill uses the engine timer, which overlaps with the wait for first text.</p>
+</footer>
+</main>
+<script type="application/json" id="times">%TIMES%</script>
+<script type="application/json" id="payload">%DATA%</script>
+<script>
+"use strict";
+const data=JSON.parse(document.getElementById("payload").textContent), $=s=>document.getElementById(s);
+const add=(parent,kind,word="",cls="")=>{const e=document.createElement(kind); e.textContent=word;e.className=cls;parent.append(e);return e};
+const pct=n=>(Math.abs(n)<.05?"0.0":(n>0?"+":"")+n.toFixed(1))+"%";
+const fmt=n=>n.toLocaleString("en-GB"),time=t=>t>=1000?(t/1000).toFixed(2)+" s":t.toFixed(0)+" ms";
+const name=k=>k==="first"?"First":k==="last"?"Last":k===-1?"Auto":k===0?"Default":k+" drafts",rate=(n,t)=>(1000*n/t).toFixed(1);
+const timings=JSON.parse($("times").textContent);
+function readSize(){
+ const r=timings.lengths[Number($("sizeChoice").value)];
+ $("sizeChoice").setAttribute("aria-valuetext",fmt(Number(r.tokens))+" tokens");
+ $("reading").replaceChildren();
+ for(const [label,n] of [["Input tokens",fmt(Number(r.tokens))],["Prefill",time(+r.prefill_ms)],["First text",time(+r.visible_ms)]]){
+  const v=add($("reading"),"div");add(v,"small",label);add(v,"strong",n);
+ }
+ $("timingNote").textContent="The first visit took "+time(+r.first_visit_visible_ms)+" to show text. The values above are medians of three subsequent visits on a warm server. Every visit processed the full prompt. Prefill is included in the first-text time.";
+}
+function readBatch(warm){
+ $("firstBatch").setAttribute("aria-pressed",String(!warm));$("warmBatch").setAttribute("aria-pressed",String(warm));
+ $("batchRows").replaceChildren();
+ const rows=timings.concurrent.filter(r=>r.run===(warm?"concurrentback":"concurrent"));
+ for(const r of rows){
+  const t=add($("batchRows"),"tr");
+  for(const n of [r.clients,(+r.aggregate_tps).toFixed(1),(+r.median_user_tps).toFixed(1),time(+r.median_text_ms)]) add(t,"td",n);
+ }
+ $("batchNote").textContent="Each row covers 24 prompts. Total speed includes all clients. User speed and first text are medians. With two clients the longest wait was "+time(+rows[1].max_text_ms)+". With four, "+rows[2].same+" of 24 replies matched solo text. Draft length varied with batch size.";
+}
+if(timings.lengths?.length&&timings.concurrent?.length===6){
+ $("sizeChoice").max=timings.lengths.length-1;
+ $("sizeChoice").oninput=readSize;
+ $("firstBatch").onclick=()=>readBatch(false);
+ $("warmBatch").onclick=()=>readBatch(true);
+ readSize();readBatch(true);
+}else $("timing").hidden=true;
+let active,group,subset,allCases,changedCases;
+data.forEach((run,i)=>{add($("run"),"option",run.label+(data.filter(x=>x.label===run.label).length>1?" · "+run.name:"")).value=i});
+function showRun(){
+ active=data[Number($("run").value)]; group="all"; $("groups").replaceChildren();
+ for(const g of [...new Set(active.stats.map(r=>r.group))]){
+  const btn=add($("groups"),"button",({all:"All",code:"Code",story:"Stories"})[g]||g);
+  btn.dataset.g=g;btn.onclick=()=>{group=g;showGroup()};
+ }
+ $("groups").hidden=$("groups").childElementCount<2;
+ $("groups").style.display=$("groups").hidden?"none":"flex";
+ showGroup();
+}
+function showGroup(){
+ for(const b of $("groups").children)b.setAttribute("aria-pressed",b.dataset.g===group?"true":"false");
+ allCases=active.cases.filter(c=>group==="all"||c.case.startsWith(group+"-"));
+ changedCases=allCases.filter(c=>new Set(Object.values(c.results).map(r=>r.right)).size>1);
+ $("changeFilter").hidden=!changedCases.length;
+ const stats=active.stats.filter(r=>r.group===group),base=stats[0],grid=$("summary");
+ $("heading").textContent=base.requests+" paired prompts · one stream";
+ grid.replaceChildren();
+ const heads=["Tokens per second","Gain","First text","Same reply",base.passed===null?"Stopped":"Correct"];
+ for(const label of heads)add(grid,"div",label,"label");
+ const top=Math.max(...stats.map(r=>r.tps));
+ $("rule").hidden=true;
+ for(const r of stats){
+  if(r.arm==="rule"){
+   $("rule").hidden=false;
+   $("rule").textContent="Choosing three drafts for stories and four for code gives "+r.tps.toFixed(1)+" tokens/s ("+pct(r.pct_tps)+"). This combines the recorded replies using their known task labels.";
+   continue;
+  }
+  const main=add(grid,"div","","rate"),ref=r.arm===r.baseline;
+  add(main,"span",name(r.arm));
+  const bar=add(add(main,"div","","track"),"i","",ref?"bar base":"bar");
+  bar.style.width=100*r.tps/top+"%";
+  add(main,"b",r.tps.toFixed(1));
+  function val(i,big,small,cls=""){
+    const cell=add(grid,"div",big,"value "+cls);cell.dataset.label=heads[i];
+    if(small)add(cell,"small",small);
+  }
+  val(1,ref?"Baseline":pct(r.pct_tps),ref||r.boot_lo===null?"":r.boot_lo.toFixed(1)+" to "+r.boot_hi.toFixed(1)+"%",ref?"":r.pct_tps>0?"pos":"neg");
+  val(2,time(r.median_ttft_ms),"gap "+time(r.max_gap_ms));
+  val(3,ref?"—":r.same+" / "+r.requests,ref?"":r.sooner+" sooner");
+  val(4,(r.passed??r.stopped)+" / "+r.requests,r.passed===null?fmt(r.tokens)+" tok":r.passed_per_min.toFixed(1)+" / min");
+ }
+ $("notes").textContent="Gains compare pooled rates against "+name(base.arm).toLowerCase()+". “Sooner” counts replies that took less time, even when their length changed. Gaps are the longest pauses during streaming.";
+ const auto=stats.find(s=>s.arm===-1);
+ if(auto&&auto.steps){
+  $("rule").hidden=false;
+  $("rule").textContent="Auto started at four and averaged "+auto.mean_drafts.toFixed(2)+" drafts per step. The share of steps at each length was "+[2,4,6,8].map(k=>(100*auto["steps_"+k]/auto.steps).toFixed(1)+"% at "+k).join(", ")+".";
+ }
+ if(base.arm==="first"){
+  const s=stats[1];
+  $("rule").hidden=false;
+  $("rule").textContent="“First” and “Last” give the position of the instruction relative to the code. Moving it to the end fixed "+s.regained+" edits and broke "+s.lost+". The successful edit rate changed by "+(s.pct_success_rate===null?"an undefined amount":pct(s.pct_success_rate))+".";
+ }
+ setFilter(false);
+}
+function setFilter(changed){
+ subset=changed?changedCases:allCases;
+ $("changeFilter").setAttribute("aria-pressed",String(changed));
+ $("changeFilter").textContent=changed?"Show all "+allCases.length+" prompts":"Show only the "+changedCases.length+" prompts where the score changed";
+ $("example").replaceChildren();
+ subset.forEach((c,i)=>{const title=c.prompt.replace(/\s+/g," ");add($("example"),"option",(i+1)+" · "+c.case+(c.rep?" · repeat "+(c.rep+1):"")+" — "+title.slice(0,80)+(title.length>80?"…":"")).value=i});
+ showPrompt();
+}
+function showPrompt(){
+ const i=Number($("example").value),c=subset[i],base=c.results[active.arms[0]];
+ $("prev").disabled=i===0;$("next").disabled=i===subset.length-1;
+ $("prompt").textContent=c.prompt;
+ $("alternate").hidden=!c.other;
+ $("alternate").open=false;
+ $("other").textContent=c.other||"";
+ $("caseinfo").textContent="Prompt "+(i+1)+" of "+subset.length+" · Seed "+c.seed+" · Limit "+fmt(c.limit)+" tokens";
+ $("target").hidden=c.expected===null;
+ $("target").open=false;
+ $("expected").textContent=typeof c.expected==="string"?c.expected:JSON.stringify(c.expected,null,2);
+ $("diffs").replaceChildren();
+ const diffs=new Map();
+ for(const k of active.arms){
+  const r=c.results[k];
+  if(r.changes?.length){
+   const labels=diffs.get(r.answer)||[];
+   labels.push(name(k));
+   diffs.set(r.answer,labels);
+  }
+ }
+ for(const [answer,labels] of diffs){
+  const d=add($("diffs"),"details");
+  d.open=!!c.other&&diffs.size===1;
+  add(d,"summary",labels.join(" and ")+" · Differences from the expected answer");
+  const lines=Object.values(c.results).find(x=>x.answer===answer).changes;
+  const text=add(d,"pre");
+  text.tabIndex=0;
+  add(text,"span","− expected   + received","caption");
+  for(const line of lines)add(text,"span",line||" ",line.startsWith("-")?"missing":line.startsWith("+")?"sent":line.startsWith("@@")?"hunk":"");
+ }
+ $("answers").replaceChildren();
+ for(const k of active.arms){
+  const r=c.results[k],card=add($("answers"),"article"),head=add(card,"div");
+  add(head,"h3",name(k)+" · "+rate(r.n,r.ms)+" tok/s");
+  add(head,"small",fmt(r.n)+" tokens in "+time(r.ms)+" · "+time(r.first)+" to first text");
+  add(head,"small","Prefill "+r.prefill.toFixed(1)+" ms · Longest gap "+time(r.peak));
+  const same=r.answer===base.answer&&r.done===base.done&&r.n===base.n;
+  const words=[r.done?"Stopped":"Hit cap",r===base?"Baseline":same?"Identical":"Different"];
+  if(r.right!==null)words.push(r.right?"Correct":"Incorrect");
+  if(k===-1&&r.meanDraft!==null)words.push(r.meanDraft.toFixed(2)+" drafts/step");
+  add(head,"p",words.join(" · "),"status "+(r.right===false?"neg":same?"pos":""));
+  const pre=add(card,"pre",r.answer);
+  pre.tabIndex=0;pre.setAttribute("aria-label",name(k)+" reply");
+ }
+}
+function fromHash(){
+ const r=data.findIndex(x=>x.name===location.hash.slice(1));
+ if(r>=0)$("run").selectedIndex=r;
+ showRun();
+}
+window.addEventListener("hashchange",fromHash);
+$("run").onchange=()=>{
+ const newHash="#"+data[Number($("run").value)].name;
+ if(location.hash===newHash)showRun();else location.hash=newHash;
+};$("example").onchange=showPrompt;
+function move(n){$("example").selectedIndex+=n;showPrompt()}
+$("changeFilter").onclick=()=>setFilter($("changeFilter").getAttribute("aria-pressed")!=="true");
+$("prev").onclick=()=>move(-1);$("next").onclick=()=>move(1);
+fromHash();
+</script>
+</body>
+</html>

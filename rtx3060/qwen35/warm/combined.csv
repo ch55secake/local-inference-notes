@@ -1,0 +1,4 @@
+mode,n,swift_tokens,sprint_tokens,swift_s,sprint_s,swift_tps,sprint_tps,rate_increase_pct,seconds_saved_pct,sprint_finished_sooner,identical,swift_median_text_ms,sprint_median_text_ms
+b,30,12157,12122,69.8905,63.5141,173.94,190.86,9.72,9.12,24,3,33.27,36.69
+v,30,11537,12273,59.5951,57.3653,193.59,213.94,10.51,3.74,19,3,33.87,37.55
+q,30,11770,11631,50.5124,46.4521,233.01,250.39,7.46,8.04,20,6,33.78,38.89

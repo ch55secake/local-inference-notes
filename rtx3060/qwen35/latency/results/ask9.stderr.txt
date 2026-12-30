@@ -1,0 +1,4 @@
+79 ms to first text, 96.9 tokens/s while streaming, 564 tokens in 5.887 s (95.8 tokens/s including initial delay), finish stop
+Text gaps in ms, median 23.9, p95 24.1, longest 28.6, 0 over 100 ms
+36 ms to first text, 99.8 tokens/s while streaming, 518 tokens in 5.219 s (99.3 tokens/s including initial delay), finish stop
+Text gaps in ms, median 23.9, p95 24.2, longest 28.4, 0 over 100 ms

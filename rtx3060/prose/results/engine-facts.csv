@@ -1,0 +1,4 @@
+tag,model_gib,load_s,kv_available_gib,capture_s,initialization_s,compile_s,marlin_ops,custom_proposer
+msgtuned,3.38,38.998711,2.75,9,200.15,26.77,144+6,
+msgplain,3.27,18.375980,3.07,5,93.84,27.70,144,
+msgprojection,3.03,9.550498,3.1,5,50.66,19.78,145+6,
