@@ -143,7 +143,7 @@ def stage(dest, n, only=None):
     dest.mkdir(mode=0o700)
     plugin(dest, lists)
     (dest / "prompts.json").write_text(json.dumps(list(prompts()), indent=1) + "\n")
-    for file in ("engine.py", "run.sh", "scope.sh"):
+    for file in ("engine.py", "run.sh", "scope.sh", "terminal.py"):
         shutil.copyfile(HERE / file, dest / file)
     for file in ("LICENSE", "README.md"):
         shutil.copyfile(HERE / "vendor" / file, dest / ("HyperQwen-" + file))

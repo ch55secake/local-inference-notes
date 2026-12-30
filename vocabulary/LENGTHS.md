@@ -27,7 +27,9 @@ The scheduler can capture three query lengths. Only one request is submitted at 
 python3 -SB vocabulary/stage.py /fresh/stage --only english
 # In the new stage on the GPU host
 bash scope.sh "$BASE" --groups new-edits,edits,last --repeats 2 \
-  --arms english@4,english@6,english+input@6,english+input@8
+  --arms english@4,english@6,english+input@6,english+input@8 --check-terminal
 ```
 
 A 1,536-token context covers the three edit panels. The full set of everyday prompts requires a larger context. The allowance for captured batch sizes is unrelated to the number of simultaneous requests.
+
+The final flag runs five separate [terminal](TERMINAL.md) checks after measurement. They exercise a chat request, two edit lengths, original code and a repeat of the chat request. Their outputs go to `terminal.json`. They do not enter any timing table.

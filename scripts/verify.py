@@ -128,6 +128,34 @@ def build_checks(tmp):
         for line in z.read("qwen35/SHA256SUMS").decode().splitlines():
             expected, rel = line.split("  ", 1)
             assert hashlib.sha256(z.read("qwen35/" + rel)).hexdigest() == expected
+    for mode in ("english", "output"):
+        target = tmp / f"terminal-{mode}.zip"
+        print(
+            run("scripts/export_terminal.py", target, "--list", mode).strip(),
+            flush=True,
+        )
+        prefix = f"prompt-{mode}/"
+        with ZipFile(target) as z:
+            assert len(z.namelist()) == 17
+            for name in z.namelist():
+                assert name.startswith(prefix) and ".." not in Path(name).parts
+                assert Path(name).suffix not in BLOCKED
+            manifest = z.read(prefix + "SHA256SUMS").decode().splitlines()
+            assert len(manifest) == 16
+            for line in manifest:
+                digest, rel = line.split("  ", 1)
+                assert hashlib.sha256(z.read(prefix + rel)).hexdigest() == digest
+            orders = json.loads(z.read(prefix + "swift/rake_swift/orders.json"))
+            assert list(orders) == [mode] and len(set(orders[mode])) == 40960
+            assert z.read(prefix + "list.txt").decode().strip() == mode
+            z.extractall(tmp)
+        app = tmp / prefix
+        subprocess.run(["bash", "-n", "console.sh"], cwd=app, check=True)
+        assert "--edit" in run("terminal.py", "--help", folder=app)
+        allowed = {p.name for p in app.iterdir()}
+        assert not allowed.intersection(
+            {"prompts.json", "models", "result.jsonl", "samples.gpu", ".venv"}
+        )
     run("hardware/catalogue.py")
     catalog = json.loads((ROOT / "hardware/catalogue.json").read_text())
     rev = json.loads((ROOT / "hardware/revisions.json").read_text())

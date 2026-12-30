@@ -1,6 +1,7 @@
 """Offline contract tests. Run from the vocabulary directory."""
 
 import ast
+import io
 import json
 import subprocess
 import unittest
@@ -9,6 +10,7 @@ from itertools import pairwise, product
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import analyse
 import bank
@@ -16,6 +18,7 @@ import engine
 import proof
 import screen
 import stage
+import terminal
 
 
 def exhaustive(tokens, k):
@@ -114,6 +117,10 @@ class DraftChecks(unittest.TestCase):
         self.assertEqual(len(selected), 24)
         for item in selected:
             source = item["prompt"].rsplit("\n\n", 1)[0]
+            instruction = (
+                item["prompt"].rsplit("\n\n", 1)[1].removesuffix(terminal.SUFFIX)
+            )
+            self.assertEqual(terminal.message(source, instruction), item["prompt"])
             self.assertNotIn(source, sources)
             node = ast.parse(source)
             result = analyse.target(item)
@@ -127,6 +134,65 @@ class DraftChecks(unittest.TestCase):
         for j in range(4):
             self.assertEqual({r[j] for r in sched}, set(range(4)))
         self.assertEqual(len({pair for r in sched for pair in pairwise(r)}), 12)
+
+    def test_terminal(self):
+        source = io.StringIO(
+            "Hello\n:code abc\n:edit change it\npass\n:cancel\n"
+            ":edit return 1\ndef size():\n    pass\n:end\n:quit\nIgnore\n"
+        )
+        with patch.object(terminal.sys, "stderr", new=io.StringIO()):
+            self.assertEqual(
+                list(terminal.prompts(source, True)),
+                [
+                    ("chat", "Hello\n", None),
+                    ("code", "abc\n", None),
+                    ("edit", "def size():\n    pass\n", "return 1"),
+                ],
+            )
+        with self.assertRaises(terminal.InputError):
+            terminal.message(" ", None)
+        with self.assertRaises(terminal.InputError):
+            terminal.message("def size(): pass", " ")
+        out = io.StringIO()
+        terminal.delivery("hello\u001b[2J\n\t \u009d", out)
+        self.assertEqual(out.getvalue(), "hello[2J\n\t ")
+
+    def test_terminal_request(self):
+        cfg = SimpleNamespace(model_config=SimpleNamespace(max_model_len=128))
+        engine_ = SimpleNamespace(vllm_config=cfg, get_tokenizer=lambda: None)
+        bank_ = SimpleNamespace(options={"english": None})
+
+        def mock(host, mem, number, row, arm, steps, emit):
+            self.assertIs(host, engine_)
+            self.assertIs(mem, bank_)
+            self.assertTrue(row["prompt"].endswith(terminal.SUFFIX))
+            self.assertEqual((row["cap"], arm, steps), (87, "english+input", 8))
+            self.assertEqual(number, 3)
+            emit("return ")
+            emit("12")
+            return {
+                "visible_chunks_ms": [1, 2],
+                "generated": 3,
+                "arm": arm,
+                "k": steps,
+                "finish": "stop",
+            }
+
+        with (
+            patch.object(engine, "measure", mock),
+            patch.object(engine, "render", lambda *_: list(range(32))),
+        ):
+            out = io.StringIO()
+            r = terminal.request(
+                engine_, bank_, 3, out, "edit", "return 8", "change 8 to 12"
+            )
+            self.assertEqual(out.getvalue(), "return 12")
+            self.assertIn("finish stop", terminal.timing(r))
+        with (
+            patch.object(engine, "render", lambda *_: list(range(128))),
+            self.assertRaises(terminal.InputError),
+        ):
+            terminal.request(engine_, bank_, 3, io.StringIO(), "chat", "abc")
 
     def test_width_choice(self):
         arms = ["english", "english+input"]

@@ -261,7 +261,7 @@ def render(tokenizer, text):
     return ids
 
 
-def measure(engine, bank, number, row, arm, k):
+def measure(engine, bank, number, row, arm, k, emit=None):
     import torch
     from vllm import SamplingParams
     from vllm.sampling_params import RequestOutputKind
@@ -312,6 +312,8 @@ def measure(engine, bank, number, row, arm, k):
                 parts.append(obj.text)
                 if obj.text.strip():
                     visible.append(mark)
+                if emit is not None:
+                    emit(obj.text)
             if delta.finished:
                 finish = obj.finish_reason
     end = CLOCK()
@@ -394,6 +396,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--groups", default="edits,last,functions,stories,chat,checks")
     p.add_argument("--arms")
+    p.add_argument("--check-terminal", action="store_true")
     p.add_argument("--repeats", type=int, choices=(1, 2, 3, 4), default=1)
     p.add_argument("--width", type=int, choices=(2, 4, 6, 8), default=WIDTH)
     args = p.parse_args()
@@ -472,6 +475,10 @@ def main():
                 timings.append(f"{label} {row['generated']}t {row['e2e_ms']:.0f}ms")
             print("Pair", number, item["case"], ", ".join(timings), flush=True)
     print("Finished", number, "requests including warmup", footprint(), flush=True)
+    if args.check_terminal:
+        from terminal import check
+
+        check(engine, bank, number)
 
 
 if __name__ == "__main__":
