@@ -1,0 +1,161 @@
+% Local Inference Notes. Companion files are clients.tex and the replay archive.
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{mathptmx}
+\usepackage{microtype}
+\usepackage[a4paper,hmargin=29mm,top=26mm,bottom=26mm,headheight=14pt,headsep=15pt]{geometry}
+\usepackage{booktabs}
+\usepackage[font=small,labelfont=bf,labelsep=period]{caption}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={How long until the first word? Timing a local language model from the shell},
+ pdfauthor={ch55secake},pdfsubject={Measuring command startup and first text for local inference}}
+\pdfinfoomitdate=1
+\pdftrailerid{}
+\input{glyphtounicode}
+\pdfgentounicode=1
+\input{clients}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\itshape Local Inference Notes}
+\fancyhead[R]{\small\itshape Command startup and first text}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\newtheorem{prop}{Proposition}
+\setlength{\parindent}{1.35em}
+\linespread{1.045}
+\setlength{\emergencystretch}{1.25em}
+\renewcommand{\arraystretch}{1.18}
+\setlength{\textfloatsep}{14pt plus 2pt minus 2pt}
+\setlength{\intextsep}{12pt plus 2pt minus 2pt}
+\raggedbottom
+\title{\vspace{-1.1cm}\LARGE\bfseries How long until the first word?\\[3pt]Timing a local language model from the shell}
+\author{ch55secake}
+\date{\normalsize 30 December 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+A streaming client can report 33\,ms to first text while a user waits 74\,ms. We time a single vLLM service from a parent process that starts a new command and reads its output. On 30 short prompts run twice, a compiled client reduced the median wait from 73.90 to 35.52\,ms. All 60 pairs returned identical text, token counts and stop reasons. The server took about 26\,ms to prefill either way. A second test keeps both clients open to isolate the cost of starting them. We also examine much longer delays coinciding with host memory pressure. The results indicate when to keep the client open, when a smaller launch cost matters, and when ordinary client changes cannot explain the observed wait.
+\end{abstract}
+
+\section{Which clock sees the delay?}
+
+Consider a shell pipeline that passes a short message to a program on a machine already serving a model. Before the program can make a request it has to start, read the input, load its dependencies and locate the right service. The programmer may see only the duration reported by the program itself. A second clock in the process launching the program can measure the entire wait.
+
+The distinction matters most for a fast local model. A fixed overhead of 40\,ms consumes nearly half of a 90\,ms interaction. The same overhead is less than one percent of a five-second essay. Faster generation and faster command startup may feel different even when they save the same amount of time in a benchmark.
+
+\paragraph{Measurement.}
+Let $t_0$ precede creation of the child process, $t_1$ mark the first byte read from its output pipe, $t_v$ mark the read that first supplies a complete non-whitespace UTF-8 character and $t_f$ follow the final wait for the child. We measure
+\[
+  T_{\mathrm{byte}}=t_1-t_0,\qquad
+  T_{\mathrm{text}}=t_v-t_0,\qquad
+  T_{\mathrm{end}}=t_f-t_0 .
+\]
+The parent writes the input through a pipe and reads stdout and stderr separately. The same parent performs every measurement within an experiment. A new process includes program startup and shutdown. Shell parsing, interactive typing, display rendering and the initial load of the model are outside the measurement.
+
+The client has an internal clock as well. In the supplied Python client it starts after connection to the server. In the Go client it starts just before the HTTP transport connects. Both stop the first-text timer when the response contains visible text. We keep these readings for diagnosis. The externally observed $T_{\mathrm{text}}$ is the comparison of interest.
+\newpage
+
+\section{Thirty short tasks, two orders}
+
+We used Qwen3.5-4B AWQ~\cite{model} with vLLM 0.36.0 on a 12\,GiB RTX~3060, a Ryzen~5~3600 and 16\,GiB of host RAM. Builds shared the Linux machine. The model stayed loaded on the GPU and served one request at a time over loopback. The existing Sprint configuration used a quantized output projection with the leading 64 candidate scores recomputed from the original weights. It verified blocks normally. We used four proposals, temperature 0.7 and a limit of 96 output tokens for both clients.
+
+The program under comparison is a single executable using the Go standard library, cross-compiled with Go 1.26.5 for Linux x86-64. The reference program is the installed Python client run under Python~3.12 with \texttt{-SB}. Both check readiness and server identity. An offline harness ran the reference request builder for twelve combinations of options. The Go tests reproduced the decoded JSON for each. Live comparisons use the same model, prompt, template, seed and sampling controls within each pair. A change in the server's prefill counter of exactly one is required for each observation.
+
+The tasks include copying text, changing case, sorting words and short arithmetic. We alternated which client ran first and reversed the order for each prompt on a second pass. Each program first received an independent warmup request. The two warmups are archived separately. There were no exclusions among the subsequent 120 commands.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{lrrrrrr}
+\toprule
+Client & First text & 95th pct. & Prefill & Exit & CPU & Total (s)\\
+\midrule
+\ShortRows
+\bottomrule
+\end{tabular}
+\caption{The 60 commands per client each produced one response. All values except the final column are in milliseconds. First text, prefill, time through exit and CPU time are medians. The percentile is for first text. Total is the sum of elapsed times through exit.}
+\label{tab:short}
+\end{table}
+
+The estimated saving is the Python median minus the Go median. We drew 10,000 bootstrap samples of 30 prompts with replacement, retaining both passes and both programs together. The 2.5th and 97.5th percentiles of the differences in medians were 37.95 and 38.77\,ms. The median of the within-pair differences, a distinct statistic, was 38.75\,ms. The estimates were similar with Python first (38.08\,ms) and Go first (38.46\,ms).
+
+Every pair delivered the same text, token count and stop reason. All replies ended naturally. Each client produced 760 tokens and passed 36 of 60 checks. Go delivered the first visible character sooner on all 60 pairs and exited sooner on 58. Total time through exit fell by 31.5\%. Replacing the command also preserved all 24 failures. An identical answer is useful for timing but offers no guarantee of correctness.
+\newpage
+\section{What changes if we keep the client open?}
+
+We repeated the comparison with 24 messages from an earlier study and four additional requests, including short essays about cheese and chocolate. This time we included two controls. One Python process and one Go process remained open throughout the trial. Each read independent, single-line messages through its input pipe. No conversation history passed from one prompt to the next. Startup to the interactive banner took 43.94\,ms for Python and 3.08\,ms for Go, paid once before the test.
+
+For open clients $t_0$ precedes the write to the input pipe, and $t_f$ marks receipt of both the reply and its timing line. We used temperature 0.7, seed 359, four proposals and a 1,536-token limit. Each prompt was run once by each of the four methods. The order followed a four-row balanced design. Each method appeared seven times at each position. We kept all observations after four warmup requests on a separate prompt.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{llrrrrr}
+\toprule
+Client & Process & First text & 95th pct. & Prefill & Total (s) & Tokens \\
+\midrule
+\LongRows
+\bottomrule
+\end{tabular}
+\caption{Everyday messages. First text and server prefill are medians in milliseconds. The 95th percentile measures first text. Total includes all 28 requests and excludes gaps between them. Every response stopped naturally and all four conditions returned identical text on each prompt.}
+\label{tab:open}
+\end{table}
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{lrrrrr}
+\toprule
+First client, second client & Saving & Low & High & Earlier & Same \\
+\midrule
+\ClientContrasts
+\bottomrule
+\end{tabular}
+\caption{Saving in median milliseconds to first text when moving from the first client to the second. The limits are paired 95\% bootstrap percentiles over prompts. Earlier counts prompts where the second delivered text first. Same requires identical text, token count and stop reason.}
+\label{tab:diff}
+\end{table}
+
+For a new process the median saving remained about 40\,ms. Keeping Python open removed essentially the entire difference. The interval for the two open programs included zero. Server prefill was between 26 and 27\,ms at the median in every condition. The evidence points to the cost of starting the program as the main explanation for the observed difference.
+
+\paragraph{Two requests.}
+On a short invitation, replacing the Python command with Go reduced the time through exit from 107 to 58\,ms. On the cheese essay, the reduction was from 2,585 to 2,534\,ms for the same 495 tokens. Across all 28 messages the total reduction was 1.82\%. A persistent Python process offered comparable first-text latency without requiring a new executable.
+\newpage
+\section{When the pause is measured in seconds}
+
+The first warmup in the short-command trial took 979\,ms from launch to first text. The API and engine processes incurred 415 major faults during that request. The second took 45\,ms with no major faults. A comparison of those two commands would have assigned the entire difference to the client that happened to run second. In the longer-message trial we reversed which client received the first warmup.
+
+An earlier request from an already running process took 9.92\,s to first text, with 523 major faults and 59.48\,MiB of reads across the API and engine. The following request took 34\,ms and incurred no major faults. The service's control group recorded 5.35\,s of I/O stalls over the first request. Linux pressure counters describe waiting within a scope~\cite{psi}. They need not equal the delay seen by the caller. The counters can overlap one another and cover the entire request, including time after first text.
+
+\paragraph{A limited test of page residency.}
+We identified present, file-backed pages of the Python executable and shared libraries in read-only mappings of the two service processes. A separate process either recorded these pages or also locked matching pages through its own file mappings. It released the locks after each trial. No model weights were locked. After calibration, we left the service idle and then submitted a fixed short prompt without first polling the server.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{rrrr}
+\toprule
+Idle (s) & Held (MiB) & Without lock (ms) & With lock (ms) \\
+\midrule
+\IdleRows
+\bottomrule
+\end{tabular}
+\caption{All eleven first-text delays after calibration. The first 180-second trial ended before its control because another GPU process became active. The held size is the first locked observation in each series.}
+\label{tab:idle}
+\end{table}
+
+None of the eleven probes caused a major fault. All five unprotected observations also finished the wait for first text within 57\,ms. Host pressure varied between trials. Selecting hot pages required warming the service and may itself have removed the condition of interest. These results provide no basis for installing a process to keep those pages resident.
+
+\paragraph{Reproduction and scope.}
+Run \texttt{python3 -SB scripts/verify.py} in the companion archive. See \texttt{client/} for the commands, prompts and timing traces, and \texttt{residency/} for the counter records. The numerical intervals describe variation across these prompts on this machine. They do not model different hardware, operating systems, load periods or human perceptions of delay.
+
+\paragraph{Acknowledgment.}
+Codex assisted with implementation, experiments, analysis and writing.
+
+\begingroup\small
+\begin{thebibliography}{2}
+\setlength{\itemsep}{1.2pt}\setlength{\parskip}{0pt}
+\bibitem{model} cyankiwi. \href{https://huggingface.co/cyankiwi/Qwen3.5-4B-AWQ-4bit/tree/d3e78b50c727b1f34802f440ca84b25781625352}{Qwen3.5-4B-AWQ-4bit}. Hugging Face, revision \texttt{d3e78b50c727}.
+\bibitem{psi} Linux kernel documentation. \href{https://docs.kernel.org/accounting/psi.html}{PSI --- Pressure Stall Information}.
+\end{thebibliography}
+\endgroup
+\end{document}

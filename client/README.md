@@ -2,6 +2,41 @@
 
 The original Python client reports how long it waits after connecting to vLLM. A fresh invocation also has to start Python, load the libraries and open the connection. The [Go client](ask.go) is an optional way to send the same request from a short-lived command. Both clients talk directly to the existing service over loopback. There is no background helper.
 
+[Paper](../pdf/02-command-latency.pdf) · [Paired results](paired.csv) · [Full timing table](summary.csv) · [Raw observations](data/result.jsonl) · [Warmup](data/prime.jsonl)
+
+## Which command should I use?
+
+For repeated chat, keep `python3 -SB ask9.py demo --interactive` open in the server directory. Each line starts a separate request. This already gave **33.4 ms** median time to first text. For an application or script that starts a new command on every request, the Go executable is almost as quick.
+
+[![Time to first text by client and process lifetime](latency.svg)](open_summary.csv)
+
+In the [28-message comparison](open_cases.csv) the four ways of sending prompts returned identical replies on every prompt. Each delivered 14,173 tokens with all 28 responses stopping naturally. New Go commands produced visible text a median **40.03 ms earlier** than new Python commands, with a 95% paired interval of 39.45–40.55 ms. Keeping Python open saved 42.27 ms against launching it each time. For the two open clients, the difference was −0.41 ms and its interval included zero. The remaining differences are small relative to the time spent generating long responses.
+
+The same 495-token cheese essay took 2.585 s through exit in a fresh Python process and 2.534 s in Go. A one-sentence invitation took 107 and 58 ms. Across these messages a fresh Go command saved **1.82% of total time**. The 31.5% result below applies specifically to short commands.
+
+[All contrasts](open_pairs.csv) · [Startup](open/startup.json) · [Four primers](open/prime.jsonl) · [112 observations](open/result.jsonl)
+
+## Fresh commands
+
+On a warm server the first visible character took a median **73.90 ms with Python and 35.52 ms with Go**. Both clients delivered the same reply, token count and stop reason on all 60 pairs. This includes the mistakes. Both passed 36 of the 60 checks across the two passes.
+
+| Measurement | Python | Go |
+|---|---:|---:|
+| Median first visible character, from process launch | 73.90 ms | 35.52 ms |
+| 95th percentile | 77.68 ms | 37.75 ms |
+| Longest wait | 276.30 ms | 42.10 ms |
+| Median first text reported inside the command | 33 ms | 32 ms |
+| Median prefill reported by vLLM | 26.35 ms | 26.24 ms |
+| Median time through exit | 154.92 ms | 101.52 ms |
+| Median CPU time used by the command | 52.31 ms | 6.11 ms |
+| Cumulative elapsed time, 760 tokens each | 9.18 s | 6.29 s |
+
+The difference between the first-text medians was **38.38 ms** with a 95% paired bootstrap interval of **37.95 to 38.77 ms**. The median within-pair difference was 38.75 ms. Go returned the first text sooner in 60/60 pairs and exited sooner in 58/60. The first-text advantage was 38.08 ms with Python first and 38.46 ms with Go first. The timer includes child startup, pipe delivery and scheduling. Python starts its internal timer after connecting and Go starts just before connecting. The parent uses the same external clock for both.
+
+Short jobs benefit most. Across these 60 calls, the commands spent 31.5% less time in total. On a lengthy reply a fixed 38 ms saving accounts for a much smaller fraction. If you already use an open interactive client, you pay the process startup cost once.
+
+The first primer took 979 ms with 415 major faults across the API and engine. The next primer took 45 ms with no such faults. Python happened to be first. Comparing these two primers would confound runtime startup with server readiness. Keeping the service warm matters more than the choice of client in that situation.
+
 ## Build and use
 
 The benchmark installation is the Linux [Stride client](../rtx3060/qwen35/stride/CHAT.md) for Qwen3.5-4B. Run the binary from that directory as its owner or give `--dir` the full path. The new client reads the same private readiness and endpoint files. It checks that the vLLM process, user, directory and port match. Use one of the following builds with Go 1.24 or later. No external packages are required.
@@ -53,4 +88,14 @@ sha256sum -c SHA256SUMS
 python3 -SB measure.py "$HOME/qwen35/stride" demo
 ```
 
-Keep endpoint and service files private. Only `prime.jsonl` and `result.jsonl` are needed for the offline timing analysis.
+The measured binary was built with Go 1.26.5, with CGO disabled, for Linux on x86-64. Its 6,471,842 bytes have SHA-256 `b4c41426f0bab17c0477a61fd685a3eb60a452999d317b333f9f6be46b6dddf2`. The executable is optional and stays outside Git. To build it alongside the complete archive, run `python3 -SB scripts/export_kit.py ../my-inference-kit --linux-client` from a clean checkout. Other Go versions can produce a different binary.
+
+The [preparation script](prepare.py) records checksums for both Python files against the [installed versions](../provenance/installed.json). The live measurements run under one unprivileged Linux account. The two commands use the same directory, service, foreground scheduling and pipes.
+
+Keep endpoint and service files private. Only `prime.jsonl` and `result.jsonl` are needed in `client/data` for the [offline timing analysis](results.py). To repeat the open-client control use another fresh stage and `python3 -SB reuse.py "$HOME/qwen35/stride" demo`. Transfer `startup.json` as well as the two JSONL files to `client/open`.
+
+```sh
+python3 -SB client/results.py
+python3 -SB client/compare.py
+python3 -SB client/latency.py
+```

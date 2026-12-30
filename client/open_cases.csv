@@ -1,0 +1,29 @@
+number,prompt,unique_replies,python_visible_ms,go_visible_ms,python-open_visible_ms,go-open_visible_ms,python_wall_ms,go_wall_ms,python-open_wall_ms,go-open_wall_ms,python_tokens,go_tokens,python-open_tokens,go-open_tokens
+1,Write a short essay about the smell of a secondhand bookshop.,1,77.36052,35.5541,32.40519,33.47309,3341.22885,3290.39535,3291.25774,3289.58861,597,597,597,597
+2,I want a two-paragraph explanation of how a fridge moves heat. Imagine I'm a curious 12-year-old.,1,72.66126,35.00909,31.86187,34.74308,1418.49152,1370.66388,1367.29265,1369.55909,247,247,247,247
+3,"Draft an informal message asking a friend to feed my cat on Sunday. She needs half a tin at 6 pm, and the spare key is at number 12.",1,73.86652,34.98922,33.62358,31.86292,448.17399,399.70748,396.92306,395.839,67,67,67,67
+4,Make a practical four-point checklist for recording a podcast in a flat with noisy neighbours.,1,76.15348,35.84087,33.42407,32.59993,2979.73694,2928.24412,2925.80264,2927.76794,532,532,532,532
+5,Write a 200-word scene about a baker who keeps finding paper stars in the dough. Let the story end with an unexpected sound.,1,74.65072,35.70406,32.40646,31.92948,1654.75974,1605.13911,1602.97561,1601.7115,267,267,267,267
+6,Explain why a train journey often feels shorter on the return trip. Distinguish perception from the actual timetable.,1,73.90826,35.22066,31.71388,36.42464,5517.66352,5465.48574,5461.483,5466.64413,1091,1091,1091,1091
+7,Help me write an email to our climbing club moving next Tuesday's meeting from 7 pm to 7:30. Give me a short subject line too.,1,75.44561,34.50375,33.57491,32.88475,487.12779,435.95347,434.63362,434.04768,86,86,86,86
+8,"Suggest a 90-minute walking tour of an imaginary harbour town. Include three stops, one of them indoors.",1,73.75359,34.97072,33.09719,33.77298,6341.65042,6293.47602,6290.31364,6290.70018,1203,1203,1203,1203
+9,Tell me how a rotary phone dial communicated a number to the exchange. Use simple language and a concrete example.,1,75.95642,36.35434,32.95419,41.75165,2286.01486,2239.14522,2234.03079,2241.11144,522,522,522,522
+10,Write a short essay about playing chess in a public park.,1,75.63215,35.70572,33.29895,34.77689,1979.40118,1929.78385,1926.52437,1927.69182,369,369,369,369
+11,I have a small balcony with no direct sun. Give me four low-cost ways to make it a better place to read.,1,79.44175,34.91385,34.31185,32.79922,4332.57883,4278.04014,4276.25371,4275.06094,782,782,782,782
+12,Explain packet loss and latency with a table and a short example from a voice call.,1,75.79775,35.66578,32.36539,33.77034,4481.89506,4432.50997,4427.58771,4428.69423,846,846,846,846
+13,Write a 180-word adventure about a lost bus ticket that becomes a map. Set it in winter.,1,75.05392,35.46585,33.3341,37.58679,1668.12629,1619.51664,1615.79237,1619.1303,259,259,259,259
+14,What is the difference between a novella and a short story? Explain with two made-up plots.,1,73.81324,36.29004,33.99956,33.49173,6867.33039,6817.97517,6814.52379,6813.59939,1282,1282,1282,1282
+15,Write a short essay about the design of street signs.,1,75.95535,35.56928,34.1481,33.80751,2995.62393,2945.78678,2939.09493,2942.40106,516,516,516,516
+16,"Help me set ground rules for a four-person flat share. Focus on noise, food, and shared purchases.",1,74.14594,35.69723,34.30785,33.48731,6151.69239,6103.9587,6100.83849,6104.03963,1183,1183,1183,1183
+17,Suggest a five-step plan for sorting a messy box of family photos. I have one free Saturday and a scanner.,1,71.635,35.10635,34.40676,41.61085,4256.4741,4210.74403,4207.18992,4213.39876,766,766,766,766
+18,Describe the sound of a thunderstorm to someone who has only heard recordings of rain. Give me a single vivid paragraph.,1,76.50311,35.13071,35.00385,36.15661,993.51828,942.28067,939.7748,941.53817,176,176,176,176
+19,Why do some rivers meander? Explain erosion and deposition using a bend in a river as an example.,1,75.25805,36.40342,33.25524,33.29275,3320.64212,3271.27982,3267.50119,3267.55258,653,653,653,653
+20,"Can you write a short message declining a gig because I already have travel booked? Keep it warm, no excuses beyond that.",1,74.78289,34.74727,33.15585,34.04006,511.07129,461.29981,458.72368,459.40557,88,88,88,88
+21,Write a funny 200-word monologue by a vending machine that has been moved from a gym to an art school.,1,75.67264,34.31959,31.74719,33.72768,1769.4982,1718.14664,1714.45271,1716.66076,282,282,282,282
+22,"In plain English, how does the clutch in a manual car help start the car moving? Include a simple analogy.",1,75.90238,36.6614,32.6934,42.49702,2099.29168,2050.79947,2046.08994,2054.18799,449,449,449,449
+23,"Make a six-item packing list for a one-night visit to a friend. We're going for a walk, then out for dinner.",1,78.70108,43.38988,36.5214,37.21735,1427.2072,1380.71552,1375.47868,1373.84695,246,246,246,246
+24,Write a short essay about the appeal of making things out of clay.,1,76.80271,35.34861,32.45309,33.89792,3152.95083,3101.32845,3096.95883,3098.4496,585,585,585,585
+25,Write me a short essay about cheese,1,77.68387,36.02685,34.12906,32.36785,2585.47537,2533.63062,2530.69145,2529.51336,495,495,495,495
+26,Write me a short essay about chocolate,1,76.67985,35.77907,34.63302,43.59467,2529.34121,2482.51599,2480.4263,2486.90708,480,480,480,480
+27,Tell a friend I can meet at the park on Sunday in one sentence.,1,77.01642,35.93593,34.36354,33.36997,107.33923,58.18548,55.45704,54.83886,9,9,9,9
+28,Why does the sky look paler near the horizon? Answer in three sentences.,1,75.34137,36.0413,34.49473,33.95664,536.31749,487.25564,483.65701,483.3732,95,95,95,95

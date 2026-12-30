@@ -1,0 +1,13 @@
+control,test,field,median_saving_ms,median_paired_ms,low_ms,high_ms,test_sooner,identical,total_saved_pct
+python,go,visible_ms,40.03486,39.76425,39.45193,40.55377,28,28,52.6207
+python,go,wall_ms,46.84743,49.37369,46.82522,51.84475,28,28,1.81879
+python,python-open,visible_ms,42.27331,42.11326,41.34181,42.79505,28,28,55.67711
+python,python-open,wall_ms,50.44949,52.57733,48.91491,56.529,28,28,1.93977
+python,go-open,visible_ms,41.86215,41.43423,40.76199,42.42929,28,28,53.44569
+python,go-open,wall_ms,43.66878,52.15755,42.43413,55.96201,28,28,1.88005
+go,python-open,visible_ms,2.23844,2.21111,1.45938,2.59991,28,28,6.45094
+go,python-open,wall_ms,3.60206,3.31535,2.08969,6.69185,27,28,0.12322
+go,go-open,visible_ms,1.82729,1.69038,0.8017,2.21675,21,28,1.74124
+go,go-open,wall_ms,-3.17865,1.99891,-4.39109,4.11726,22,28,0.06239
+python-open,go-open,visible_ms,-0.41116,-0.79008,-1.44346,0.3805,11,28,-5.03447
+python-open,go-open,wall_ms,-6.78071,-1.13699,-8.09805,1.17809,10,28,-0.0609

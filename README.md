@@ -1,8 +1,8 @@
 # Local Inference Notes
 
-**How fast can one 12 GiB RTX 3060 answer a single request?** We measure Qwen through vLLM, from the first visible word to the last token, and check what happens to the output. The archive includes scripts, traces, an offline explorer and the paper. No model weights are included.
+**How fast can one 12 GiB RTX 3060 answer a single request?** We measure Qwen through vLLM, from command launch to the last token, and check what happens to the output. The archive includes scripts, traces, an offline explorer and the papers. No model weights are included.
 
-[Read the paper](pdf/01-prompt-vocabulary.pdf) · [Explore the traces](explorer.html) · [Replay](#replay-on-a-laptop) · [Use the client](#on-the-gpu-host) · [Check model fit](hardware/README.md)
+[Code editing](pdf/01-prompt-vocabulary.pdf) · [Command latency](pdf/02-command-latency.pdf) · [Explore the traces](explorer.html) · [Replay](#replay-on-a-laptop) · [Use the client](#on-the-gpu-host) · [Check model fit](hardware/README.md)
 
 ## A missing token can end a draft
 
@@ -56,11 +56,18 @@ printf '%s\n' 'def size(n=8):' '    return n' | python3 -SB ask9.py demo --edit 
 
 For a separate copy of the scripts, run `python3 -SB scripts/export_chat.py /path/to/qwen35.zip` from the repository. The [installation notes](rtx3060/qwen35/warm/REPLAY.md) cover the dependencies and model staging on the GPU host. The ZIP excludes the runtime, private endpoint files and model. The [launcher](rtx3060/qwen35/warm/install/serve.sh) binds to loopback.
 
+For a series of messages, keep `python3 -SB ask9.py demo --interactive` open. For separate shell commands, the [optional Go client](client/README.md) cut the median wait for first text from **73.9 to 35.5 ms**. All 60 short pairs returned identical replies on the same server. Both clients spent about 26 ms in prefill.
+
+[![Median wait from a fresh command or an open client to visible text on 28 longer messages](client/latency.svg)](client/README.md)
+
+On the [28 longer messages](client/open_cases.csv), keeping Python open got the first text in **33.4 ms** at the median. This was as quick as the open Go client. For the same 495-token cheese essay, moving from a fresh Python command to a fresh Go command saved 52 ms over the whole response.
+
 ## Study index
 
 | Question | Evidence |
 |---|---|
 | Can the draft use the identifiers in the input? | [Vocabulary and block endings](vocabulary/README.md) · [Fresh prompts](vocabulary/fresh.json) |
+| How much of the delay comes from the command? | [Python and Go](client/README.md) · [Matched command timings](client/paired.csv) |
 | How many tokens should the model propose? | [Draft length and instruction placement](rtx3060/qwen35/stride/README.md) · [33 runs](rtx3060/qwen35/stride/REPLAY.md) |
 | Can we make first use predictable? | [Warmup and the 4B projection](rtx3060/qwen35/warm/README.md) · [Timing data](rtx3060/qwen35/warm/requests.csv) |
 | Why is the first word slow after idle time? | [Process counters and library residency](residency/README.md) · [Idle probes](residency/idle.csv) |

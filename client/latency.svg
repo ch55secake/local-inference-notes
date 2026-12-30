@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title description" viewBox="0 0 1110 437">
+<title id="title">Time to first visible character across four ways to call the same model</title>
+<desc id="description">Python command took 75.7 milliseconds at the median. Go command took 35.6 milliseconds at the median. Python, kept open took 33.4 milliseconds at the median. Go, kept open took 33.8 milliseconds at the median.</desc>
+<rect width="1110" height="437" rx="13" fill="#f7f8f5"/>
+<g font-family="system-ui, -apple-system, Segoe UI, sans-serif">
+<text x="38" y="51" font-size="30" font-weight="670" fill="#152e34" text-anchor="start">How long until the first word?</text>
+<text x="38" y="83" font-size="18" font-weight="450" fill="#4e6568" text-anchor="start">28 messages  /  Qwen3.5-4B  /  one active request</text>
+<text x="1070" y="53" font-size="17" font-weight="600" fill="#4e6568" text-anchor="end">RTX 3060    ·    vLLM</text>
+<text x="38" y="137" font-size="16" font-weight="600" fill="#4e6568" text-anchor="start">Client</text>
+<text x="277.0" y="137" font-size="15" font-weight="450" fill="#4e6568" text-anchor="middle">0</text>
+<line x1="277.0" y1="152" x2="277.0" y2="355" stroke="#d2dfda" stroke-width="1"/>
+<text x="381.0" y="137" font-size="15" font-weight="450" fill="#4e6568" text-anchor="middle">20</text>
+<line x1="381.0" y1="152" x2="381.0" y2="355" stroke="#d2dfda" stroke-width="1"/>
+<text x="485.0" y="137" font-size="15" font-weight="450" fill="#4e6568" text-anchor="middle">40</text>
+<line x1="485.0" y1="152" x2="485.0" y2="355" stroke="#d2dfda" stroke-width="1"/>
+<text x="589.0" y="137" font-size="15" font-weight="450" fill="#4e6568" text-anchor="middle">60</text>
+<line x1="589.0" y1="152" x2="589.0" y2="355" stroke="#d2dfda" stroke-width="1"/>
+<text x="693.0" y="137" font-size="15" font-weight="450" fill="#4e6568" text-anchor="middle">80</text>
+<line x1="693.0" y1="152" x2="693.0" y2="355" stroke="#d2dfda" stroke-width="1"/>
+<text x="797.0" y="137" font-size="15" font-weight="450" fill="#4e6568" text-anchor="middle">100 ms</text>
+<line x1="797.0" y1="152" x2="797.0" y2="355" stroke="#d2dfda" stroke-width="1"/>
+<text x="921" y="137" font-size="16" font-weight="600" fill="#4e6568" text-anchor="end">Median</text>
+<text x="1070" y="137" font-size="16" font-weight="600" fill="#4e6568" text-anchor="end">95th pct.</text>
+<line x1="38" y1="253" x2="1070" y2="253" stroke="#d2dfda" stroke-width="1"/>
+<text x="38" y="184" font-size="20" font-weight="560" fill="#152e34" text-anchor="start">Python command</text>
+<line x1="670.39" y1="177" x2="686.25" y2="177" stroke="#425478" stroke-width="2"/>
+<line x1="686.25" y1="168" x2="686.25" y2="186" stroke="#425478" stroke-width="2"/>
+<rect x="277" y="167" width="393.39" height="20" rx="3" fill="#425478"/>
+<text x="921" y="184" font-size="20" font-weight="670" fill="#425478" text-anchor="end">75.7 ms</text>
+<text x="1070" y="184" font-size="19" font-weight="500" fill="#4e6568" text-anchor="end">78.7 ms</text>
+<text x="38" y="233" font-size="20" font-weight="560" fill="#152e34" text-anchor="start">Go command</text>
+<line x1="462.21" y1="226" x2="467.64" y2="226" stroke="#116b60" stroke-width="2"/>
+<line x1="467.64" y1="217" x2="467.64" y2="235" stroke="#116b60" stroke-width="2"/>
+<rect x="277" y="216" width="185.21" height="20" rx="3" fill="#116b60"/>
+<text x="921" y="233" font-size="20" font-weight="670" fill="#116b60" text-anchor="end">35.6 ms</text>
+<text x="1070" y="233" font-size="19" font-weight="500" fill="#4e6568" text-anchor="end">36.7 ms</text>
+<text x="38" y="290" font-size="20" font-weight="560" fill="#152e34" text-anchor="start">Python, kept open</text>
+<line x1="450.57" y1="283" x2="459.02" y2="283" stroke="#425478" stroke-width="2"/>
+<line x1="459.02" y1="274" x2="459.02" y2="292" stroke="#425478" stroke-width="2"/>
+<rect x="277" y="273" width="173.57" height="20" rx="3" fill="#425478"/>
+<text x="921" y="290" font-size="20" font-weight="670" fill="#425478" text-anchor="end">33.4 ms</text>
+<text x="1070" y="290" font-size="19" font-weight="500" fill="#4e6568" text-anchor="end">35.0 ms</text>
+<text x="38" y="339" font-size="20" font-weight="560" fill="#152e34" text-anchor="start">Go, kept open</text>
+<line x1="452.71" y1="332" x2="497.98" y2="332" stroke="#116b60" stroke-width="2"/>
+<line x1="497.98" y1="323" x2="497.98" y2="341" stroke="#116b60" stroke-width="2"/>
+<rect x="277" y="322" width="175.71" height="20" rx="3" fill="#116b60"/>
+<text x="921" y="339" font-size="20" font-weight="670" fill="#116b60" text-anchor="end">33.8 ms</text>
+<text x="1070" y="339" font-size="19" font-weight="500" fill="#4e6568" text-anchor="end">42.5 ms</text>
+<line x1="38" y1="371" x2="1070" y2="371" stroke="#d2dfda" stroke-width="1"/>
+<text x="38" y="408" font-size="18" font-weight="450" fill="#4e6568" text-anchor="start">The clock starts at command launch or when a line enters an open client. The model is already loaded.</text>
+</g>
+</svg>

@@ -195,6 +195,25 @@ def build_checks(tmp):
             {"prompts.json", "models", "result.jsonl", "samples.gpu", ".venv"}
         )
     run("hardware/catalogue.py")
+    run("client/parity.py", "--out", tmp / "requests.json")
+    same(tmp / "requests.json", ROOT / "client/requests.json")
+    run("client/results.py", "--out", tmp)
+    for sheet in ("summary.csv", "paired.csv"):
+        same(tmp / sheet, ROOT / "client" / sheet)
+    run("client/compare.py", "--out", tmp)
+    for sheet in ("open_summary.csv", "open_pairs.csv", "open_cases.csv"):
+        same(tmp / sheet, ROOT / "client" / sheet)
+    run(
+        "client/latency.py",
+        "--table",
+        tmp / "open_summary.csv",
+        "--out",
+        tmp / "latency.svg",
+    )
+    same(tmp / "latency.svg", ROOT / "client/latency.svg")
+    print(
+        "Checked both command timings and the 12 reference request modes.", flush=True
+    )
     run("-m", "unittest", "test_payload", folder=ROOT / "hardware")
     run("hardware/payload.py", "--out", tmp)
     same(ROOT / "hardware/payload.csv", tmp / "payload.csv")
@@ -239,10 +258,15 @@ def build_checks(tmp):
     same(page, ROOT / "explorer.html")
     run("explorer/figure.py", "--out", tmp / "edits.svg")
     same(tmp / "edits.svg", ROOT / "explorer/edits.svg")
-    run("paper/tables.py", "--out", tmp / "tables.tex")
-    same(tmp / "tables.tex", ROOT / "paper/tables.tex")
-    pdf = (ROOT / "pdf/01-prompt-vocabulary.pdf").read_bytes()
-    assert pdf.startswith(b"%PDF-") and pdf.rstrip().endswith(b"%%EOF")
+    for script, name in [
+        ("tables", "01-prompt-vocabulary"),
+        ("clients", "02-command-latency"),
+    ]:
+        tex = script + ".tex"
+        run(f"paper/{script}.py", "--out", tmp / tex)
+        same(tmp / tex, ROOT / "paper" / tex)
+        pdf = (ROOT / f"pdf/{name}.pdf").read_bytes()
+        assert pdf.startswith(b"%PDF-") and pdf.rstrip().endswith(b"%%EOF")
     print("Paper tables and README figure match the observations.", flush=True)
 
 

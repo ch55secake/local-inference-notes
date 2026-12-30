@@ -67,7 +67,7 @@ def safe_archive(path, revision):
     return len(files)
 
 
-def export(dest):
+def export(dest, linux=False):
     if dest.exists() or dest.is_symlink():
         raise FileExistsError("Choose a new output directory")
     if dest.resolve().is_relative_to(ROOT):
@@ -106,9 +106,33 @@ def export(dest):
             )
         for paper in sorted((tree / "pdf").glob("*.pdf")):
             shutil.copyfile(paper, package / paper.name)
-        (package / "README.txt").write_text(
-            GUIDE.format(revision=revision, prefix=PREFIX)
-        )
+        note = GUIDE.format(revision=revision, prefix=PREFIX)
+        if linux:
+            executable = package / "ask-linux-amd64"
+            subprocess.run(
+                [
+                    "go",
+                    "build",
+                    "-trimpath",
+                    "-buildvcs=false",
+                    "-ldflags=-s -w",
+                    "-o",
+                    str(executable),
+                    "ask.go",
+                ],
+                cwd=tree / "client",
+                env=dict(os.environ, CGO_ENABLED="0", GOOS="linux", GOARCH="amd64"),
+                check=True,
+            )
+            executable.chmod(0o700)
+            note += (
+                "\nask-linux-amd64 is the optional command client for Linux x86-64.\n"
+                "It talks only to an existing local server. Read client/README.md\n"
+                "inside the full archive. Run from the directory on the server\n"
+                "that contains your private endpoint files or supply --dir.\n"
+                "The source ZIP includes client/ask.go. The executable stays outside Git.\n"
+            )
+        (package / "README.txt").write_text(note)
         lines = []
         for path in sorted(package.iterdir()):
             with path.open("rb") as stream:
@@ -125,4 +149,10 @@ if __name__ == "__main__":
     os.umask(0o077)
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("destination", type=Path)
-    export(p.parse_args().destination.absolute())
+    p.add_argument(
+        "--linux-client",
+        action="store_true",
+        help="Also cross-compile the console client for Linux x86-64 using Go",
+    )
+    args = p.parse_args()
+    export(args.destination.absolute(), args.linux_client)
