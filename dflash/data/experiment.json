@@ -1,0 +1,41 @@
+{
+  "engine_s": 896.459,
+  "prime_s": 4.828,
+  "width": 7,
+  "groups": [
+    "writing",
+    "new-code",
+    "functions",
+    "new-edits",
+    "checks"
+  ],
+  "repeats": 2,
+  "serial": true,
+  "max_model_len": 1536,
+  "verifier": "block",
+  "draft_temperature_scale": 0.8,
+  "output": {
+    "model": "Qwen3_5ForConditionalGeneration",
+    "head": "VocabParallelEmbedding",
+    "tied": true,
+    "dtype": "torch.bfloat16",
+    "shape": [
+      248320,
+      2560
+    ],
+    "bytes": 1271398400
+  },
+  "drafter": "blake-lucas/Qwen3.5-4B-DFlash-W4A16-MSE-G32-BF16-QKV",
+  "revision": "81fa9f91aac86fb7e83802824ba882c5f579b003",
+  "tensors": {
+    "tensors": 119,
+    "packed": 25
+  },
+  "kv_mib": 720,
+  "footprint_after_prime": {
+    "free_mib": 252,
+    "device_mib": 11922,
+    "peak_allocated_mib": 4724.72,
+    "peak_reserved_mib": 4884.0
+  }
+}

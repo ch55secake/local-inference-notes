@@ -84,6 +84,7 @@ On the [28 longer messages](client/open_cases.csv), keeping Python open got the 
 | Can we propose unchanged code directly from the input? | [Source lookup](lookup/README.md) · [24 new edits](lookup/tasks.json) · [Time by component](lookup/factors.csv) |
 | Does greedy verification always give the same text? | [Original output head](lookup/ORIGINAL.md) · [Inspect two replies](explorer.html#single/2/183) · [Every change and repeat](lookup/head_stability.csv) |
 | Should chat proposals be cooler? | [Keep the default](sampling/README.md#results) · [48 pairs of answers](explorer.html#proposals/1) · [30 short challenges at two seeds](sampling/paired.csv) |
+| Is a smaller draft vocabulary faster for writing? | [DFlash rose from 144 to 172 tok/s](dflash/README.md#results) · [Two more replies hit the length limit](explorer.html#parallel/40) |
 | Can the draft use the identifiers in the input? | [Vocabulary and block endings](vocabulary/README.md) · [Fresh prompts](vocabulary/fresh.json) |
 | Does a longer proposal help a neural draft? | [Six versus eight](vocabulary/LENGTHS.md) · [Try it](vocabulary/TERMINAL.md) |
 | How much of the delay comes from the command? | [Python and Go](client/README.md) · [Matched command timings](client/paired.csv) |

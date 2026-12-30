@@ -214,6 +214,7 @@ def serial_followups(tmp):
     compare("lookup", "factors", "factors", "--original", prefix="head_")
     compare("lookup", "stability", "stability", prefix="head_")
     compare("sampling", "assess", common + "repetition")
+    compare("dflash", "replay", common + "rounds")
 
 
 def build_checks(tmp):
