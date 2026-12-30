@@ -1,0 +1,171 @@
+"""Run the offline replay and check published links, archives and derived results."""
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+from zipfile import ZipFile
+
+ROOT = Path(__file__).resolve().parents[1]
+SKIP = {".git", ".venv", "__pycache__", ".ruff_cache", ".pytest_cache"}
+BLOCKED = {
+    ".local",
+    ".safetensors",
+    ".pt",
+    ".pth",
+    ".so",
+    ".gguf",
+    ".bin",
+    ".npz",
+    ".pid",
+    ".pkl",
+    ".pem",
+    ".key",
+    ".onnx",
+    ".dylib",
+    ".ckpt",
+    ".p12",
+    ".log",
+}
+SIGNATURE = re.compile(
+    rb"-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----|github_pat_[a-zA-Z0-9_]{30,}|gh[pousr]_[a-zA-Z0-9_]{30,}|hf_[A-Za-z0-9]{32,}|sk-[A-Za-z0-9_-]{35,}|AKIA[A-Z0-9]{16}"
+)
+
+
+def tree():
+    # Only walk the research tree. Do not follow symlinks into a hardware installation.
+    for folder, sub, files in os.walk(ROOT, followlinks=False):
+        sub[:] = [n for n in sub if n not in SKIP]
+        for f in files:
+            p = Path(folder) / f
+            if p.is_symlink():
+                raise RuntimeError(f"Unexpected symlink {p.relative_to(ROOT)}")
+            if f == ".DS_Store":
+                continue
+            yield p
+
+
+def audit():
+    checked = links = 0
+    for p in tree():
+        rel = p.relative_to(ROOT)
+        if (
+            p.suffix.lower() in BLOCKED
+            or p.name in (".env", "tokenizer.json", "id_rsa")
+            or any(
+                k in rel.parts for k in ("models", "weights", "engine-cache", "headers")
+            )
+        ):
+            raise ValueError(f"Unexpected runtime file {rel}")
+        checked += 1
+        if p.stat().st_size > 40 * 2**20:
+            raise ValueError(f"Oversized file {rel}")
+        data = p.read_bytes()
+        if SIGNATURE.search(data):
+            raise ValueError(f"Possible private credential in {rel}")
+        if p.suffix != ".md":
+            continue
+        for url in re.findall(r"\]\(([^)\s]+)\)", data.decode()):
+            u = urlsplit(url)
+            if u.scheme in ("http", "https", "mailto"):
+                continue
+            target = (p.parent / unquote(u.path)).resolve() if u.path else p
+            if (
+                u.scheme
+                or u.netloc
+                or not target.is_relative_to(ROOT)
+                or not target.exists()
+            ):
+                raise ValueError(f"Broken link in {rel} to {url}")
+            if u.fragment and target.suffix == ".md":
+                titles = re.findall(
+                    r"^#+\s+(.+)$", target.read_text(), flags=re.MULTILINE
+                )
+                ids = {
+                    re.sub(r"[^\w -]", "", s.strip().lower()).replace(" ", "-")
+                    for s in titles
+                }
+                if unquote(u.fragment) not in ids:
+                    raise ValueError(f"Bad heading link in {rel} to {url}")
+            links += 1
+    print(f"Checked {checked} files and {links} repository links.", flush=True)
+
+
+def run(*cmd, folder=ROOT):
+    result = subprocess.run(
+        [sys.executable, "-SB", *map(str, cmd)],
+        cwd=folder,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode:
+        print(result.stdout[-1800:])
+        print(result.stderr[-3200:], file=sys.stderr)
+        result.check_returncode()
+    return result.stdout
+
+
+def same(a, b):
+    if a.read_bytes() != b.read_bytes():
+        raise ValueError(f"Regenerated {a.name} differs from committed copy")
+
+
+def build_checks(tmp):
+    out = tmp / "chat.zip"
+    print(run("scripts/export_chat.py", out).strip(), flush=True)
+    with ZipFile(out) as z:
+        assert len(z.namelist()) == 51
+        for n in z.namelist():
+            assert n.startswith("qwen35/") and ".." not in Path(n).parts
+            assert Path(n).suffix not in BLOCKED
+        for line in z.read("qwen35/SHA256SUMS").decode().splitlines():
+            expected, rel = line.split("  ", 1)
+            assert hashlib.sha256(z.read("qwen35/" + rel)).hexdigest() == expected
+    run("hardware/catalogue.py")
+    catalog = json.loads((ROOT / "hardware/catalogue.json").read_text())
+    rev = json.loads((ROOT / "hardware/revisions.json").read_text())
+    assert {x["repo"]: x["revision"] for x in catalog} == rev
+    for x in catalog:
+        assert all(
+            sum(v["parts"].values()) > 0 and v["bytes"] > 0 for v in x["files"].values()
+        )
+    for job, outputs in [
+        ("screen", ["coverage"]),
+        ("generalize", ["holdout"]),
+        ("boundaries", ["boundaries", "boundary_cases"]),
+    ]:
+        run(f"vocabulary/{job}.py", "--out", tmp)
+        for name in outputs:
+            same(tmp / (name + ".csv"), ROOT / "vocabulary" / (name + ".csv"))
+    run("-m", "unittest", "test_study", folder=ROOT / "vocabulary")
+    print(
+        "Token coverage, step bounds, paired intervals and request order passed.",
+        flush=True,
+    )
+    page = tmp / "explorer.html"
+    print(run("explorer/build.py", "--out", page).strip(), flush=True)
+    same(page, ROOT / "explorer.html")
+
+
+if __name__ == "__main__":
+    if not __debug__ or sys.version_info < (3, 11):
+        raise RuntimeError("Use Python 3.11+ with assertions")
+    os.environ.pop("PYTHONOPTIMIZE", None)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--skip-archive", action="store_true", help="Omit the original eight studies"
+    )
+    args = parser.parse_args()
+    audit()
+    with tempfile.TemporaryDirectory() as tmp:
+        build_checks(Path(tmp))
+    if not args.skip_archive:
+        print(run("scripts/replay.py"), end="")
+    print("Offline checks complete.")
