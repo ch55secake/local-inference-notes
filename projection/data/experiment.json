@@ -1,0 +1,42 @@
+{
+  "engine_s": 764.996,
+  "prime_s": 3.306,
+  "groups": [
+    "writing",
+    "checks",
+    "new-code",
+    "new-edits"
+  ],
+  "serial": true,
+  "repeats": 2,
+  "verifier": "block",
+  "drafter": "english",
+  "widths": [
+    6,
+    4
+  ],
+  "code": [
+    "tied@4",
+    "sprint@4"
+  ],
+  "sampled": [
+    "tied@4",
+    "sprint@4",
+    "tied@6",
+    "sprint@6"
+  ],
+  "draft_scale": 0.8,
+  "shape": [
+    248320,
+    2560
+  ],
+  "dtype": "torch.bfloat16",
+  "original": "UnquantizedEmbeddingMethod",
+  "sprint": "LocalProjection",
+  "footprint_after_prime": {
+    "free_mib": 622,
+    "device_mib": 11922,
+    "peak_allocated_mib": 4369.54,
+    "peak_reserved_mib": 4500.0
+  }
+}

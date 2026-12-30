@@ -121,6 +121,15 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
                     assert "token" in pg.locator("#common").inner_text()
                     assert pg.evaluate("document.body.scrollWidth") <= w
                 pg.locator("#narrow").uncheck()
+            if value == "stalls":
+                assert pg.locator("#wait-panel").is_visible()
+                assert pg.locator("#waits i.idle").count() == 38
+                assert "111 major faults" in pg.locator("#waits").inner_text()
+                pg.locator("#narrow").check()
+                assert pg.locator("#choices button").count() == 2
+                pg.locator("#choices button").last.click()
+                assert pg.locator("#waits i.idle").count() == 7
+                pg.locator("#narrow").uncheck()
             pg.locator("#choices button").last.click()
             assert pg.url.endswith("/" + str(length))
             if value == "command":

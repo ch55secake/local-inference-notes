@@ -1,5 +1,7 @@
 # Why can the first word take seconds?
 
+See also the [19.79-second delay on a warm edit](../projection/README.md#two-long-waits-on-a-warm-model). The [repeat comparison](../explorer.html#stalls/1) aligns the GPU samples with the wait before the first text.
+
 The GPU can decode a short answer quickly once it is running. A local chat client still needs CPU code, the scheduler, the model worker and the streaming server to respond. These are measurements from an **already running** service under variable host load. They exclude loading the model and starting vLLM.
 
 [First requests](controls.csv) · [Per-probe measurements](idle.csv) · [Original client timings](../rtx3060/qwen35/warm/commands.csv)

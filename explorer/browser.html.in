@@ -157,6 +157,12 @@ footer p{max-width:750px}
 .rail{background:var(--paper);border-radius:4px;height:17px}
 .rail i{display:block;background:var(--green);height:100%;border-radius:4px}
 .rail i.fresh{background:var(--blue)}
+.readings{display:flex;gap:2px;height:24px;margin:6px 0 8px}
+.readings i{height:100%;background:var(--green);flex:1;max-width:34px;border-radius:3px}
+.readings i.idle{background:#dce5e1}
+#waits p{font-size:13px;color:var(--faint);margin-top:6px}
+#waits .answer{padding:12px;border:1px solid var(--line);border-radius:8px}
+#waits .titleline{display:flex;justify-content:space-between}
 @media(max-width:510px){#clock-bars{gap:12px 9px;font-size:12px}#clock-bars b{font-size:12px}#clock-toggle button{padding:6px}}
 </style>
 </head>
@@ -195,6 +201,13 @@ footer p{max-width:750px}
 </div>
 <div class="data-grid" id="metrics"></div></div>
 <p id="observation"></p></article>
+<details class="panel" id="wait-panel" open hidden>
+<summary>Before the first text<span>GPU samples</span></summary>
+<div class="body">
+<p class="how">Each mark is one reading about half a second apart. Green means the GPU reported activity. Short waits can fall between readings. Faults and storage reads cover the entire request, including generation.</p>
+<div class="responses" id="waits"></div>
+</div>
+</details>
 <details class="panel" id="split" open hidden>
 <summary>Where the replies diverge<span id="common"></span></summary>
 <div class="body"><p class="how">The first different character is highlighted. A dot marks a space at that position and ↵ marks a line break. A token can contain more than one character.</p>
@@ -245,6 +258,20 @@ function rollup(stats){
 }
 function stats(){
  const c=series.cases, n=c.length;
+ if(series.id==="stalls"){
+   mode="stall";
+   const visits=c.flatMap(t=>[t.a,t.b]), times=visits.map(r=>r.first).sort((a,b)=>a-b), len=times.length;
+   const late=visits.filter(r=>r.first>=1000), longest=late.reduce((a,b)=>a.first>b.first?a:b);
+   rollup([
+     ["Median wait",((times[len/2-1]+times[len/2])/2).toFixed(1)+" ms","For the first text"],
+     ["Longest wait",sec(longest.first),longest.faults+" major faults"],
+     ["At least one second",late.length+" / "+len,"Across both passes"],
+     ["Same reply",c.filter(t=>t.same).length+" / "+n,"Same model and settings"]
+   ]);
+   $("criterion").textContent="Waits of at least 1 s";
+   $("key").replaceChildren(make("i","dot"),"Under one second",make("i","dot miss"),"Long initial wait");
+   return;
+ }
  if(series.id==="command"){
    mode="brief";
    rollup(series.medians.map((r,i)=>[series.labels[i],r.first.toFixed(1)+" ms","Prefill "+r.prefill.toFixed(1)+" ms"]));
@@ -283,10 +310,12 @@ function filter(){
  const buttons=[];
  series.cases.forEach((c,i)=>{
    if(![c.title,c.prompt,c.alt].some(s=>s.toLowerCase().includes(text)))return;
-   if(narrow&&(mode==="brief"?c.a.ms>=1000:mode==="miss"?c.a.exact&&c.b.exact:c.same))return;
+   const late=Math.max(c.a.first,c.b.first)>=1000;
+   if(narrow&&(mode==="stall"?!late:mode==="brief"?c.a.ms>=1000:mode==="miss"?c.a.exact&&c.b.exact:c.same))return;
    visible.push(i);
    const li=make("li"),b=make("button");b.id="c"+i;b.title=c.title;
    let flag=c.a.exact===null?"open":c.a.exact&&c.b.exact?"ok":"miss";
+   if(mode==="stall")flag=late?"miss":"ok";
    b.append(make("span","num",pad(i)),make("span","",c.title),make("i","dot "+flag));
    b.onclick=()=>selectItem(i);li.appendChild(b);buttons.push(li);
  });
@@ -350,6 +379,7 @@ function selectItem(i){
    card.append(line,make("pre",c.expected||r.text.includes("```")?"code":"prose",r.text));$("replies").append(card);
  });
  $("reference").hidden=!c.expected;$("wanted").textContent=c.expected||"";
+ renderWaits(rows);
  renderSplit(c);
  renderDifference(c);
  $("rounds").hidden=!c.pieces;
@@ -373,6 +403,30 @@ function selectItem(i){
  }
  try{history.replaceState(null,"","#"+series.id+"/"+(i+1))}catch{}
  draw();
+}
+function renderWaits(rows){
+ const panel=$("wait-panel"),box=$("waits");
+ box.replaceChildren();
+ panel.hidden=!rows[0].sampled;
+ if(panel.hidden)return;
+ rows.forEach((row,i)=>{
+   const card=make("section","answer"),title=make("div","titleline");
+   title.append(make("span","series "+(i?"b":"a"),series.labels[i]),make("strong","",row.first.toFixed(1)+" ms"));
+   card.append(title);
+   const strip=make("div","readings"),points=row.sampled;
+   if(points.length){
+      const zero=points.filter(([,util])=>util===0).length;
+      for(const [ms,util] of points){
+        const mark=make("i",util?"":"idle");
+        mark.title=dur(ms)+" elapsed · "+util+"% GPU utilization";
+        strip.append(mark);
+      }
+      card.append(strip,make("p","",zero+" of "+points.length+" readings showed 0% utilization."));
+   }else card.append(make("p","","No GPU sample during this wait."));
+   const amount=row.read<1024?row.read+" B":row.read<1048576?(row.read/1024).toFixed(1)+" KiB":(row.read/1048576).toFixed(1)+" MiB";
+   card.append(make("p","",row.faults+" major fault"+(row.faults===1?"":"s")+" · "+amount+" read"));
+   box.append(card);
+ });
 }
 function renderSplit(c){
  const panel=$("split"),box=$("snips");

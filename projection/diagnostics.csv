@@ -1,0 +1,16 @@
+group,position,requests,rows,different_top,over_one_pct,mean_tv_pct,median_tv_pct,p95_tv_pct,max_tv_pct
+all,first,90,90,0,0,0.00019,0.0,0.00036,0.00767
+all,delivered,90,4182,0,3,0.00629,0.0,0.00827,4.44569
+all,all-scored,90,7840,0,12,0.01447,1e-05,0.05092,4.44569
+writing,first,24,24,0,0,0.00036,1e-05,0.00028,0.00767
+writing,delivered,24,1498,0,1,0.01234,3e-05,0.05084,1.50221
+writing,all-scored,24,3019,0,6,0.02081,0.00013,0.09438,3.29255
+checks,first,30,30,0,0,0.00029,0.0,0.00161,0.00591
+checks,delivered,30,380,0,0,0.00064,0.0,0.0001,0.0749
+checks,all-scored,30,1020,0,1,0.02,0.0,0.07528,2.57243
+new-code,first,12,12,0,0,1e-05,1e-05,4e-05,4e-05
+new-code,delivered,12,768,0,2,0.00986,0.0,0.00358,4.44569
+new-code,all-scored,12,1532,0,4,0.01321,1e-05,0.02121,4.44569
+new-edits,first,24,24,0,0,0.0,0.0,1e-05,1e-05
+new-edits,delivered,24,1536,0,0,0.0,0.0,0.0,0.00015
+new-edits,all-scored,24,2269,0,1,0.00439,0.0,0.0057,1.07501

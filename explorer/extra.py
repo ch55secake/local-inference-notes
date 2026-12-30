@@ -200,6 +200,27 @@ def panels(pack, paired_engine, prompts, refs):
 
         rows, _, _ = verify_scores.load()
         items = verify_scores.input_table()
+        prompts = {d["case"]: d["prompt"] for d in items[0]}
+
+        def timed_repeats():
+            for first, second in verify_scores.repeats(rows):
+                key = first["case"]
+                extra = {
+                    "prompt": prompts[key],
+                    "expected": items[2][key],
+                    "title_prefix": "Original" if first["head"] == "tied" else "Sprint",
+                }
+                yield dict(first, **extra), dict(second, **extra)
+
+        add(
+            "stalls",
+            "First text · warm repeats",
+            "Why did a warm request take 20 seconds to start?",
+            ["First pass", "Second pass"],
+            "Each pair ran twice with the same output layer and four proposals. The original layer and Sprint each handled 24 edits. Half-second GPU readings cover the whole card. Process counters cover each entire request.",
+            "projection/README.md",
+            timed_repeats(),
+        )
         for key, a, b, label in [
             ("heads", "tied@4", "sprint@4", "Output scoring"),
             ("tied6", "tied@4", "tied@6", "Original head"),

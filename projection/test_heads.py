@@ -13,6 +13,38 @@ from heads import Route, plan, probes
 
 
 class Tests(unittest.TestCase):
+    def test_wait_samples(self):
+        from verify_scores import wait_samples
+
+        rows = [(i, 55, 42, i * 10) for i in range(6)]
+        source = {"epoch": 2, "visible_ms": 2000}
+        self.assertEqual(wait_samples(rows, source), [[1000.0, 30]])
+        self.assertEqual(wait_samples(rows, dict(source, visible_ms=40)), [])
+
+    def test_end_of_reply(self):
+        from verify_scores import change
+
+        a = {
+            "ids": [17, 42],
+            "generated": 2,
+            "case": "a",
+            "rep": 1,
+            "input_hash": "x",
+            "seed": 99,
+            "reply": "a b",
+            "e2e_ms": 2,
+            "finish": "stop",
+            "number": 12,
+            "right": None,
+            "repetition": {"repeat_pct": 0},
+        }
+        b = dict(a, ids=[17], generated=1, reply="a", number=13)
+        self.assertEqual(change(a, a)["same_ids"], 1)
+        result = change(a, b)
+        self.assertEqual(result["first_change"], 2)
+        self.assertIsNone(result["b_id"])
+        self.assertEqual(change(b, a)["b_id"], 42)
+
     def test_probe_alignment(self):
         from verify_scores import delivered
 

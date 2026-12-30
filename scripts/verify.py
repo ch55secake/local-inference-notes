@@ -269,6 +269,7 @@ def serial_followups(tmp):
     compare("lookup", "stability", "stability", "--wide", prefix="wide_")
     compare("sampling", "assess", common + "repetition")
     compare("dflash", "replay", common + "rounds")
+    compare("projection", "verify_scores", common + "rounds diagnostics changes starts")
 
 
 def build_checks(tmp):
@@ -435,6 +436,7 @@ def build_checks(tmp):
         ("tables", "01-prompt-vocabulary"),
         ("clients", "02-command-latency"),
         ("copying", "03-source-proposals"),
+        ("projections", "04-scoring-costs"),
     ]:
         tex = script + ".tex"
         run(f"paper/{script}.py", "--out", tmp / tex)

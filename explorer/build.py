@@ -102,6 +102,10 @@ def pack(key, name, title, labels, description, source, paired):
         if expected is not None and not isinstance(expected, str):
             expected = json.dumps(expected)
         left, right = point(a), point(b)
+        if key == "stalls":
+            for raw, display in ((a, left), (b, right)):
+                display["sampled"] = raw["sampling"]
+                display["read"] = raw["proc"]["read_bytes"]
         same = left["text"] == right["text"]
         if expected:
             for display in (left, right):
@@ -111,10 +115,12 @@ def pack(key, name, title, labels, description, source, paired):
             right.pop("text")
             if left.get("diff") == right.get("diff"):
                 right.pop("diff", None)
+        prefix = a.get("title_prefix", "")
+        if "pass_label" in a:
+            prefix = f"Pass {a['pass_label']}"
         cases.append(
             {
-                "title": (f"Pass {a['pass_label']} · " if "pass_label" in a else "")
-                + item_name(a),
+                "title": (prefix + " · " if prefix else "") + item_name(a),
                 "prompt": prompt,
                 "alt": b_prompt,
                 "expected": expected,

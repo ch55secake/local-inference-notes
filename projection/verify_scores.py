@@ -5,12 +5,13 @@ import hashlib
 import json
 import sys
 from collections import Counter
-from itertools import combinations
+from itertools import combinations, zip_longest
 from pathlib import Path
 from statistics import median
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent / k) for k in ("vocabulary", "sampling")]
+import device
 import followup
 import stage_targets
 from assess import repeated
@@ -133,10 +134,87 @@ def diagnostics(records):
                 "requests": len(panel),
                 "rows": len(tuples),
                 "different_top": sum(a != b for a, b, _ in tuples),
+                "over_one_pct": sum(v > 0.01 for v in values),
                 "mean_tv_pct": 100 * sum(values) / len(values),
                 "median_tv_pct": 100 * median(values),
                 "p95_tv_pct": 100 * analyse.q(values, 0.95),
                 "max_tv_pct": 100 * max(values),
+            }
+
+
+def change(a, b):
+    """Report the first differing token, including unequal-length prefixes."""
+    assert (a["case"], a["rep"], a["input_hash"], a["seed"]) == (
+        b["case"],
+        b["rep"],
+        b["input_hash"],
+        b["seed"],
+    )
+    first, x, y = next(
+        (
+            (i, x, y)
+            for i, (x, y) in enumerate(zip_longest(a["ids"], b["ids"]), 1)
+            if x != y
+        ),
+        (None, None, None),
+    )
+    assert first is not None or a["reply"] == b["reply"]
+    entry = {
+        "case": a["case"],
+        "pass": a["rep"] + 1,
+        "seed": a["seed"],
+        "same_ids": int(first is None),
+        "first_change": first,
+        "a_id": x,
+        "b_id": y,
+    }
+    for key, row in [("a", a), ("b", b)]:
+        for name in ("number", "generated", "e2e_ms", "finish", "right"):
+            entry[key + "_" + name] = row[name]
+        entry[key + "_repeat_pct"] = row["repetition"]["repeat_pct"]
+    return entry
+
+
+def repeats(rows, folder=DATA):
+    """Same request in two passes. These are repeats, not interventions."""
+    groups = followup.groups(rows)["new-edits"]
+    gpu = list(device.samples(folder / "samples.gpu"))
+    for arm in heads.CODE:
+        panel = groups[arm]
+        for (key, rep), a in panel.items():
+            if rep != 0:
+                continue
+            b = panel[key, 1]
+            for field in ("input_hash", "seed", "ids", "reply", "finish", "right"):
+                assert a[field] == b[field]
+            yield tuple(dict(r, sampling=wait_samples(gpu, r)) for r in (a, b))
+
+
+def wait_samples(gpu, row):
+    begin = row["epoch"]
+    end = begin + row["visible_ms"] / 1000
+    return [
+        [round((stamp - begin) * 1000, 2), util]
+        for stamp, _, _, util, *_ in gpu
+        if begin < stamp < end
+    ]
+
+
+def start_table(rows, folder):
+    for pair in repeats(rows, folder):
+        for r in pair:
+            yield {
+                "number": r["number"],
+                "setting": r["setting"],
+                "case": r["case"],
+                "pass": r["rep"] + 1,
+                "prompt_tokens": r["input_tokens"],
+                "tokens": r["generated"],
+                "first_ms": r["visible_ms"],
+                "total_ms": r["e2e_ms"],
+                "gpu_samples_before_text": len(r["sampling"]),
+                "gpu_zero_before_text": sum(u == 0 for _, u in r["sampling"]),
+                **r["proc"],
             }
 
 
@@ -145,6 +223,7 @@ def run(out, folder):
     summary = []
     matches = []
     cohorts = []
+    changes = []
     for group, arms in followup.groups(rows).items():
         settings = heads.SAMPLE if group in ("writing", "checks") else heads.CODE
         assert set(arms) == set(settings)
@@ -166,6 +245,10 @@ def run(out, folder):
             result, slices = followup.paired(arms[left], arms[right])
             labels = {"group": group, "control": left, "test": right}
             matches.append({**labels, **result})
+            paired = [change(a, arms[right][k]) for k, a in arms[left].items()]
+            assert len(paired) == result["pairs"]
+            assert sum(r["same_ids"] for r in paired) == result["same_ids"]
+            changes.extend({**labels, **r} for r in paired)
             for name, part in slices:
                 cohorts.append({**labels, "subset": name, **part})
     tables = {
@@ -175,6 +258,8 @@ def run(out, folder):
         "gpu": [followup.telemetry(rows, folder)],
         "rounds": details,
         "diagnostics": list(diagnostics(probes)),
+        "changes": changes,
+        "starts": list(start_table(rows, folder)),
     }
     for key, data in tables.items():
         analyse.write(out / (key + ".csv"), data)

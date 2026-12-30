@@ -22,3 +22,4 @@ rtx3060/**/results/*.cli -text whitespace=-blank-at-eol,-blank-at-eof
 /explorer/copy.svg linguist-generated=true
 /explorer/copy_pieces.json linguist-generated=true
 /paper/copying.tex linguist-generated=true
+/paper/projections.tex linguist-generated=true

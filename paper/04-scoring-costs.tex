@@ -1,0 +1,218 @@
+% Local Inference Notes. Companion files are projections.tex and the replay archive.
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{mathptmx}
+\usepackage{microtype}
+\usepackage[a4paper,hmargin=29mm,top=26mm,bottom=26mm,headheight=14pt,headsep=15pt]{geometry}
+\usepackage{booktabs}
+\usepackage[font=small,labelfont=bf,labelsep=period]{caption}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Two costs of vocabulary scoring in speculative decoding},
+ pdfauthor={ch55secake},pdfsubject={Draft and target projection on one 12 GiB GPU}}
+\pdfinfoomitdate=1
+\pdftrailerid{}
+\input{glyphtounicode}
+\pdfgentounicode=1
+\input{projections}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\itshape Local Inference Notes}
+\fancyhead[R]{\small\itshape Vocabulary scoring in speculative decoding}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\newtheorem{prop}{Proposition}
+\setlength{\parindent}{1.35em}
+\linespread{1.045}
+\setlength{\emergencystretch}{1.25em}
+\renewcommand{\arraystretch}{1.18}
+\setlength{\textfloatsep}{14pt plus 2pt minus 2pt}
+\setlength{\intextsep}{12pt plus 2pt minus 2pt}
+\raggedbottom
+\title{\vspace{-1.1cm}\LARGE\bfseries Two costs of vocabulary scoring in speculative decoding}
+\author{ch55secake}
+\date{\normalsize 30 December 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+We measure two ways to reduce the cost of vocabulary scoring with Qwen3.5-4B AWQ on a 12\,GiB RTX 3060. The first changes the proposal model. Across 408 requests we compare two output layers for a seven-token DFlash drafter. On 24 writing prompts at two seeds, shrinking and quantizing its projection raised overall throughput from 144.4 to 172.1 tokens per second. Only three of 48 sampled pairs returned identical text. Nine compact replies reached the limit, up from seven, so the candidate failed a stated criterion for adoption. The second experiment changes the verifier. With a fixed multi-token predictor, scoring the target vocabulary at four bits and recomputing the top 64 scores raised writing throughput from 176.0 to 211.3 tokens per second. The same ten responses reached the length limit on each route. Seven pairs differed in text. Direct comparisons at shared prefixes measure how far the two scoring distributions differ.
+\end{abstract}
+
+\section{One vocabulary, two decisions}
+
+A draft model proposes tokens. A verifier uses a target model to decide which proposals to keep~\cite{leviathan,sun}. Both stages can spend substantial time multiplying a hidden vector by a matrix with one row per possible output token. The computational cost of those two multiplications has different consequences for a user. A constrained draft can force more rounds of verification. An approximate target can change the very distribution the verifier implements.
+
+For the Qwen checkpoint studied here~\cite{model}, the tied input and output matrix has 248,320 rows of 2,560 two-byte elements. Scoring just one position with a dense matrix uses a matrix of 1,271,398,400 bytes. The same matrix can be used for several positions at once. We measure at one active request per GPU process, where the opportunity to reuse these weights across requests is limited.
+
+\paragraph{Related work.}
+FR-Spec~\cite{frspec} selects draft tokens by frequency. Our earlier study~\cite{short} examines cases where excluding a token forces a draft to end. DFlash~\cite{dflash} uses a block diffusion model to propose multiple positions in parallel. A single invocation can therefore reuse the projection across the proposed positions. We ask how much time the projection still costs on this GPU. We then test a different intervention with the built-in multi-token predictor, changing the target scorer while leaving the draft fixed.
+
+\section{When does a cheaper round help?}
+
+Consider any collection of requests with at least one generation round after the first token. Let \(Q\) be the number of tokens delivered after the first token of each request, \(N\) the number of such rounds, and \(T\) the sum of intervals from the first token to the last in each request. Define \(b=Q/N\) and \(c=T/N\). The pooled streaming rate is \(b/c\). For a full and a compact draft projection, the rate ratio is
+\[
+ \frac{R_{\rm compact}}{R_{\rm full}}=
+ \frac{b_{\rm compact}}{b_{\rm full}}\,
+ \frac{c_{\rm full}}{c_{\rm compact}}.
+\]
+The compact version wins on streaming rate precisely when it retains a larger fraction of tokens per round than of time per round. This accounting identity holds even when lengths change. It does not measure latency to the first token, isolate a particular GPU kernel or tell us whether the two answers have equal value.
+
+\paragraph{Example.}
+Suppose a round delivering 3.0 tokens in 20\,ms becomes a 16\,ms round. Retaining 2.4 tokens per round would preserve the original rate of 150 tokens per second. Dropping to two tokens would reduce the rate to 125. This trade-off is visible in the difference between the writing panel and short checks below.
+
+\section{The parallel draft comparison}
+
+We load a community six-layer W4A16 DFlash checkpoint with bfloat16 query, key and value projections~\cite{draft} in vLLM 0.36.0. The target is Qwen3.5-4B AWQ and uses its original tied output matrix. The transformer body remains quantized. The existing HTTP service stays resident on the same GPU. No requests from the trial go through that service.
+
+\paragraph{Two draft paths.}
+The full route projects onto all 248,320 vocabulary rows using the tied weights. The compact route scores 40,960 ordinary rows using a four-bit Marlin projection. It scores the last 288 entries with their original weights. We adapt an existing output-frequency list, replace entries already present in that tail and keep its length fixed. For edits we reserve up to 256 ordinary slots for additional prompt tokens. The output tensor has the original vocabulary width. Excluded scores receive a finite negative mask whose exponential is zero at the tested temperatures. Vocabulary choice and precision change together, so the comparison cannot separate their individual effects.
+
+We avoid allocating duplicate vocabulary layers that the loader would immediately replace. The run checks shared module identity, captures separate draft graphs and counts each path on the device. A single request uses one path. Seven proposals and a bonus token give a maximum of eight returned positions per step. All requests use the standard block verifier. Relaxed acceptance and prefix caching are disabled.
+
+\paragraph{Design.}
+Our primary outcome is the change in pooled tokens per second from input rendering through final engine delivery on 24 writing prompts. Each prompt is sampled with two seeds at temperature 0.7 and a draft temperature of 0.56. We reverse the pair order on the second pass. We also sample 30 short checks at two seeds. Three greedy panels repeat 12 new-code prompts, 12 function-writing prompts and 24 function edits twice each. These are earlier tasks, reused to hold the inputs constant. Each comparison pairs the same seed, input hash and output cap. The 95\% intervals resample prompts 10,000 times, retaining both passes together. They describe variation across these prompts on one shared machine.
+
+\begin{table}[ht]
+\centering\small
+\caption{Overall tokens per second for the two draft projections. Gain and interval are percentages relative to the full draft. Same counts entire sequences of identical token IDs.}
+\begin{tabular}{lrrrrrr}
+\toprule
+Panel & Pairs & Full & Compact & Gain & 95\% interval & Same \\
+\midrule
+\DraftRates
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Decision rule.}
+A gain on the primary rate metric had to be accompanied by no additional cutoffs and no lost exact checks. We also inspected repeated spans. A cutoff is any reply ending at the token limit, even if it appears to finish a sentence. The exact checks use the archived text and JSON references. The edit check requires a natural stop and a character match after trimming outer whitespace. We never run generated code.
+
+\section{Where the smaller projection won and lost}
+
+The writing requests took 160.79\,s with the full proposal projection and 135.31\,s with the compact one. The compact path finished sooner on 42 of 48 requests. The token counts were 23,220 and 23,292, respectively. First visible text arrived at a median 29.6 and 29.5\,ms. The rate gain remained visible after restricting to 39 pairs with two natural stops, from 135.6 to 160.0 tokens per second. That subset depends on the generated replies.
+
+\begin{table}[ht]
+\centering\small
+\caption{Pooled generation after the first token. Within each pair of columns F uses the full projection and C uses the compact one. The last two columns are mean milliseconds between output blocks.}
+\begin{tabular}{lrrrrrr}
+\toprule
+& \multicolumn{2}{c}{Rounds} & \multicolumn{2}{c}{Tokens per round} & \multicolumn{2}{c}{ms per round} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Panel & F & C & F & C & F & C \\
+\midrule
+\BlockCost
+\bottomrule
+\end{tabular}
+\end{table}
+
+The compact draft retained about 98\% of the tokens per round on writing while using about 82\% of the time per round. On short checks it retained only 77\% of the tokens per round. That panel needed 66 additional rounds and gave an inconclusive decrease in overall rate. Both versions passed the same 36 of 60 checks.
+
+\paragraph{The two extra cutoffs.}
+The 1,024-token limit ended seven full and nine compact writing replies. The two additional cases were a left-hand typing plan and an explanation of a Rust method. The compact typing plan ended in the middle of a keyboard shortcut. Repeated 12-word spans accounted for 0.25\% of the full projection's writing windows and 0.22\% of the compact one's. No rating of writing quality was attempted. The additional cutoffs rule out recommending this change by our criterion.
+
+\paragraph{Greedy code.}
+All 96 paired code generations returned identical IDs across routes. Both versions passed the same 18 of 24 edits on each pass. On the 12 new-code prompts ten of 24 replies reached the cap on both routes. One answer repeated nearly half its 12-word windows. A speed gain for those answers includes time saved reproducing unhelpful text.
+
+\paragraph{Host effects.}
+The six warmups and engine launch are separate from the timed requests. On this busy host launch took 896.5\,s including a 68\,s pause of the parent process during model discovery. The six warmups took 4.8\,s. Half-second samples reached 11,731\,MiB in use on the whole card and 76.84\,$^\circ$C with no software thermal slowdown reported. First text on the first edit took 1,847 and 992\,ms with 33 and 21 major faults. Removing four pairs affected by major faults reduced the time saving on edits from 15.7\% to 14.9\%. No visible text gap after initial delivery exceeded 48\,ms in this experiment.
+
+\section{What if the verifier uses a cheaper projection?}
+
+The first experiment changed the scores used for proposals. Here we hold the drafter fixed and change the model that decides whether to accept them. We use the checkpoint's multi-token predictor with 40,960 selected tokens and 288 original tail entries. The draft temperature is 0.56 for sampled requests. Prompt reuse is disabled. We retain the same quantized transformer and the same tied input embedding in all conditions.
+
+\paragraph{Two target paths.}
+The original scorer multiplies hidden states by the tied bfloat16 output matrix. The alternative, called Sprint, uses a separate four-bit matrix for that multiplication. It finds the 64 largest scores in each row and overwrites them with dot products using the original weights. Both paths run in one loaded engine. We record the number of calls of each size and allow a switch only between completed requests. The verifier uses the chosen scores throughout the request. It performs no relaxed acceptance.
+
+Recomputing the leading scores can still change the next token. For example, a token just outside the shortlist can overtake a rescored token. Even when the leader remains the same, changes to the other entries can affect the normalizing constant used in sampling.
+
+\paragraph{Design.}
+The primary comparison uses four proposals on the same 24 writing prompts and two seeds. We also test six proposals with each target. All four settings run on the 30 short checks. We rotate order within prompts and shift by two places on the second pass. For 12 new-code prompts and 24 Python edits we compare the two projections at four proposals with greedy decoding, twice. In total this gives 576 timed requests. We retain the earlier resampling unit and require a positive lower rate bound, no additional writing cutoffs and no lost exact checks to recommend a longer draft.
+
+\begin{table}[ht]
+\centering\small
+\caption{Target scoring and proposal length. The first five numerical columns describe the 48 writing replies. Rate includes the initial wait. First is median time to visible text in milliseconds. The final column counts exact short checks.}
+\begin{tabular}{lrrrrrr}
+\toprule
+Setting & Tokens & Seconds & Rate & First & Stops & Checks \\
+\midrule
+\TargetRates
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Four proposals.}
+The approximate scorer raised the writing rate by 20.1\% (95\% interval 19.0 to 20.8). It finished earlier in 47 of 48 pairs. With the same proposal length, the model returned 2.67 and 2.66 tokens per round after the first token. The median duration of a round fell from 15.00 to 12.42\,ms. Neither path incurred a major page fault on this panel. The longest gap between visible outputs was 31.0\,ms with the original projection and 26.1\,ms with Sprint.
+
+The two paths gave identical token sequences in 41 of 48 writing pairs. On those 41 pairs total time fell from 119.47 to 99.05\,s. This is a comparison conditional on a match. Across all 48 pairs the same ten replies met the length limit on each route. All 60 short checks returned identical tokens with 36 correct answers on each path.
+
+\paragraph{What changed?}
+The first differing token in the seven changed pairs ranged from position 34 to 983. In a story about a notebook, Sprint's version took longer because its length grew from 195 to 362 tokens. In a dialogue between people sheltering in a telephone box, 74\% of the original answer's 12-word windows were repetitions. Sprint's shorter version repeated none. Conversely, on a four-line verse prompt both routes produced the same lengthy loop and ended naturally. A natural stop is weak evidence of a useful answer.
+
+\paragraph{Six proposals.}
+Increasing the proposal count from four to six raised tokens per round from 2.66 to 2.78 under Sprint. The median interval grew to 13.91\,ms. Overall rate fell by 6.5\% (95\% interval 4.1 to 8.5). With the original projection it fell by 5.0\% (2.4 to 7.5). Under each projection only one pair of writing replies stayed identical across lengths. The two additional exact checks at six were a sorting task and an arithmetic task on the second seed. Neither length dominated on all outcomes. We retain four for writing.
+
+\paragraph{Greedy code.}
+All 72 paired greedy replies matched token for token across scorers. For new code the rate rose from 187.5 to 226.2 tokens per second. The ten capped replies included the same repeated text. For the edits each route returned the expected function in 36 of 48 requests, with an identical set of mistakes.
+
+\paragraph{Two long waits.}
+The pooled edit times of 67.11 and 43.86\,s conceal two long pauses before the first text. On a 187-token prompt, the first pass with the original projection took 19.79\,s to start. The same process recorded 111 major page faults and 11.6\,MiB of storage reads during that request. The card reported zero utilization on 38 of 39 half-second readings in the initial wait. On the second pass the identical 130-token reply began after 73.5\,ms, with no major faults. A different prompt saw a 4.21\,s wait with Sprint. Excluding all four edit pairs with a major fault leaves 44 pairs. Their times were 43.09 and 36.32\,s. The full contrast has a wide interval and the filtered one is descriptive. The observations implicate host delays but do not identify the file accessed or the effect of adding memory.
+
+Engine launch and eight warmups took 765.0 and 3.3\,s respectively. The timed window reached 11,363\,MiB on the whole card and 77.0\,$^\circ$C, with no recorded thermal slowdown.
+
+\section{Differences at the same prefix}
+
+A sampled pair with different text can spend most of its time on entirely different prefixes. For a direct comparison we ran a further 90 requests, one per prompt, generating up to 64 tokens with the original projection and four proposals. At each call we applied both output projections to the very same hidden states. Only the original scores influenced these generations. This extra work is excluded from every timing comparison.
+
+Given the two score vectors, form probability vectors \(p\) and \(q\) with a softmax at temperature 0.7, including on greedy tasks. We record the highest scoring token under each method and compute
+\[
+ d(p,q) = \tfrac{1}{2}\sum_i |p_i-q_i| = 1-\sum_i \min(p_i,q_i).
+\]
+For any joint draw with these marginals, agreement on token \(i\) has probability at most \(\min(p_i,q_i)\). This bound can be attained by assigning the common mass to equal draws and pairing the residuals, whose supports are disjoint. Thus \(d\) is the smallest possible one-step disagreement probability for these distributions. Using the same seed in two samplers need not attain it.
+
+\begin{table}[ht]
+\centering\small
+\caption{Total variation in percent on the first row of each prompt and on all rows aligned with returned tokens, including that first row. The penultimate column counts returned positions above 1\%. The leading token agreed throughout.}
+\begin{tabular}{lrrrrrr}
+\toprule
+ & \multicolumn{2}{c}{First position} & \multicolumn{4}{c}{Returned positions} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-7}
+Panel & Prompts & Mean & Tokens & Mean & \(>1\%\) & Maximum \\
+\midrule
+\ScoreChange
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Which rows count?}
+An engine can score more alternatives than it delivers. In 561 of 576 timed requests there was one more output call than returned blocks. For the probes we first kept just the initial row of each prompt. For a broader view we aligned calls and output blocks in order, taking the first \(m\) rows of a call that released \(m\) tokens. We discarded calls after the final block. On both greedy panels every retained original argmax matched the corresponding returned ID, covering 2,304 tokens.
+
+\paragraph{Agreement and distance.}
+The two scorers chose the same highest scoring token on all 7,840 rows, including unused ones. Mean distance on all rows was 0.01447\%. Restricting to the 4,182 returned positions reduced it to 0.00629\%. Three exceeded 1\%, with a maximum of 4.45\% at token eight of a new-code reply. A large change in probability mass can leave the leading token unchanged. Conversely, sampling can diverge without any change of leader.
+
+These probes cover at most 64 tokens per prompt on one path. They do not measure the original and Sprint distributions after the two paths diverge. Five of the seven changed writing pairs first diverged beyond position 64. The measurements do not identify the cause of any individual change.
+
+\section{Scope and reproduction}
+
+Changing a sampled proposal can change a particular answer at the same seed. A text match is a more direct control for timing than merely asking the same question. Neither exact checks on short tasks nor matched outputs establish general quality. The two engine architectures have different resource costs. We attribute effects only to paired changes within one loaded engine, and our intervals do not include variation across machines.
+
+Run \texttt{python3 -SB scripts/verify.py} from the source archive. The \texttt{dflash} directory includes the launch builder, the pinned auxiliary checkpoint identifier, token IDs, projection counters and per-block timings. The score comparison is in \texttt{projection}. All stages use an offline model at execution time. The archive contains no model weights.
+
+\paragraph{Acknowledgment.}
+Codex assisted with implementation, experiments, analysis and writing.
+
+\begingroup\small
+\begin{thebibliography}{7}
+\setlength{\itemsep}{1.2pt}\setlength{\parskip}{0pt}
+\bibitem{leviathan} Y. Leviathan, M. Kalman and Y. Matias. \href{https://arxiv.org/abs/2211.17192}{Fast inference from transformers via speculative decoding}. ICML, 2023.
+\bibitem{sun} Z. Sun et al. \href{https://arxiv.org/abs/2403.10444}{Block verification accelerates speculative decoding}. arXiv:2403.10444.
+\bibitem{model} cyankiwi. \href{https://huggingface.co/cyankiwi/Qwen3.5-4B-AWQ-4bit}{Qwen3.5-4B-AWQ-4bit}. Hugging Face, revision \texttt{d3e78b50c727}.
+\bibitem{frspec} W. Zhao et al. \href{https://arxiv.org/abs/2502.14856}{FR-Spec. Accelerating large-vocabulary language models via frequency-ranked speculative sampling}. arXiv:2502.14856.
+\bibitem{short} ch55secake. The cost of a missing draft token in single-stream code editing. \textit{Local Inference Notes}, 1, 2026.
+\bibitem{dflash} J. Chen, Y. Liang and Z. Liu. \href{https://arxiv.org/abs/2602.06036}{DFlash. Block diffusion for flash speculative decoding}. arXiv:2602.06036.
+\bibitem{draft} blake-lucas. \href{https://huggingface.co/blake-lucas/Qwen3.5-4B-DFlash-W4A16-MSE-G32-BF16-QKV}{Qwen3.5-4B-DFlash-W4A16-MSE-G32-BF16-QKV}. Hugging Face, revision \texttt{81fa9f91aac8}.
+\end{thebibliography}
+\endgroup
+\end{document}

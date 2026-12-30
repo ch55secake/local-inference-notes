@@ -13,7 +13,23 @@ Each row measures one stream, including the initial wait. Chat uses the HTTP ser
 
 The archive includes code, timing traces, model replies and the papers. Open `explorer.html` locally to use the interactive comparisons offline. No model weights are included.
 
-[Draft vocabulary](pdf/01-prompt-vocabulary.pdf) · [Command latency](pdf/02-command-latency.pdf) · [Copying code](pdf/03-source-proposals.pdf) · [Explore the traces](explorer.html) · [Replay](#replay-on-a-laptop) · [Use the client](#on-the-gpu-host) · [Check model fit](hardware/README.md)
+**Papers** &nbsp; [Draft vocabulary](pdf/01-prompt-vocabulary.pdf) · [Command latency](pdf/02-command-latency.pdf) · [Copying code](pdf/03-source-proposals.pdf) · [Scoring costs](pdf/04-scoring-costs.pdf)
+
+**Tools** &nbsp; [Explore the traces](explorer.html) · [Replay](#replay-on-a-laptop) · [Use the client](#on-the-gpu-host) · [Check model fit](hardware/README.md)
+
+## How much does Sprint change an answer?
+
+A [within-engine comparison](projection/README.md) kept the draft model and the four proposals per step fixed. Switching from the original output layer to Sprint raised the writing rate from **176 to 211 tokens/s**. The 41 pairs with matching token IDs all finished earlier. Seven of 48 writing pairs changed even with the same seed. Both routes answered the same 36 of 60 short checks correctly.
+
+[Same answer, sooner](explorer.html#heads/1) · [A longer answer that took more time](explorer.html#heads/24) · [First difference at token 983](explorer.html#heads/40) · [Trying six proposals](explorer.html#sprint6/1)
+
+Both scorers picked the same leading token on [4,182 positions in short probes](projection/README.md#same-top-token-different-probabilities), yet some other probabilities changed. This helps explain why checking each proposal can preserve a greedy answer while a sampled answer can still change.
+
+### Why did the first word take 20 seconds?
+
+On one warm request the GPU reported **0% utilization in 38 of 39 readings** before any text arrived. The process recorded 111 major page faults. The same prompt and settings produced the same 130 tokens on the second pass, with first text after 73.5 ms. The evidence points to a host delay. It cannot tell us how much more RAM would save.
+
+[Compare the two waits](explorer.html#stalls/1) · [A second stall on Sprint](explorer.html#stalls/28) · [Storage reads and GPU activity](projection/README.md#two-long-waits-on-a-warm-model)
 
 ## When the answer is already in the prompt
 
@@ -104,6 +120,7 @@ On the [28 longer messages](client/open_cases.csv), keeping Python open got the 
 
 | Question | Evidence |
 |---|---|
+| What does Sprint's output layer change? | [Original and approximate scores](projection/README.md#results) · [Same prompt and seed](explorer.html#heads/3) · [Scores compared directly](projection/diagnostics.csv) |
 | Can we propose unchanged code directly from the input? | [Source lookup](lookup/README.md) · [24 new edits](lookup/tasks.json) · [Time by component](lookup/factors.csv) |
 | Does greedy verification always give the same text? | [Original output head](lookup/ORIGINAL.md) · [Inspect two replies](explorer.html#single/2/183) · [Every change and repeat](lookup/head_stability.csv) |
 | Should chat proposals be cooler? | [Keep the default](sampling/README.md#results) · [48 pairs of answers](explorer.html#proposals/1) · [30 short challenges at two seeds](sampling/paired.csv) |
