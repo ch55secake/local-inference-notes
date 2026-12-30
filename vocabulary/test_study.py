@@ -12,6 +12,7 @@ from tempfile import TemporaryDirectory
 import analyse
 import bank
 import engine
+import proof
 import screen
 import stage
 
@@ -43,6 +44,24 @@ class DraftChecks(unittest.TestCase):
         self.assertEqual(screen.min_blocks([9, 1, 1, 1, 1, 0, 1], {1}), 2)
         self.assertEqual(screen.min_blocks([0, 0, 0, 0, 0, 0], {1}), 5)
         self.assertEqual(screen.min_blocks([0, bank.TAIL, 1, 5], {1}), 1)
+
+    def test_raw_bound(self):
+        prompts = proof.inputs(list(stage.prompts()))
+        self.assertEqual(len(prompts), 192)
+        good = {
+            "case": "unit",
+            "k": 2,
+            "ids": [7, 2, 3, 2, 2, 1],
+            "chunks": [[0, 1], [1, 3], [2, 6]],
+            "counts": {"drafts": 2},
+        }
+        data = proof.audit(good, {2})
+        self.assertEqual((data["short"], data["short_missing"]), (1, 1))
+        self.assertEqual(data["missing"], 3)
+        with self.assertRaises(AssertionError):
+            proof.audit(good, {1})
+        with self.assertRaises(AssertionError):
+            proof.audit(dict(good, chunks=[[0, 1], [1, 6]]), {2})
 
     def test_slots_unique(self):
         h, r = bank.split(list(range(512)))

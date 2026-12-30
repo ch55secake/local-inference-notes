@@ -19,10 +19,13 @@ Only the optional reconstruction of token IDs requires an external dependency. I
 ```sh
 python3 -B vocabulary/screen.py --retokenize "$TOKENIZER"
 python3 -B vocabulary/generalize.py --retokenize "$TOKENIZER"
+python3 -B vocabulary/proof.py --tokenizer "$TOKENIZER"
 python3 -B rtx3060/qwen35/coverage/compare.py "$TOKENIZER" vocabulary/vendor/draft_vocab_ids.json
 ```
 
 The 24 new edit prompts embed complete functions and each exact text change. Only the prompt field goes to the model. The evaluator checks each specified replacement occurs once and parses both reference functions offline. Responses are compared as strings and are never executed. The [paired analysis](analyse.py) pools token counts over elapsed time before computing relative changes. For each confidence interval it resamples paired prompts with replacement, keeping repeated observations together.
+
+The in-process engine records the original generated IDs. For the input side, [proof.py](proof.py) reconstructs the single-turn, text-only template with thinking disabled. It checks [rendered.jsonl](rendered.jsonl) against message hashes and the observed prompt lengths. It separately checks the number of replaced rows, the first token, the length of each subsequent block, the count of verification rounds and the position of every output ID outside the draft vocabulary. The first token comes from prefill. The final block may end at a stop token or a length limit.
 
 ## Live HTTP controls
 
