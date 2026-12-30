@@ -22,7 +22,7 @@ For [new code](explorer.html#code/1), switching to a list derived from model out
 | Return an edited function | Greedy, instruction last, six drafts on the installed client | [24/24 faster](vocabulary/README.md#independent-http-control) than four on a warm repeat. Every reply stayed identical. 18/24 edits were exact. |
 | A longer input | Time prefill separately | [1,024 input tokens](rtx3060/qwen35/stride/README.md#time-to-first-text) took 330 ms of prefill and 340 ms to first text. Four thousand took 1.31 s and 1.32 s. |
 | First request after startup | Wait for all readiness probes | [The first normal request](rtx3060/qwen35/warm/README.md#where-the-33-seconds-went) once waited 14.28 seconds. The repeat waited 34 ms. Priming moves that work into startup. |
-| Qwen4 | Check the complete footprint | [Three 4-bit releases](hardware/README.md) each have at least 14.8 GiB of text-only shards before runtime memory. Extra system RAM leaves the 12 GiB GPU limit in place. |
+| Qwen4 | Check the complete footprint | [Seven Qwen4 releases](hardware/README.md) need at least 14.60 GiB for the language weights alone, even after separating the lookup tables. Extra system RAM leaves the 12 GiB GPU limit in place. |
 
 Sprint uses a quantized output projection and recomputes the top 64 scores from the original weights. Normal verification checks every proposal against **that** target. The output can still differ from a full-precision output head. The historical `--quick` mode relaxes verification and can produce plausible errors or repeated paragraphs. Read [the actual answers](rtx3060/qwen35/warm/compare.html) before comparing headline rates.
 

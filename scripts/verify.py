@@ -195,6 +195,9 @@ def build_checks(tmp):
             {"prompts.json", "models", "result.jsonl", "samples.gpu", ".venv"}
         )
     run("hardware/catalogue.py")
+    run("-m", "unittest", "test_payload", folder=ROOT / "hardware")
+    run("hardware/payload.py", "--out", tmp)
+    same(ROOT / "hardware/payload.csv", tmp / "payload.csv")
     catalog = json.loads((ROOT / "hardware/catalogue.json").read_text())
     rev = json.loads((ROOT / "hardware/revisions.json").read_text())
     assert {x["repo"]: x["revision"] for x in catalog} == rev

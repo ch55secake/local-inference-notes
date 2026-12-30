@@ -72,4 +72,6 @@ The first launcher used Bash integer arithmetic on a fractional temperature. The
 
 The [longer window study](LENGTHS.md) uses the distinct `--arms` syntax with an explicit proposal length. It captures shapes for multiple request counts to expose all requested lengths through vLLM's scheduler. The harness submits one request at a time. The physical number of live requests stays at one regardless of the configured maximum. Later runs hash the actual rendered input IDs as well as the plain message.
 
+Two launches were stopped while loading the model on the shared machine. The first overlapped five build workers. The second overlapped four workers and rising swap use. Neither reached warmup or submitted a measured prompt. Compare [the records of the staged code](../provenance/README.md#reconstructing-the-experiments) when repeating the study.
+
 Use `--rows N` at staging time to prepare a separately ranked, smaller draft projection. A width smaller than 40,960 uses the mixed list. The default run compares input adaptation with its static control at that same width. Different process launches can have different background loads. Always report completion length, answer equality, paired ordering and latency together.
