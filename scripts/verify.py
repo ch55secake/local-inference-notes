@@ -123,6 +123,15 @@ def stage_checks(tmp):
     combined = tmp / "combined"
     run("lookup/stage_lookup.py", combined, "--sampling")
     source = (history / "combined.sha256").read_text().splitlines()
+    parallel = tmp / "parallel"
+    run("dflash/prepare.py", parallel)
+    same(parallel / "SHA256SUMS", history / "parallel.sha256")
+    wide = tmp / "wide"
+    run("lookup/wide.py", wide)
+    same(wide / "SHA256SUMS", history / "wide.sha256")
+    original = tmp / "original"
+    run("lookup/stage_original.py", original)
+    same(original / "SHA256SUMS", history / "original.sha256")
     assert len(source) == 22
     git = shutil.which("git")
     if git:
@@ -246,6 +255,43 @@ def build_checks(tmp):
         assert not allowed.intersection(
             {"prompts.json", "models", "result.jsonl", "samples.gpu", ".venv"}
         )
+    for width in (23, 31):
+        trial = tmp / f"editor-{width}"
+        trial.mkdir()
+        target = trial / "editor.zip"
+        print(
+            run("scripts/export_terminal.py", target, "--editor", width).strip(),
+            flush=True,
+        )
+        prefix = "prompt-editor/"
+        with ZipFile(target) as z:
+            assert sorted(z.namelist()) == sorted(
+                prefix + name
+                for name in (
+                    "README.md",
+                    "SHA256SUMS",
+                    "terminal.py",
+                    "original.py",
+                    "engine.py",
+                    "rake_align.py",
+                    "width.txt",
+                    "console.sh",
+                    "editor.py",
+                )
+            )
+            assert z.read(prefix + "width.txt") == f"{width}\n".encode()
+            records = z.read(prefix + "SHA256SUMS").decode().splitlines()
+            assert len(records) == 8
+            for line in records:
+                digest, name = line.split("  ", 1)
+                assert hashlib.sha256(z.read(prefix + name)).hexdigest() == digest
+            z.extractall(trial)
+        app = trial / "prompt-editor"
+        assert "--interactive" in run("editor.py", "--help", folder=app)
+        subprocess.run(["bash", "-n", "console.sh"], cwd=app, check=True)
+        test_console.check_editor(app, width)
+        if width == 31:
+            test_console.check_shell(app, trial, editor=True)
     run("hardware/catalogue.py")
     run("client/parity.py", "--out", tmp / "requests.json")
     same(tmp / "requests.json", ROOT / "client/requests.json")

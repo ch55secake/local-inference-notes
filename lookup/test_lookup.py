@@ -17,6 +17,7 @@ import selector
 import stage_lookup
 import stage_original
 import trial
+import wide
 
 
 def search(source, answer, width, mode):
@@ -84,6 +85,52 @@ class Replay(unittest.TestCase):
             )
             self.assertNotIn("swift", (path / "run.sh").read_text())
             self.assertIn('VLLM_PLUGINS=""', (path / "run.sh").read_text())
+
+    def test_long_stage(self):
+        import runpy
+
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "wide"
+            wide.stage(path)
+            items = json.loads((path / "prompts.json").read_text())
+            self.assertEqual(len(items), 65)
+            self.assertTrue(
+                all(
+                    set(r) == {"prompt", "cap", "case", "group", "temperature", "seed"}
+                    for r in items
+                )
+            )
+            self.assertEqual(items[0]["group"], "edits")
+            driver = runpy.run_path(str(path / "original.py"))
+            self.assertEqual(driver["MAX_LEN"], wide.MAX_LEN)
+            self.assertEqual(driver["GROUPS"], wide.GROUPS)
+            for size in wide.RESOURCES:
+                self.assertEqual(driver["arms"](size), wide.arms(size))
+                opts, widths, frac = driver["options"](size)
+                self.assertEqual(widths, [size, 15])
+                self.assertEqual(opts["max_num_seqs"], 2)
+                self.assertEqual(frac, wide.RESOURCES[size][1])
+                self.assertEqual(
+                    len(
+                        list(original.lab.plan(items, wide.GROUPS, wide.arms(size), 2))
+                    ),
+                    128,
+                )
+
+    def test_console_inputs(self):
+        import editor
+
+        rows, _, _ = wide.transfer.load()
+        records = deck.analyse.read(wide.transfer.DATA)
+        for row, change, raw in zip(rows, wide.transfer.CHANGES, records, strict=True):
+            lang = "Go" if raw["file"].endswith(".go") else "JavaScript"
+            self.assertEqual(
+                editor.prompt(raw["code"] + "\n", change[2], lang), row["prompt"]
+            )
+        self.assertEqual(
+            editor.prompt(editor.EXAMPLE, editor.CHANGE, "Python"),
+            deck.message(editor.EXAMPLE, editor.CHANGE),
+        )
 
     def test_no_draft_control(self):
         row = {

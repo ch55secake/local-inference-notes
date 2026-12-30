@@ -134,7 +134,73 @@ def check_stream(app):
     assert empty.returncode != 0 and "Stub engine" not in empty.stderr
 
 
-def check_shell(app, folder):
+EDITOR = r"""
+import sys
+from types import SimpleNamespace as Obj
+import editor
+import original
+language=sys.argv.pop(1)
+class Stub:
+    name=None
+    def __init__(self,k):
+        self.maximum=k
+    def measure(self, model, number, row, setting, emit):
+        policy,k=setting
+        assert row["temperature"]==0 and k==self.maximum and row["seed"]==17
+        assert policy in ("native","weighted")
+        if number:
+            assert "edited "+language+" function" in row["prompt"]
+        msg="demo "+policy+" "+str(k)
+        emit(msg[:4]);emit(msg[4:])
+        return dict(
+            input_tokens=7, finish="stop" if row["cap"]>2 else "length",
+            generated=2,k=k,arm=policy,visible_chunks_ms=[3,4],reply=msg
+        )
+def start(width):
+    print("Model started.")
+    cfg=Obj(model_config=Obj(max_model_len=original.MAX_LEN))
+    return Obj(vllm_config=cfg,get_tokenizer=lambda:None),Stub(width)
+editor.engine.render=lambda tok,prompt:[0]*(1700 if "huge" in prompt else 7)
+original.start=start
+editor.main()
+"""
+
+
+def check_editor(app, width):
+    def call(text, *args, lang="Python"):
+        return subprocess.run(
+            [sys.executable, "-SB", "-c", EDITOR, lang, "--language", lang, *args],
+            input=text,
+            cwd=app,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+
+    r = call(
+        "huge\nfn\n:end\nfirst\nx\n:cancel\nsecond\nreturn 6\n:end\n:quit\n",
+        "--interactive",
+    )
+    assert r.returncode == 0 and "too little room" in r.stderr, r.stderr
+    assert r.stdout == f"demo native {width}\n"
+    assert r.stderr.count("finish stop") == 1
+    for lang in ("Go", "JavaScript"):
+        r = call("fn\n", "--edit", "Change 8 to 12.", "--copy", "weighted", lang=lang)
+        assert r.returncode == 0 and r.stdout == f"demo weighted {width}\n", r.stderr
+    r = call("fn", "--edit", "change", "--max-tokens", "2")
+    assert r.returncode == 3 and "Incomplete output" in r.stderr
+    for body, flags in [
+        ("x", []),
+        (" ", ["--edit", "new"]),
+        ("x", ["--edit", " "]),
+        ("x", ["--interactive", "--edit", "new"]),
+    ]:
+        r = call(body, *flags)
+        assert r.returncode == 2 and "Model started." not in r.stderr
+
+
+def check_shell(app, folder, editor=False):
     # This part only runs with ordinary shell tools and a non-root user.
     if (
         not hasattr(os, "geteuid")
@@ -155,7 +221,19 @@ def check_shell(app, folder):
     ]:
         (base / d).mkdir(parents=True)
     (base / "models/q35-4b/config.json").write_text("{}")
-    for rel, data in [("stub/nvidia-smi", SMI), (".venv/bin/python", APP)]:
+    entry = APP
+    if editor:
+        entry = (
+            entry.replace("terminal.py", "editor.py")
+            .replace(
+                'test -f "$PWD/swift/rake_swift/bank.py"', 'test ! -e "$PWD/swift"'
+            )
+            .replace(
+                'test "$RAKE_PROFILE" = sprint4',
+                'test -z "$RAKE_PROFILE$VLLM_PLUGINS$PYTHONPATH"',
+            )
+        )
+    for rel, data in [("stub/nvidia-smi", SMI), (".venv/bin/python", entry)]:
         p = base / rel
         p.write_text(data)
         p.chmod(0o700)

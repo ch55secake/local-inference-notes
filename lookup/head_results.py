@@ -42,19 +42,17 @@ def check(row, setting, ids):
     }
 
 
-def load(folder=DATA):
-    items, ids, refs = deck.load()
+def load(folder=DATA, *, design=original):
+    items, ids, refs = (deck if design is original else design).load()
     meta = json.loads((folder / "experiment.json").read_text())
     maximum = meta["max_width"]
-    assert maximum in original.RESOURCES
-    routes = original.arms(maximum)
+    assert maximum in design.RESOURCES
+    routes = design.arms(maximum)
     assert [tuple(p) for p in meta["arms"]] == routes
     assert meta["serial"] and meta["method"] == "ngram_gpu"
-    assert meta["verifier"] == "standard" and meta["max_model_len"] == 1536
-    assert (
-        meta["groups"] == list(original.GROUPS) and meta["repeats"] == original.REPEATS
-    )
-    assert (meta["kv_mib"], meta["allocator_fraction"]) == original.RESOURCES[maximum]
+    assert meta["verifier"] == "standard" and meta["max_model_len"] == design.MAX_LEN
+    assert meta["groups"] == list(design.GROUPS) and meta["repeats"] == design.REPEATS
+    assert (meta["kv_mib"], meta["allocator_fraction"]) == design.RESOURCES[maximum]
     head = meta["output"]
     assert (
         head["tied"]
@@ -66,13 +64,15 @@ def load(folder=DATA):
     rows = analyse.read(folder / "result.jsonl")
     followup.ordered(warm + rows, 0)
     prime = next(i for i in items if i["group"] == "edits")
-    assert len(rows) == len(routes) * 96
+    count = sum(r["group"] in design.GROUPS for r in items) * design.REPEATS
+    assert count == (96 if design is original else 128)
+    assert len(rows) == len(routes) * count
     for r, setting in zip(warm, routes, strict=True):
         analyse.validate(
             r, dict(prime, case="prime-original", cap=64), single=not setting[1]
         )
         check(r, setting, ids[prime["case"]])
-    jobs = original.lab.plan(items, original.GROUPS, routes, original.REPEATS)
+    jobs = original.lab.plan(items, design.GROUPS, routes, design.REPEATS)
     sequence = (
         (item, rep, idx, setting)
         for item, order, rep in jobs
@@ -123,8 +123,8 @@ def reference(rows, sprint):
         }
 
 
-def run(out, folder, compare):
-    rows, steps, settings = load(folder)
+def run(out, folder, compare, design=original, prefix="head_"):
+    rows, steps, settings = load(folder, design=design)
     summary = []
     paired = []
     cohorts = []
@@ -144,8 +144,9 @@ def run(out, folder, compare):
         sprint, _ = results.load(compare)
         series.append(list(reference(rows, sprint)))
     for name, table in zip(SHEETS[: len(series)], series, strict=True):
-        analyse.write(out / ("head_" + name + ".csv"), table)
+        analyse.write(out / (prefix + name + ".csv"), table)
     print(len(rows), "verified original-head requests,", len(paired), "comparisons")
+    return rows, settings
 
 
 if __name__ == "__main__":
