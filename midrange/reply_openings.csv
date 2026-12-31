@@ -1,0 +1,15 @@
+panel,mode,commands,exact,parsed_matches,wrong_emitted,command_s,generated,full_reads,with_fence
+pilot,free,36,22,22,7,39.8163,9929,0,30
+pilot,begun,36,0,19,36,55.35666,9754,0,0
+fresh,free,72,29,29,16,66.74227,14599,0,48
+fresh,begun,72,0,32,66,98.62559,18453,0,0
+name,free,72,29,29,16,67.04631,14599,0,48
+name,begun,72,43,45,29,67.93451,17087,0,0
+fast,free,72,29,29,16,66.98194,14599,0,48
+fast,begun,72,43,45,29,61.74912,17087,0,0
+pilot-65K,free,12,7,7,2,14.58013,3627,0,9
+pilot-65K,begun,12,0,7,12,82.61643,3288,2,0
+pilot-65K,plain,12,10,10,2,44.79771,3122,1,0
+pilot-65K,marked,12,0,4,12,82.65238,3353,2,12
+pilot-65K,marked-name,12,9,9,3,109.61653,3147,3,12
+pilot-65K,language,12,9,9,2,14.43311,3450,0,12

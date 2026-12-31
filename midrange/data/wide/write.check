@@ -1,0 +1,4 @@
+{"order": "HND", "padding": 0, "writes": 4, "copy": true}
+{"order": "HND", "padding": 16384, "writes": 4, "copy": true}
+{"order": "NHD", "padding": 0, "writes": 4, "copy": true}
+{"order": "NHD", "padding": 16384, "writes": 4, "copy": true}

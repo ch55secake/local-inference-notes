@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; object-src 'none'; form-action 'none'">
+<title>Local Inference Notes · RTX 3060</title>
+<style>
+:root{--page:#f8f7f1;--ink:#192e30;--green:#056553;--sea:#0e7662;--rule:#c8d1c9;--faint:#4b605d;--paper:#fffefa;--tint:#e3eee7;--mono:ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box}body{background:var(--page);color:var(--ink);font:16px/1.48 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;margin:0;font-variant-numeric:tabular-nums}main{max-width:1100px;margin:auto;padding:0 clamp(17px,4vw,50px)}
+h1,h2,h3,.value,.pct{font:normal 34px/1.08 Georgia,"Times New Roman",serif;letter-spacing:-.035em;margin:0 0 16px}h1{font-size:clamp(42px,6.1vw,74px);max-width:16em;margin:26px 0 16px}h3{font-size:28px}p{max-width:69ch;margin:0 0 16px}.sub,small{color:var(--faint);font-size:14px}
+a{color:var(--green);text-decoration-color:#87ac9b;text-underline-offset:4px}a:hover{color:#8c3f20}a:focus-visible,button:focus-visible{outline:3px solid #bb5418;outline-offset:3px}
+header,footer,.row,.controls,.options,.downloads{display:flex;gap:12px 21px;align-items:center;flex-wrap:wrap}header,footer{justify-content:space-between;border-bottom:1px solid var(--rule);padding:23px 0}header{border-top:5px solid var(--ink)}footer{border-top:1px solid var(--ink);margin-top:40px;border-bottom:0;font-size:14px}header strong{font:normal 24px Georgia,serif;letter-spacing:-.03em}.tag,.num{font:600 12px/1.5 var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--green)}
+nav{display:flex;gap:10px 20px;flex-wrap:wrap;font-size:14px}section{margin-top:40px;border-top:1px solid var(--ink);padding-top:26px}
+.intro{margin-top:44px}.intro p{font-size:18px;color:var(--faint)}
+.options{gap:4px}button{font:inherit;cursor:pointer;background:none;color:var(--ink);border:1px solid var(--rule);border-radius:4px;padding:7px 14px;font-size:14px;min-height:38px}button:hover{border-color:var(--green)}button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:white}
+.controls{justify-content:space-between;margin:30px 0 12px}.lab{display:grid;grid-template-columns:4fr 5fr;border:1px solid var(--rule);background:var(--paper);margin-bottom:13px}
+.outcome,.steps{min-width:0;padding:clamp(15px,3vw,32px)}.outcome{background:#163f3c;color:white;display:flex;flex-direction:column;justify-content:center}.outcome .tag{color:#b6dbce}.value{font-size:clamp(52px,6.1vw,78px);margin:16px 0;color:#fdfbf1}.outcome p{margin:0;color:#d6e9dc;font-size:15px}.steps{display:grid;gap:6px}.steps button{display:grid;grid-template-columns:110px 1fr 77px;align-items:center;text-align:left;padding:9px 10px;border:1px solid transparent;gap:8px;min-width:0;line-height:1.25}
+.steps b{text-align:right}.track{height:11px;background:#e5ebe6}.bar{display:block;background:#5f847e;height:100%}.steps button:hover{border-color:var(--sea)}.steps button[aria-pressed=true]{color:var(--ink);background:var(--tint)}.steps button[aria-pressed=true] .bar{background:var(--green)}
+.key{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:14px}.mini{display:flex;height:7px;margin:13px 0 8px;background:#ebb68d}.mini span{background:#86d4af}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:24px}.grid article{min-width:0}.subhead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:baseline;margin-bottom:22px}
+article{padding:22px 0;border-top:1px solid var(--rule)}.pct{display:block;font-size:47px;color:var(--green);line-height:1.2;margin:14px 0 4px}.line{display:flex;justify-content:space-between;border-top:1px solid var(--rule);padding:10px 0;gap:12px;font-size:15px}.line b{white-space:nowrap}
+ol{display:grid;grid-template-columns:1fr 1fr;gap:0 30px;padding:0;list-style:none;margin:0}li a{display:flex;align-items:baseline;gap:15px;border-top:1px solid var(--rule);padding:15px 0;text-decoration:none}li a:hover{text-decoration:underline}.num{color:var(--faint)}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#eef0ea;border-left:3px solid var(--sea);padding:15px 17px;font:14px/1.7 var(--mono)}.downloads{margin:15px 0 22px}.downloads a{font-size:15px;font-weight:500}
+@media(max-width:760px){.intro .tag{font-size:11px;letter-spacing:.045em}.lab,.grid,ol{grid-template-columns:minmax(0,1fr)}.grid{gap:0}.subhead{margin-bottom:12px}.intro{margin-top:27px}.controls{margin-top:19px}.lab .value{margin:8px 0}section{margin-top:27px}.steps{padding:13px 10px;gap:2px}.steps button{grid-template-columns:96px 1fr 65px;font-size:13px;padding:8px 6px}.line{font-size:14px}.key{font-size:13px}header{padding:16px 0}h2{font-size:30px}.options button{padding:7px 11px}}
+</style>
+</head>
+<body>
+<main>
+<header><strong>Local Inference Notes</strong><nav><a href="focus.html">File experiments</a><a href="#tools">Clients</a><a href="#papers">Papers</a><a href="local-inference-notes.zip">Source ZIP</a></nav></header>
+<div class="intro">
+<div class="tag">RTX 3060 · 12 GiB &nbsp; / &nbsp; <span style="white-space:nowrap">Qwen3.5-4B AWQ · vLLM</span></div>
+<h1>How long until the first word?</h1>
+<p>Open a large log, ask a follow-up, reset the chat, edit a ticket near the end and undo the change. Select any of the five requests to see how much work the server reused.</p>
+</div>
+<div class="controls">
+<div class="options" role="group" aria-label="Input size"><button data-size="32768">32K</button><button data-size="49152">49K</button><button data-size="65536">65K</button></div>
+<div class="options" role="group" aria-label="Attention cache"><button data-mode="focus">Focus · BF16</button><button data-mode="focus8">Focus8 · INT8</button></div>
+</div>
+<div class="lab">
+<div class="outcome" aria-live="polite">
+<div class="tag" id="action"></div>
+<div class="value" id="time"></div>
+<p id="story"></p>
+<div class="mini"><span id="saved"></span></div>
+<div class="key"><span id="reused"></span><span id="new"></span></div>
+</div>
+<div class="steps" role="group" aria-label="Time to first text">
+<button data-step="0"><span>First read</span><span class="track"><i class="bar"></i></span><b></b></button>
+<button data-step="1"><span>Follow-up</span><span class="track"><i class="bar"></i></span><b></b></button>
+<button data-step="2"><span>Reset</span><span class="track"><i class="bar"></i></span><b></b></button>
+<button data-step="3"><span>Late edit</span><span class="track"><i class="bar"></i></span><b></b></button>
+<button data-step="4"><span>Undo</span><span class="track"><i class="bar"></i></span><b></b></button>
+</div>
+</div>
+<p class="sub">Bars show time to first visible text on a running model, scaled to the first read. Each step ran once per size and client. All 30 ticket answers matched. The green strip shows the share of input tokens reused.</p>
+<div class="row"><a href="focus.html#terminal">Inspect the terminal runs →</a><a href="focus.html#precision">Compare writing speed →</a><a href="window.html">Explore longer inputs →</a></div>
+<section>
+<div class="subhead"><h2>Where does the time go?</h2><div class="options" role="group" aria-label="Include the initial file reads and waits"><button data-full="0">After opening</button><button data-full="1">Whole session</button></div></div>
+<div class="grid">
+<article><div class="tag">01 / Switching files</div><span class="pct" id="project-gain"></span><h3>Returning to three logs</h3>
+<div id="project-table"></div><p class="sub" id="project-note"></p>
+<p>Saving earlier positions let Qwen resume all six return visits. Both rules found all nine tickets, including the edited values.</p>
+<a href="focus.html#project-client">Trace the nine visits →</a></article>
+<article><div class="tag">02 / Editing Python</div><span class="pct" id="edit-gain"></span><h3>Changing one function</h3>
+<div id="edit-table"></div><p class="sub" id="edit-note"></p>
+<p>Drafting from the source returned the same answers in both orders. Only 22 of 36 edits matched the requested code per run. Seven incorrect suggestions passed the syntax and name checks.</p>
+<a href="focus.html#edit-sessions">Compare the four launches →</a></article>
+<article><div class="tag">03 / Two terminals at 49K and 65K</div><span class="pct" id="mixed-gain"></span><h3>Both files stayed in cache</h3>
+<div id="mixed-table"></div><p class="sub" id="mixed-note"></p>
+<p>The same 34 replies and hit lengths under both settings. All requests together took 153 seconds either way.</p>
+<a href="focus.html#two-files">Inspect the settings →</a></article>
+<article><div class="tag">04 / Two terminals at 65K each</div><span class="pct" id="bothLarge-gain"></span><h3>Ten reloads avoided</h3>
+<div id="bothLarge-table"></div><p class="sub" id="bothLarge-note"></p>
+<p>Two runs with different logs and the settings in opposite order. All 36 ticket answers were correct. Ten of 32 writing replies changed. Including the four initial reads, client time fell from 662 to 338 seconds.</p>
+<a href="focus-pair.zip">Download Focus Pair →</a></article>
+<article><div class="tag">05 / Two copies at 49K</div><span class="pct" id="file49-gain"></span><h3>Seven reloads avoided</h3>
+<div id="file49-table"></div><p class="sub" id="file49-note"></p>
+<p>Both chats used separate copies of the same log. Six of the seven reloads happened while all earlier attention pages were still present. Just three of sixteen writing replies matched.</p>
+<a href="focus.html#file-priority">Inspect each missing checkpoint →</a></article>
+<article><div class="tag">06 / Two copies at 65K</div><span class="pct" id="file65-gain"></span><h3>Six reloads avoided</h3>
+<div id="file65-table"></div><p class="sub" id="file65-note"></p>
+<p>Median wait for writing rose from 119 to 124 ms. Skipping six 33-second waits made the session faster. Fifteen of sixteen writing replies matched. All tickets were correct at both sizes.</p>
+<a href="focus.html#two-files">Compare two different files →</a></article>
+</div>
+<p class="sub">The terminal tests used two different files, with replies limited to 1,536 tokens. The final two cards use separate cache entries for one log. Answer quality was checked on ticket questions only.</p></section>
+<section id="answers"><h2>What changes when we change the prompt?</h2>
+<p>Both experiments use BF16. The first measures the wait for a follow-up question. The second checks the code that comes back.</p>
+<div class="grid">
+<article><div class="tag">07 / Chat after a long answer</div>
+<span class="pct" id="chat-first"></span><h3>Median time to first text</h3>
+<p id="chat-explanation"></p><p class="sub" id="chat-total"></p>
+<a href="focus.html#chat">Compare the eight writing tasks →</a></article>
+<article><div class="tag">08 / Starting a reply</div>
+<span class="pct" id="name-count"></span><h3>Exact edits with the name supplied</h3>
+<p id="name-explanation"></p>
+<p class="sub">The sample repeats 24 functions at three sizes. <a href="focus.html#one-token">Inspect the next token</a> to see why a parenthesis can matter.</p>
+<a href="focus.html#function-start">Read the code differences →</a></article>
+</div></section>
+<section id="tools"><h2>Try the file client</h2>
+<p>Use a prepared Linux host with the matching checkpoint and vLLM environment. Extract into a fresh directory under <code>~/qwen35</code>. Keep the server terminal open and run the exercise in another shell.</p>
+<pre id="try"></pre>
+<p>To try the chat experiment, put <a href="ask_history.py" download>ask_history.py</a> beside <code>focus/ask9.py</code> and use <code>--chat --retain-header</code>. It keeps Qwen’s fixed empty assistant header and can change later answers. <a href="focus.html#dialogue">See the three-turn conversations</a>.</p>
+<div class="downloads"><a href="focus.zip">Focus</a><a href="focus8.zip">Focus8</a><a href="focus-edit.zip">Focus Edit</a><a href="focus-name.zip">Focus Name</a><a href="focus-pair.zip">Focus Pair</a><a href="projects.zip">Projects</a><a href="copy-repro.zip">Page copy test</a><a href="README.txt">All tools and checksums</a></div>
+<p class="sub">These packages contain no model weights. The runs used a single stream and normal block verification with Sprint’s approximate output scoring. Review any code before you run it.</p></section>
+<section id="papers"><h2>Papers and evidence</h2>
+<ol>
+<li><a href="01-prompt-vocabulary.pdf"><span class="num">01</span>When the draft vocabulary misses a token</a></li>
+<li><a href="02-command-latency.pdf"><span class="num">02</span>Time to first text from the shell</a></li>
+<li><a href="03-source-proposals.pdf"><span class="num">03</span>Copying or predicting a code edit</a></li>
+<li><a href="04-scoring-costs.pdf"><span class="num">04</span>What vocabulary scoring costs</a></li>
+<li><a href="05-long-context.pdf"><span class="num">05</span>Reusing a long file across questions</a></li>
+<li><a href="06-changing-files.pdf"><span class="num">06</span>How much of a changed file must a model read again?</a></li>
+<li><a href="07-python-completions.pdf"><span class="num">07</span>Where should a Python completion start?</a></li>
+</ol>
+<p class="sub">The <a href="local-inference-notes.zip">full archive</a> includes the LaTeX, benchmarks, replies, timing records and offline replay. Extract it to read the study notes and explore individual completions.</p>
+</section>
+<footer><span>By ch55secake &nbsp; · &nbsp; Research assistance by Codex</span><span class="tag">{{revision}}</span></footer>
+</main>
+<script>
+const measures={{measures}}
+const $=id=>document.getElementById(id)
+const view={size:'65536',mode:'focus',step:'3',full:'1'}
+const fmt=n=>n.toLocaleString('en-US')
+const ms=t=>t<1000?t+' ms':(t/1000).toFixed(3)+' s'
+const info=['The model was already loaded. This was its first look at the log.','The client sent the previous ticket and a different question.','The client cleared the turns and kept the file.','The ticket changed close to the end of the log. Qwen resumed at an earlier position.','The file returned to the original version. Qwen could use its earlier work.']
+function compare(key,labels){
+ const [a,b]=measures[key].map(row=>row[Number(view.full)])
+ const change=100*(1-b/a)
+ $(key+'-gain').textContent=Math.abs(change)<0.1?'Under 0.1% difference':Math.abs(change).toFixed(1)+(change>0?'% less time':'% more time')
+ $(key+'-table').replaceChildren(...[a,b].map((v,i)=>{
+ const div=document.createElement('div'),title=document.createElement('span'),time=document.createElement('b')
+ div.className='line';title.textContent=labels[i];time.textContent=v.toFixed(2)+' s';div.append(title,time);return div
+ }))
+}
+function answerCards(){
+ const c=measures.chat,e=measures.name
+ $('chat-first').textContent=ms(Math.round(c.normal_first_ms))+' → '+ms(Math.round(c.retain_first_ms))
+ $('chat-explanation').textContent='Keeping the original empty assistant header increased reuse on '+c.more_reuse+' of '+c.pairs+' follow-ups. Correct ticket answers went from '+c.normal_correct+' to '+c.retain_correct+'.'
+ $('chat-total').textContent='With the preceding writing tasks included, requests took '+c.normal_full_s.toFixed(1)+' and '+c.retain_full_s.toFixed(1)+' seconds. Both totals include file misses after warmup.'
+ $('name-count').textContent=e.begun_exact+' / '+e.pairs
+ $('name-explanation').textContent='Qwen matched '+e.free_exact+' edits when it started the reply itself. Supplying “def name” raised that to '+e.begun_exact+'. The filter also let through '+e.begun_wrong_emitted+' misses, up from '+e.free_wrong_emitted+'.'
+}
+answerCards()
+function show(){
+ for(const b of document.querySelectorAll('button')){
+ const key=Object.keys(b.dataset)[0]
+ b.setAttribute('aria-pressed',String(view[key]===b.dataset[key]))
+ }
+ const rows=measures.files[view.mode][view.size]
+ const [name,delay,input,reuse]=rows[view.step]
+ $('action').textContent=name+' · '+fmt(input)+' input tokens'
+ $('time').textContent=ms(delay)
+ $('story').textContent=info[Number(view.step)]
+ $('reused').textContent=fmt(reuse)+' reused'
+ $('new').textContent=fmt(input-reuse)+' new'
+ $('saved').style.width=100*reuse/input+'%'
+ for(const b of document.querySelectorAll('[data-step]')){
+ const t=rows[b.dataset.step][1]
+ b.querySelector('b').textContent=ms(t)
+ b.querySelector('i').style.width=100*t/rows[0][1]+'%'
+ }
+ $('try').textContent='# Server\ncd ~/qwen35/'+view.mode+'\npython3 -SB temperatures.py --serve demo\n\n# Second terminal\ncd ~/qwen35/'+view.mode+'\npython3 -SB try_file.py demo --size '+view.size
+ compare('edit',['Neural drafts','Source with fallback'])
+ compare('project',['File ends only','Earlier checkpoints'])
+ const full=view.full==='1'
+ for(const key of ['mixed','bothLarge']){
+  compare(key,['Usual eviction','File priority'])
+  const both=key==='bothLarge'
+  $(key+'-note').textContent=full?'Includes '+(both?'four':'two')+' initial reads, checks and cooling.':(both?'64':'32')+' complete replies after opening both files.'
+ }
+ for(const key of ['file49','file65']){
+  compare(key,['Usual eviction','File priority'])
+  $(key+'-note').textContent=full?'Two opens, 16 exchanges, checks and cooling. The order reversed at 65K.':'Writing and ticket replies after the two opens. Includes all unexpected reloads.'
+ }
+ $('project-note').textContent=full?'Nine commands with three initial reads, client startup, checks and cooling.':'Six complete replies after the three first reads. Excludes shell startup and pauses.'
+ $('edit-note').textContent=full?'Two sessions per method with six file reads, 72 edits, client startup, checks and cooling.':'72 warm edit commands per method. Twelve functions repeat at three lengths in two orders.'
+}
+for(const b of document.querySelectorAll('button'))b.addEventListener('click',()=>{
+ const key=Object.keys(b.dataset)[0];view[key]=b.dataset[key];show()
+})
+show()
+</script>
+</body>
+</html>

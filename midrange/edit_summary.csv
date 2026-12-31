@@ -1,0 +1,4 @@
+pack,size,min_extra,max_extra,only_one,only_two,timed,one_name,one_raw,one_code,one_emitted,two_name,two_raw,two_code,two_emitted,one_s,two_s
+initial,65536,4,4,0,12,24,6,0,1,6,23,0,13,23,51.924,45.124
+additional,32768,4,4,1,11,22,13,0,5,12,23,1,15,23,35.868,32.501
+additional,65536,4,4,0,12,22,7,0,4,6,22,0,16,22,48.088,41.222

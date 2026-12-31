@@ -1,0 +1,4 @@
+kind,pairs,same_program,same_answer,wins,more_reuse,saved_ms,normal_first_ms,normal_command_s,normal_stopped,normal_eligible,normal_correct,retain_first_ms,retain_command_s,retain_stopped,retain_eligible,retain_correct
+code,8,6,6,2,1,-10.992,16634.459,186.536749,4,,,33010.794,252.635605,4,,
+name,8,6,8,8,8,578.059,914.857,7.502412,8,8,8,403.561,3.116015,8,8,8
+argument,8,6,8,5,5,44.756,129.267,2.104851,8,8,8,87.031,0.956288,8,8,8

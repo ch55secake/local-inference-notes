@@ -1,0 +1,97 @@
+profile,pack,size,example,case,first,original_in_archive,whole_input,whole_reused,whole_output,whole_code,whole_rejected,whole_ms,fragments_input,fragments_reused,fragments_output,fragments_code,fragments_rejected,fragments_ms
+recent,examples,32768,1,item_name,whole,0,33104,32896,3,0,Expected exactly one top-level Python function.,338.5242,33196,32896,64,1,,671.3757
+recent,examples,32768,2,plugin,fragments,0,33548,32896,584,0,,3289.1355,33640,32896,768,0,The proposed changes were incomplete.,5622.8184
+recent,examples,32768,3,tree,whole,0,33094,32896,131,0,,890.3086,33186,32896,211,0,Each change needs three strings.,1454.9995
+recent,examples,32768,4,metrics,fragments,0,33173,32896,173,1,,1097.391,33265,32896,16,0,Each change needs three strings.,483.8661
+recent,examples,32768,5,audit,whole,0,33350,32896,384,0,,1851.2099,33442,32896,28,1,,648.0089
+recent,examples,32768,6,encode,fragments,0,33138,32896,186,1,,1146.8207,33230,32896,31,0,Each change needs three strings.,572.2113
+recent,examples,32768,7,slices,whole,0,33202,32896,199,1,,966.6851,33294,33152,21,0,Each change needs three strings.,361.0623
+recent,examples,32768,8,generate,fragments,0,33101,32896,145,1,,936.9353,33193,32896,23,0,Each change needs three strings.,412.2182
+recent,examples,32768,9,plan,whole,0,33096,32896,138,1,,820.1848,33188,32896,64,1,,599.5376
+recent,examples,32768,10,inputs,fragments,0,33121,32896,133,1,,997.9199,33213,32896,49,0,,633.418
+recent,examples,32768,11,only_engine,whole,0,33073,32896,113,1,,859.7745,33165,33024,17,1,,352.3747
+recent,examples,32768,12,mapped,fragments,0,33459,32896,494,1,,2608.5204,33551,32896,48,0,Overlapping changes.,782.9374
+recent,examples,32768,13,encode,whole,0,33188,32896,214,1,,1318.8689,33280,32896,40,0,Invalid JSON changes.,639.8484
+recent,examples,32768,14,export,fragments,0,33226,32896,271,1,,1587.2314,33318,32896,16,0,Each change needs three strings.,463.0372
+recent,examples,32768,15,pack,whole,0,33326,32896,356,0,,1649.7122,33418,33280,32,1,,468.8397
+recent,examples,32768,16,summary,fragments,0,33643,32896,691,1,,3116.8184,33735,32896,11,0,Each change needs three strings.,718.8451
+recent,examples,32768,17,settings,whole,0,33067,32896,107,1,,751.3596,33159,33024,48,0,A requested fragment is missing.,442.3804
+recent,examples,32768,18,main,fragments,0,33434,32896,469,1,,2893.1574,33526,32896,26,1,,668.2294
+recent,examples,32768,19,inventory,whole,0,33294,32896,335,1,,2166.6876,33386,32896,204,1,,1846.6472
+recent,examples,32768,20,paired_engine,fragments,0,33285,32896,315,1,,1733.7597,33377,32896,68,1,,815.5203
+recent,examples,32768,21,request,whole,0,33443,32896,467,0,,2199.0604,33535,32896,27,1,,667.8821
+recent,examples,32768,22,records,fragments,0,33155,32896,193,0,,1034.6834,33247,32896,29,0,Each change needs three strings.,597.3464
+recent,examples,32768,23,calibration,whole,0,33248,32896,236,1,,1347.5522,33340,32896,385,0,Invalid or empty change.,2404.9709
+recent,examples,32768,24,ci,fragments,0,33254,32896,292,0,,1558.5036,33346,32896,57,0,Invalid JSON changes.,667.4095
+recent,examples,65536,1,item_name,fragments,0,64838,64512,141,1,,1192.3211,64930,64512,21,0,Each change needs three strings.,558.5294
+recent,examples,65536,2,plugin,whole,0,65282,64512,589,0,,4031.6589,65374,64512,768,0,The proposed changes were incomplete.,6926.2942
+recent,examples,65536,3,tree,fragments,0,64828,64512,131,0,,1133.2931,64920,64512,146,0,Each change needs three strings.,1512.6098
+recent,examples,65536,4,metrics,whole,0,64907,64512,173,1,,1393.6638,64999,64512,22,0,,665.1783
+recent,examples,65536,5,audit,fragments,0,65084,64512,384,0,,2304.515,65176,64512,33,1,,890.1049
+recent,examples,65536,6,encode,whole,0,64872,64512,8,0,Expected exactly one top-level Python function.,583.0686,64964,64512,31,0,Each change needs three strings.,756.3952
+recent,examples,65536,7,slices,fragments,0,64936,64512,199,1,,1204.5088,65028,64512,30,0,Each change needs three strings.,754.903
+recent,examples,65536,8,generate,whole,0,64835,64512,145,1,,1177.5319,64927,64512,27,0,Each change needs three strings.,599.0457
+recent,examples,65536,9,plan,fragments,0,64830,64512,138,1,,988.6949,64922,64512,54,0,Each change needs three strings.,741.3397
+recent,examples,65536,10,inputs,whole,0,64855,64512,133,1,,1246.3875,64947,64512,49,0,Invalid JSON changes.,897.7606
+recent,examples,65536,11,only_engine,fragments,0,64807,64512,113,1,,1085.2822,64899,64512,31,1,,666.2975
+recent,examples,65536,12,mapped,whole,0,65193,64512,494,1,,3161.0988,65285,64512,48,0,Overlapping changes.,1113.1378
+recent,examples,65536,13,encode,fragments,0,64922,64512,214,1,,1602.168,65014,64512,69,0,Invalid JSON changes.,1120.9766
+recent,examples,65536,14,export,whole,0,64960,64512,271,1,,1919.0156,65052,64896,21,0,Each change needs three strings.,479.4535
+recent,examples,65536,15,pack,fragments,0,65060,64512,356,0,,2049.7982,65152,64512,32,1,,856.7302
+recent,examples,65536,16,summary,whole,0,65377,64512,691,1,,3758.6623,65469,64512,46,0,Invalid JSON changes.,1175.4021
+recent,examples,65536,17,settings,fragments,0,64801,64512,107,1,,968.2293,64893,64512,48,0,A requested fragment is missing.,685.3019
+recent,examples,65536,18,main,whole,0,65168,64512,469,1,,3499.7838,65260,64512,26,1,,961.2056
+recent,examples,65536,19,inventory,fragments,0,65028,64512,335,1,,2638.618,65120,64512,204,1,,2258.2854
+recent,examples,65536,20,paired_engine,whole,0,65019,64512,315,1,,2108.5112,65111,64960,68,1,,792.511
+recent,examples,65536,21,request,fragments,0,65177,64512,475,0,,2829.6215,65269,64512,166,0,Overlapping changes.,1748.915
+recent,examples,65536,22,records,whole,0,64889,64512,193,0,,1269.8812,64981,64832,36,0,Invalid or empty change.,610.3674
+recent,examples,65536,23,calibration,fragments,0,64982,64512,236,1,,1658.8226,65074,64512,255,0,Invalid or empty change.,2152.7873
+recent,examples,65536,24,ci,whole,0,64988,64512,328,0,Expected exactly one top-level Python function.,2122.5348,65080,64512,89,0,Invalid JSON changes.,963.1179
+recent,transfer,32768,1,generate,whole,1,33148,32896,191,1,,1050.1203,33240,33088,27,0,Each change needs three strings.,470.0953
+recent,transfer,32768,2,measure,fragments,0,33347,32896,379,1,,1879.183,33439,32896,56,0,A requested fragment is missing.,806.4594
+recent,transfer,32768,3,compact,whole,0,33106,32896,154,1,,956.5657,33198,32896,28,0,Each change needs three strings.,525.7155
+recent,transfer,32768,4,group_pairs,fragments,1,33140,32896,380,0,Could not parse a Python function.,2547.9794,33232,32896,235,0,Invalid JSON changes.,1875.2827
+recent,transfer,32768,5,paired_gain,whole,1,33270,32896,312,0,,1592.3108,33362,33216,41,0,Each change needs three strings.,441.2155
+recent,transfer,32768,6,measure,fragments,0,33314,32896,344,1,,1677.3637,33406,32896,32,0,A requested fragment is missing.,633.9026
+recent,transfer,32768,7,stats,whole,0,33158,32896,189,1,,1074.8786,33250,32896,50,0,Invalid JSON changes.,716.6295
+recent,transfer,32768,8,gpu_report,fragments,1,33146,32896,180,1,,1012.2024,33238,32896,768,0,The proposed changes were incomplete.,3837.8792
+recent,transfer,32768,9,stages,whole,0,33263,32896,280,1,,1352.8955,33355,33216,65,0,Each change needs three strings.,644.5242
+recent,transfer,32768,10,plan,fragments,0,33179,32896,203,1,,1113.5262,33271,32896,38,1,,549.4721
+recent,transfer,32768,11,select,whole,0,33141,32896,181,1,,1263.361,33233,33088,12,0,Each change needs three strings.,345.3223
+recent,transfer,32768,12,run,fragments,0,33177,32896,205,0,,1183.7785,33269,32896,68,0,Invalid JSON changes.,676.5655
+recent,transfer,32768,13,check,whole,1,33289,32896,331,0,,1781.8743,33381,32896,12,0,Each change needs three strings.,512.0274
+recent,transfer,32768,14,compare,fragments,1,33378,32896,410,1,,1884.0133,33470,32896,28,1,,666.2593
+recent,transfer,32768,15,dataset,whole,0,33332,32896,366,1,,1809.2119,33424,33280,48,0,A requested fragment is missing.,481.3873
+recent,transfer,32768,16,check_complete,fragments,1,33429,32896,453,1,,2422.5389,33521,32896,95,1,,970.4949
+recent,transfer,32768,17,main,whole,1,33114,32896,138,1,,806.9587,33206,32896,60,0,Both names must be Python identifiers.,627.5383
+recent,transfer,32768,18,summarise,fragments,0,33180,32896,210,0,,1268.9802,33272,32896,71,0,Invalid JSON changes.,756.3557
+recent,transfer,32768,19,main,whole,0,33338,32896,461,0,Expected exactly one top-level Python function.,2516.0092,33430,33280,94,0,Both names must be Python identifiers.,821.3332
+recent,transfer,32768,20,test_wrong_counts_invalid,fragments,0,33079,32896,107,0,,758.5158,33171,32896,28,0,Each change needs three strings.,465.314
+recent,transfer,32768,21,render,whole,0,33090,32896,112,0,,876.826,33182,32896,42,0,A requested fragment is missing.,557.9218
+recent,transfer,32768,22,test_incomplete_pairs,fragments,0,33060,32896,90,1,,689.1713,33152,32896,40,1,,477.679
+recent,transfer,32768,23,edits,whole,1,33087,32896,115,1,,779.1753,33179,33024,39,1,,520.9434
+recent,transfer,32768,24,test_install_once,fragments,0,33138,32896,180,1,,1360.4349,33230,32896,26,1,,513.6742
+recent,transfer,65536,1,generate,fragments,1,64882,64512,191,1,,1318.908,64974,64512,32,0,Each change needs three strings.,815.7582
+recent,transfer,65536,2,measure,whole,0,65081,64512,379,1,,2374.1178,65173,65024,55,0,Each change needs three strings.,768.0747
+recent,transfer,65536,3,compact,fragments,0,64840,64512,154,0,,1227.7682,64932,64512,85,1,,992.0604
+recent,transfer,65536,4,group_pairs,whole,1,64874,64512,183,1,,1507.2525,64966,64832,57,0,Invalid JSON changes.,999.4446
+recent,transfer,65536,5,paired_gain,fragments,1,65004,64512,312,0,,1941.1035,65096,64512,41,0,Each change needs three strings.,828.5155
+recent,transfer,65536,6,measure,whole,1,65048,64512,344,1,,2020.437,65140,64512,32,0,A requested fragment is missing.,869.5224
+recent,transfer,65536,7,stats,fragments,1,64892,64512,768,0,The suggestion was incomplete.,5895.3061,64984,64512,44,0,Each change needs three strings.,870.4176
+recent,transfer,65536,8,gpu_report,whole,1,64880,64512,314,0,,1822.6017,64972,64832,86,0,Each change needs three strings.,933.3867
+recent,transfer,65536,9,stages,fragments,1,64997,64512,280,1,,1727.4335,65089,64512,73,0,Each change needs three strings.,1219.7147
+recent,transfer,65536,10,plan,whole,0,64913,64512,203,1,,1336.3773,65005,64512,51,0,,866.7859
+recent,transfer,65536,11,select,fragments,0,64875,64512,181,1,,1574.2523,64967,64512,768,0,The proposed changes were incomplete.,3748.6756
+recent,transfer,65536,12,run,whole,1,64911,64512,330,0,Expected exactly one top-level Python function.,2349.8795,65003,64512,71,0,Each change needs three strings.,955.4147
+recent,transfer,65536,13,check,fragments,1,65023,64512,331,0,,2054.4737,65115,64512,22,0,Invalid or empty change.,752.1363
+recent,transfer,65536,14,compare,whole,1,65112,64512,410,1,,2254.6256,65204,64512,33,1,,936.6716
+recent,transfer,65536,15,dataset,fragments,0,65066,64512,366,1,,2213.756,65158,64512,20,0,A requested fragment is missing.,799.2077
+recent,transfer,65536,16,check_complete,whole,1,65163,64512,453,1,,2918.0459,65255,64512,80,1,,1351.912
+recent,transfer,65536,17,main,fragments,1,64848,64512,125,0,,973.7141,64940,64512,141,0,Each change needs three strings.,1446.4033
+recent,transfer,65536,18,summarise,whole,0,64914,64512,210,1,,1546.8275,65006,64512,267,0,Invalid JSON changes.,2052.8364
+recent,transfer,65536,19,main,fragments,0,65072,64512,768,0,The suggestion was incomplete.,4735.6316,65164,64512,69,0,Invalid JSON changes.,1078.817
+recent,transfer,65536,20,test_wrong_counts_invalid,whole,0,64813,64512,107,0,,979.9775,64905,64768,28,0,Each change needs three strings.,541.8199
+recent,transfer,65536,21,render,fragments,0,64824,64512,112,0,,1120.3154,64916,64512,53,0,Could not parse a Python function.,846.2895
+recent,transfer,65536,22,test_incomplete_pairs,whole,0,64794,64512,85,1,,865.2295,64886,64512,40,1,,658.551
+recent,transfer,65536,23,edits,fragments,1,64821,64512,115,0,,953.8071,64913,64512,33,1,,746.7172
+recent,transfer,65536,24,test_install_once,whole,0,64872,64512,175,1,,1632.7759,64964,64512,41,0,Overlapping changes.,882.8405

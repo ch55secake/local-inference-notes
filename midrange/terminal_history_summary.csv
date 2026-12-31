@@ -1,0 +1,5 @@
+kind,pairs,same_history,same_reply,earlier,median_saved_ms,normal_wall_s,normal_client_s,normal_checks_s,normal_output,normal_first_ms,normal_no_reuse,normal_correct,normal_graded,retain_wall_s,retain_client_s,retain_checks_s,retain_output,retain_first_ms,retain_no_reuse,retain_correct,retain_graded
+open,2,2,2,1,31.5,22.789715,22.789,0.096315,14,11341.0,1,2,2,22.728964,22.728,0.094193,14,11309.5,1,2,2
+write,8,3,1,5,4.5,38.4607,38.459,22.029339,5412,99.5,0,0,0,28.206469,28.204,11.736387,4448,106.5,0,0,0
+ticket,8,1,8,7,301.5,4.549272,4.547,22.033795,56,490.0,0,8,8,2.102846,2.099,11.72621,56,222.5,0,8,8
+conversation,16,4,9,12,90.5,43.009972,43.006,44.063134,5468,339.0,0,8,8,30.309315,30.303,23.462597,4504,115.5,0,8,8

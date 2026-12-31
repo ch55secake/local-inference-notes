@@ -1,0 +1,3 @@
+scenario,policy,opens,returns,hits,tokens_reused,correct,open_s,return_s,total_s
+project,two,3,6,0,0,9,70.008051,139.912353,209.920405
+project,anchors,3,6,6,274752,9,70.070505,11.401682,81.472187

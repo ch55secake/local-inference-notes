@@ -1,0 +1,5 @@
+size,pairs,same_history,same_answer,more_reuse,less_reuse,extra_reuse,wins,median_saved_ms,normal_write_miss,normal_write_miss_s,normal_follow_miss,normal_full_s,normal_correct,normal_computed,normal_write_s,normal_total_s,normal_first_ms,normal_prefill_ms,retain_write_miss,retain_write_miss_s,retain_follow_miss,retain_full_s,retain_correct,retain_computed,retain_write_s,retain_total_s,retain_first_ms,retain_prefill_ms
+32768,8,8,8,6,0,4992,8,397.6,0,0,0,42.154724,8,6855,37.962819,4.191905,517.14,496.08,0,0,0,39.673816,8,1895,37.947017,1.726799,167.66,148.33
+49152,8,4,8,6,0,4160,7,307.99,3,86.647858,0,114.94987,8,6806,110.033409,4.916461,670.7,646.59,4,115.88198,0,135.025776,8,2703,132.51396,2.511816,284.05,258.72
+65536,8,7,8,7,0,4544,7,268.89,2,80.023067,0,116.928702,8,6654,111.248765,5.679937,732.22,703.22,4,166.592859,0,180.091923,8,2142,177.586403,2.50552,183.1,155.58
+all,24,19,24,19,0,13696,22,307.99,5,166.670925,0,274.033296,24,20315,259.244993,14.788303,632.44,609.72,8,282.474839,0,354.791515,24,6740,348.04738,6.744135,180.35,155.12

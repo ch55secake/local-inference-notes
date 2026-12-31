@@ -1,0 +1,248 @@
+% Local Inference Notes. Companion files are starts.tex and the replay archive.
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{mathptmx}
+\usepackage{microtype}
+\usepackage[a4paper,hmargin=29mm,top=26mm,bottom=26mm,headheight=14pt,headsep=15pt]{geometry}
+\usepackage{booktabs}
+\usepackage[font=small,labelfont=bf,labelsep=period]{caption}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Where should a Python completion start?},
+ pdfauthor={ch55secake},pdfsubject={Partial tokens in Python editing with Qwen3.5-4B}}
+\pdfinfoomitdate=1
+\pdftrailerid{}
+\input{glyphtounicode}
+\pdfgentounicode=1
+\input{starts}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\itshape Local Inference Notes}
+\fancyhead[R]{\small\itshape Python completions}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\newtheorem{prop}{Proposition}
+\setlength{\parindent}{1.35em}
+\linespread{1.045}
+\setlength{\emergencystretch}{1.25em}
+\renewcommand{\arraystretch}{1.18}
+\setlength{\textfloatsep}{14pt plus 2pt minus 2pt}
+\setlength{\intextsep}{12pt plus 2pt minus 2pt}
+\raggedbottom
+\title{\vspace{-1.1cm}\LARGE\bfseries Where should a Python completion start?}
+\author{ch55secake}
+\date{\normalsize 31 December 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+When editing a function without changing its name, a client can start the reply on the model's behalf. Where should it stop? On Qwen3.5-4B, supplying \texttt{def name(} eliminated every exact match in 72 paired edits of 24 previously unused functions. The model often continued with a newline and reformatted the arguments. In all 36 functions across development and evaluation, the ordinary encoding of both the source and reference joined the parenthesis to the text that followed it. Stopping before that character raised the exact count from 29 to 43 out of 72 at roughly the same total command time. The client also admitted 29 inexact suggestions, up from 16. A one-token experiment shows where the two prompts first diverge. On one server, reusing the tokenization of unchanged text cut command time for named completions by 9.35 percent with identical replies. These results apply to small, specified edits with an attached file of 32K to 65K tokens.
+\end{abstract}
+
+\section{One extra character}
+
+Consider an editor that has a Python function, a project snapshot and a request to change one detail. The underlying model sometimes replies with an explanation or an error message. The editor could supply the start of the function and ask the model to continue it. The name is known. The opening parenthesis appears just as predictable.
+
+In our first test the ordinary client returned 22 exact answers in 36 attempts. Giving it the name and the parenthesis reduced that number to zero. The client still accepted every proposed function as syntactically valid with the original name. The distinction matters for an agent that can send plausible suggestions on to a human reviewer or test runner.
+
+\begin{figure}[ht]
+\centering
+\setlength{\fboxsep}{4pt}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Text available & Final tokens with the installed tokenizer \\
+\midrule
+\texttt{def select} & \fbox{\texttt{def}}\,\fbox{\texttt{\textvisiblespace select}} \\[8pt]
+\texttt{def select(} & \fbox{\texttt{def}}\,\fbox{\texttt{\textvisiblespace select}}\,\fbox{\texttt{(}} \\[8pt]
+\texttt{def select(points,} & \fbox{\texttt{def}}\,\fbox{\texttt{\textvisiblespace select}}\,\fbox{\texttt{(points}}\,\fbox{\texttt{,}} \\
+\bottomrule
+\end{tabular}
+\caption{A development example. Each box represents one token. The visible space belongs to the token containing the name. The standalone parenthesis has ID 7. The token containing \texttt{(points} has ID 31379.}
+\label{fig:piece}
+\end{figure}
+
+Figure~\ref{fig:piece} shows the problem. The known characters form a prefix of the desired text. The corresponding tokens need not form a prefix of the desired token sequence. Once the client has committed the standalone parenthesis, the model cannot emit the ordinary token for \texttt{(points} at that position without writing a second parenthesis. It can still spell the correct text with more than one token.
+
+\section{Relation to prior work}
+
+Xu et al.~\cite{partial} study the partial token problem, including examples from programming. The Guidance implementation of token healing~\cite{healing} backs up over a prompt ending and restricts the start of generation to preserve the required text. Here the editor is free to choose how much of a known declaration to supply. We test deleting one character from the supplied text. The model can choose any continuation. We compare suggestions as whole Python functions and time a single local command all the way through exit.
+
+\section{Experimental setting}
+
+All measurements use a single 12\,GiB GeForce RTX 3060, Qwen3.5-4B AWQ~\cite{checkpoint} and vLLM 0.36.0. The worker uses BF16 attention storage and the Sprint approximation to vocabulary scoring described in Note~4~\cite{scoring}. It can draft up to seven tokens at a time from the source and return to six neural proposals if progress slows. All candidates undergo the worker's ordinary verification. The verifier is approximate. We make no claim of equivalence to the unmodified model.
+
+We use the Focus Edit worker from Note~6~\cite{changing}. Two user messages carry a project and an edit. The second contains the original function followed by a natural-language instruction to make one substitution. It asks for the complete function, preserving the remaining text and comments. The project contains neither the entire source nor the entire reference function. We include only undecorated functions that keep the original name. All changes have fixed references. The original source, name and instruction are available to the client. The reference is reserved for evaluation.
+
+The control leaves the start of the reply to the model. The other command continues an assistant message. The client joins its supplied text to the generated continuation once. It does not print the supplied text while waiting for the first visible model output. Both commands use greedy decoding, no thinking, seed 731 and at most 768 generated tokens. Input tokens supplied by the client do not count against that output limit.
+
+\paragraph{Checking the inputs.}
+For each of 36 functions and a short loading task per set we rendered the prompts at three project sizes. This gives 114 combinations. In all 114, the control input was an exact token prefix of both continued inputs. The name alone added two or three tokens. The parenthesis added one more. A separate tokenizer audit encoded the declaration with the same trailing assistant header and then the entire source or reference. All 36 names ended on token boundaries in both encodings. All 36 parentheses occurred inside larger tokens. The token spanning that boundary was identical between source and reference in every case.
+
+\paragraph{Scoring.}
+Exactness requires a natural stop and a complete match after trimming the outer whitespace and removing at most one enclosing Markdown fence. We also compare syntax trees from Python's parser without location attributes. This ignores comments, formatting and some differences in literal spelling. The client's filter checks for one parseable function with the original name. Neither this filter nor a tree comparison demonstrates general program correctness. We did not execute any generated code.
+
+\paragraph{Timing.}
+Each arm gets a separate cache namespace. We load the project once in each namespace with a small edit and exclude the two loads from comparisons. We balance the four combinations of namespace and order at each size. The clock starts at process launch and includes file reading, local token counting, the model request and process exit. We exclude the host supervisor's checks and cooling pauses between commands. The standard client can reuse tokenized text on the CPU. The original continuation path bypasses that optimization. Timing therefore measures the whole change in client behaviour, including its costs.
+
+\section{How we chose the boundary}
+
+We began with twelve development functions from the local inference scripts. At three input sizes this gives 36 pairs. With the parenthesis supplied, 35 responses began their continuation with a newline. Nineteen responses matched the reference tree but none matched the text. Some differences were simple reformatting of argument lists. Other suggestions changed arguments or added annotations.
+
+We then varied the opening on the same twelve functions with the largest project. All six starts appeared once per function and twice at each position in the request order. Each start used either namespace six times. The two sessions still held the preceding pilot. Table~\ref{tab:punctuation} reports the results.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{llrrrr}
+\toprule
+Fence & Opening & Exact & Tree & Passed & No hit \\
+\midrule
+\PunctuationRows
+\bottomrule
+\end{tabular}
+\caption{Twelve pilot tasks per row at 65K. The optional prefix is a Markdown Python fence with a newline before any following declaration. Passed counts suggestions admitted by the structural filter. No hit counts commands that reused zero input tokens.}
+\label{tab:punctuation}
+\end{table}
+
+The start with the largest number of exact matches stopped just before the parenthesis, without a Markdown fence. We selected it for the second comparison on the new functions. We do not compare latencies in this exploratory table. Eight commands failed to reuse any of the attached file and took 271.02 of the 348.70 command seconds. This issue motivated the additional file checkpoint experiment in Note~6.
+
+\section{Testing the selected boundary}
+
+We froze 24 more functions and their instructions before the first pilot. The three nominal project sizes use budgets of 32,768, 49,152 and 65,536 tokens, abbreviated to 32K, 49K and 65K. Individual prompt lengths differ. The first new run supplied the parenthesis. The second supplied only the name. Each had a new worker and its own ordinary control. A third run retained the name and enabled reuse of tokenized input on the CPU. These comparisons share their functions. Only the first comparison for each opening tests the choice on previously unseen edits for that opening.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{llrrrrrr}
+\toprule
+Set & Input & Pairs & Exact & Inexact & Gain / loss & Free & Begun \\
+\midrule
+\OpeningRows
+\bottomrule
+\end{tabular}
+\caption{Pilot and New supply the opening parenthesis. Name stops before it on the new functions. Reuse adds CPU token reuse to Name. Exact and Inexact give free and continued counts in that order. Inexact counts nonmatching replies that passed the structural filter. Gain and loss count changes in exactness. The last two columns give full command seconds for all warm edits.}
+\label{tab:opening}
+\end{table}
+
+With the parenthesis supplied, 66 of the 72 new continuations began with a newline. The model matched no reference exactly, although 32 syntax trees matched. The free control matched 29 references by both tests. This distinction reverses the apparent direction of the effect if one cares only about parsed structure. All requests in this comparison reused the same number of input tokens as their paired controls.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{llrrrrrr}
+\toprule
+Set & Start & $n$ & Exact & Tree & Passed & Tokens & Seconds \\
+\midrule
+\QualityRows
+\bottomrule
+\end{tabular}
+\caption{Three standards for accepting a reply. Tokens are all generated output tokens, including unsuccessful edits. Seconds cover all warm commands.}
+\label{tab:quality}
+\end{table}
+
+Leaving the parenthesis to the model raised the number of exact suggestions from 29 to 43. We gained 14 matches across 11 functions and lost none. The two free controls produced the same 72 answers, including stop reasons. In all 72 continuations from the name, the resulting text started with the characters of the ordinary spanning token after the name. None of the 72 continuations from the parenthesis restored those same characters at that position.
+
+Ten of the 14 gains replaced replies rejected by the structural filter. These included responses that described an inability to run code, a function with an unrelated name and a one-word answer. Four gains replaced syntactically acceptable functions. This distinction matters when interpreting the extra matches. Sometimes the main obstacle is getting an answer in the right form.
+
+This gain comes with a cost. The structural filter passed all 72 suggestions in the Name arm, including 29 misses. The free control let through 16 misses alongside its 29 matches. Among suggestions the filter would show, the fraction matching the reference fell from $29/45$ to $43/72$. An editor with a limited review budget could prefer the free control. A client with an independent exact check could instead benefit from the extra matches.
+
+\paragraph{Uncertainty.}
+We resample functions with replacement 20,000 times, keeping all three sizes of each function together. Each draw estimates the change in exact matches as a percentage of pairs and the saving in command time as $100(1-\sum t_{\rm continued}/\sum t_{\rm free})$. The intervals are the central 95 percent of these draws. The functions were selected from a small local codebase. These intervals show sensitivity to that selection and do not capture variation between machines or model families.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{lrrrr}
+\toprule
+Set & Change (pp) & Interval & Time saved (\%) & Interval \\
+\midrule
+\IntervalRows
+\bottomrule
+\end{tabular}
+\caption{Paired estimates by function. Negative time savings mean longer commands.}
+\label{tab:interval}
+\end{table}
+
+\paragraph{A review constraint.}
+Every reference edit in this set replaces one existing line. After seeing the results, we asked how many false suggestions could be identified from this fact alone. We replayed the recorded Reuse commands through the syntax and name check. We then split the source and candidate at line feeds, required equal line counts and counted differing lines. This test needs no reference answer. We used the references separately to verify that they meet the constraint and to score the surviving edits.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{lrrrrrr}
+\toprule
+Start & Syntax & Unchanged & Other & One line & Exact & Wrong\\
+\midrule
+\ReviewRows
+\bottomrule
+\end{tabular}
+\caption{A retrospective check on 72 suggestions per start. Syntax counts complete single functions of the right name. Unchanged, Other and One line partition those suggestions. The final two columns partition the one-line changes.}
+\label{tab:review}
+\end{table}
+
+The additional constraint removed 16 of 29 incorrect suggestions after the name and 13 of 16 with a free start. It preserved every exact match by construction. Among the one-line changes, 43 of 56 matched after the name and 29 of 32 matched with a free start. On one request to double an output limit from 24 to 48, a suggestion changed the seed from 751 to 48 and left the limit at 24. Neither check detected that error. Any benefit depends on the caller already knowing that only one line should change. We did not measure review time or apply these changes.
+
+\section{Looking at the next token}
+
+The text of a completed function does not identify which token IDs the model generated. We made a separate set of requests with an output limit of one token after the timing experiment on the Name worker. For each of the 24 new functions we used the 65K project. We recorded the exact input sequence by digest and retained the generated token ID. We balanced the order within pairs. This is a diagnostic on the same functions.
+
+\paragraph{Choice of opening.}
+We first sent each opening through the chat endpoint. The server returned the input IDs, which we checked against the local encoding. Starting after the name, Qwen chose the full token spanning the opening parenthesis and part or all of the first argument on all 24 functions. Starting after the parenthesis, Qwen chose a newline 23 times. In the remaining case, the first token was \texttt{restore} where the source began with the argument \texttt{size}. The first characters in the full commands agreed with the one-token probes in all 48 cases.
+
+\paragraph{Holding the visible text fixed.}
+We then supplied the entire spanning piece from the source, once as a single token and once as a standalone parenthesis followed by a separately encoded remainder. We checked that decoding the two sequences gave exactly the same prompt. We used the completions endpoint to send token IDs directly. All 24 pairs now agreed on the next token and all 24 matched the reference at that position. No reference continuation was sent.
+
+This control separates two questions. Encoding the same visible text differently did not change the next greedy choice in this small test once the first piece was complete. Leaving the argument unfinished immediately after the parenthesis put the model in a position where it often chose to start a new line. The test says nothing about equality of later tokens or the probability distributions over alternatives.
+
+\section{Cost of a usable suggestion}
+
+The free commands took 67.05 seconds in total against 67.93 for Name. Each produced one candidate per edit. Counting the cost of all candidates, command time per exact match fell from 2.31 to 1.58 seconds, a reduction of 31.7 percent. This ratio assumes we can identify the matches at no cost. It is a throughput calculation for the complete set of edits. It does not estimate the waiting time for a correct answer to a particular question. Retrying a deterministic command may just reproduce the same mistake.
+
+The median delay to first visible text actually rose from 247.5 to 339.5 milliseconds. Supplying the name changed the way the server prepared the prompt. The original server skipped its CPU token cache for a continuation. We extended eligibility to the named opening after the chat template was rendered. Before timing, we compared all 114 continued inputs against the full tokenizer. All 5,589,471 input token positions matched. We reused 2,085 pieces and encoded 195 new ones in this separate CPU check.
+
+\paragraph{Restoring CPU reuse.}
+The Reuse worker returned the same replies with the same stop reasons and GPU hit lengths as Name for all 72 name completions and all 72 free controls. All 72 named commands finished sooner. Their median delay to first text fell from 339.5 to 245.5 milliseconds. Total command time fell from 67.93 to 61.75 seconds. The free control took 67.05 and 66.98 seconds across the same two workers. These measurements come from successive launches. Comparing them can confound the cache switch with changes on the host.
+
+We ran a further comparison on a single worker. Both commands supplied only the name, with the CPU token cache disabled in one of them. Each used a different cache namespace. We balanced the order of invocation and the namespace assigned to the switch for each file size. We also recorded the GPU hit lengths so that any extra reuse on the GPU would be visible in the results.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{lrrrrrrr}
+\toprule
+Input & Pairs & Same hit & Same reply & Faster & First (ms) & Whole (s) & Reuse (s) \\
+\midrule
+\NameCacheRows
+\bottomrule
+\end{tabular}
+\caption{Both commands supply the function name. Same hit counts identical GPU prefix lengths. Same reply includes stop reasons. Faster counts command wins with CPU token reuse. First gives the median paired reduction in time to first text. The last two columns sum warm command times.}
+\label{tab:namecache}
+\end{table}
+
+All 72 pairs had equal GPU hit lengths, identical replies and the same stopping reasons. Both settings produced 43 exact suggestions. With CPU reuse each command displayed text earlier and finished sooner. The median of the 72 paired improvements to first text was 89\,ms, rising from 68.5\,ms at 32K to 115.5\,ms at 65K. Command time fell from 68.01 to 61.65 seconds, a saving of 9.35 percent. Resampling the 24 functions with their three lengths together gave a central 95 percent interval of 8.55 to 10.16 percent. The three file loads took another 69.41 and 69.44 seconds. Counting those loads reduced the saving to 4.6 percent.
+
+\section{Implications for a client}
+
+An editor can use the original function as an example of the tokenizer's preferred segmentation. To start an answer inside a declaration, it can compare the prefix tokens to the encoding of the source, then back up to the last matching token. If no tokenizer is available, leaving the opening parenthesis to the model is an inexpensive option to test for this model and task. A preserved prefix does not require every following response to match the reference. In particular, clients must still review or verify the edit.
+
+\paragraph{Limitations.}
+The project files are incidental context for a targeted change. They do not require the model to reason across the entire project. The experiment tests one checkpoint, one decoding policy and one machine. We did not study changes of function name, decorators, edits spanning several functions or unconstrained code generation. The loss of an exact match can reflect formatting alone. Conversely, a Python function with the right name can be incorrect in a way the client cannot detect without an independent test.
+
+\paragraph{Reproduction.}
+The accompanying archive contains the fixed tasks, the Python clients, the timing records and the tokenizer checks in \texttt{midrange}. The full replies appear in the command logs. The script \texttt{scripts/verify.py} checks the inputs, recomputes the tables and reproduces the interactive comparison on a machine without the model. Re-encoding and inference require the matching local installation.
+
+\paragraph{Research assistance.}
+Codex assisted with implementation, experiments, analysis and writing.
+
+\begin{thebibliography}{9}
+\bibitem{partial}
+Hao Xu, Alisa Liu, Jonathan Hayase, Yejin Choi and Noah A. Smith.
+\emph{Are you going to finish that? A Practical Study of the Partial Token Problem}.
+\href{https://arxiv.org/abs/2601.23223}{arXiv:2601.23223}, 2026.
+\bibitem{healing}
+Guidance developers.
+\href{https://guidance.readthedocs.io/en/latest/example_notebooks/tutorials/token_healing.html}{\emph{Token healing}}. Guidance documentation.
+\bibitem{checkpoint}
+cyankiwi. \href{https://huggingface.co/cyankiwi/Qwen3.5-4B-AWQ-4bit}{\emph{Qwen3.5-4B-AWQ-4bit}}. Hugging Face model repository.
+\bibitem{scoring}
+ch55secake. \emph{Two costs of vocabulary scoring in speculative decoding}. Local Inference Notes, no.~4, 2026.
+\bibitem{changing}
+ch55secake. \emph{How much of a changed file must a model read again?} Local Inference Notes, no.~6, 2026.
+\end{thebibliography}
+\end{document}

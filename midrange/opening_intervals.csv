@@ -1,0 +1,9 @@
+panel,metric,estimate,p025,p975
+pilot,change_pp,-61.111,-80.556,-38.889
+pilot,saved_pct,-39.03,-77.502,-8.161
+fresh,change_pp,-40.278,-55.556,-25.0
+fresh,saved_pct,-47.771,-90.102,-18.676
+name,change_pp,19.444,9.722,29.167
+name,saved_pct,-1.325,-20.057,13.387
+fast,change_pp,19.444,9.722,29.167
+fast,saved_pct,7.812,-8.928,20.996

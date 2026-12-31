@@ -1,0 +1,8 @@
+profile,drafts,passed,first_name_matches,pass_without_fence,emitted,capped,cases,all_tps,all_s,first_ms,accepted_per_step
+aligned,7,0,6,1,6,2,24,153.619,56.4,471.23,2.3597
+aligned,4,0,6,1,6,2,24,158.904,54.333,288.66,2.064
+aligned,6,0,6,1,6,2,24,157.663,51.924,291.33,2.3124
+aligned,8,0,6,1,6,2,24,127.416,64.383,296.21,2.3939
+reference,4,0,6,1,6,3,24,151.858,91.054,293.32,2.599
+reference,6,0,6,1,6,2,24,153.181,55.052,289.15,3.1253
+reference,8,0,7,1,7,2,24,87.279,92.386,290.56,3.4937

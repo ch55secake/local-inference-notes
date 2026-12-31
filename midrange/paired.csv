@@ -1,0 +1,4 @@
+quantity,functions,lengths,gain,p025,p975,improved,unchanged,regressed,replicates,seed
+name_gain_percentage_points,24,2,52.083,37.5,66.667,18,6,0,20000,31274
+code_gain_percentage_points,24,2,45.833,27.083,64.583,14,9,1,20000,31274
+time_saved_pct,22,2,12.188,-16.585,32.215,15,0,7,20000,31274

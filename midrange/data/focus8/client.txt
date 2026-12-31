@@ -1,0 +1,24 @@
+Temporary log on the running server. Earlier requests may already be cached.
+Step              Ticket     Input    Reused  Token ms  Text ms
+First question    761683    32,767         0    13,663   13,663
+Follow-up         542122    32,799    32,704       104      104
+Reset             761683    32,767    32,704        71       71
+Late edit         269580    32,767    28,800     1,965    1,965
+Undo              761683    32,767    32,704        70       70
+All five tickets matched. The temporary file was removed.
+Temporary log on the running server. Earlier requests may already be cached.
+Step              Ticket     Input    Reused  Token ms  Text ms
+First question    282602    49,151         0    22,579   22,579
+Follow-up         854625    49,183    49,088       114      114
+Reset             282602    49,151    49,088        86       86
+Late edit         690499    49,151    46,080     1,808    1,808
+Undo              282602    49,151    49,088        86       86
+All five tickets matched. The temporary file was removed.
+Temporary log on the running server. Earlier requests may already be cached.
+Step              Ticket     Input    Reused  Token ms  Text ms
+First question    475312    65,535         0    33,090   33,090
+Follow-up         246549    65,567    65,472       139      139
+Reset             475312    65,535    65,472       105      105
+Late edit         883209    65,535    62,208     2,253    2,253
+Undo              475312    65,535    65,472       108      108
+All five tickets matched. The temporary file was removed.

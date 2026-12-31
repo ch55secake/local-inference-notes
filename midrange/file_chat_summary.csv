@@ -1,0 +1,5 @@
+sample,size,policy,first,missing_attention,missing_state,earlier_missing,write_misses,follow_misses,write_first_ms,write_wait_s,no_state_on_miss,full_pages_on_miss,follow_first_ms,opens_s,writes_s,follow_s,total_s,written,same_writing,same_ticket,correct
+root49,49152,usual,1,3,10,1,7,0,418.13,159.384804,7,6,302.96,45.298507,242.428678,7.395308,295.122493,12847,3,16,16
+root49,49152,priority,0,0,0,0,0,0,93.55,1.432817,0,0,328.23,45.122382,83.875666,7.439231,136.437279,12368,3,16,16
+root65b,65536,usual,0,3,6,6,6,0,118.63,199.501716,6,0,296.52,66.252335,285.122122,7.711554,359.086011,11608,15,16,16
+root65b,65536,priority,1,0,0,0,0,0,123.88,1.946433,0,0,296.37,66.31769,88.154499,7.76878,162.240969,11608,15,16,16

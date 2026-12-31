@@ -20,6 +20,14 @@ The fourth paper compares two changes. The [DFlash experiment](../dflash/README.
 
 The fifth paper separates prefill from streaming and compares two ways of preserving a common input. [Inspect the twelve paired files](../context/explorer.html) or [replay the study](../context/README.md) on an already prepared host.
 
+[How much of a changed file must a model read again?](../pdf/06-changing-files.pdf) · [LaTeX source](06-changing-files.tex) · [Generated tables](revisions.tex)
+
+The sixth paper measures single requests at 32K to 65K tokens. It separates the cost of reading a new file from the cost of editing it and returning to it. It also tests prompt lookup with a fallback to neural drafting on [36 new Python commands](../midrange/terminal_edit_summary.csv). The [two-terminal comparison](../midrange/explorer.html#two-files) shows when file priority prevented complete reloads and when it made little difference. [Inspect the edits](../midrange/explorer.html#drafts) or [replay the experiments](../midrange/README.md).
+
+[Where should a Python completion start?](../pdf/07-python-completions.pdf) · [LaTeX source](07-python-completions.tex) · [Generated tables](starts.tex)
+
+The seventh paper tests [supplying the start of a function](../midrange/explorer.html#function-start) before requesting an edit. It compares exact text, parsed structure and the wrong answers admitted by a syntax check. Inspect [one token at a time](../midrange/explorer.html#one-token) or [try the optional client](../midrange/START-NAME.md).
+
 ## Build
 
 Run the following commands at the repository root. The data replay needs Python 3.11 or newer and Bash. The last command also needs pdfLaTeX. The reference build used TeX Live 2025. The script disables shell escape and puts intermediate TeX files in a temporary directory.
@@ -31,6 +39,8 @@ python3 -SB paper/clients.py
 python3 -SB paper/copying.py
 python3 -SB paper/projections.py
 python3 -SB paper/windows.py
+python3 -SB paper/revisions.py
+python3 -SB paper/starts.py
 bash scripts/paper.sh
 ```
 

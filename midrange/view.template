@@ -1,0 +1,875 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How much of a file can Qwen skip? · Local Inference Notes</title>
+<style>
+:root{--ink:#1c2c32;--paper:#faf9f5;--faint:#567078;--rule:#d4dbd7;--sea:#006c61;--mint:#d1ece1;--slate:#607683;--gold:#df9b3e;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.52 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main,header,footer{max-width:1020px;width:90%;margin:auto}header,footer{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;color:var(--faint)}
+header{padding:30px 0 15px;border-bottom:1px solid var(--ink)}footer{margin:45px auto 25px;font-size:13px}
+.eyebrow,label,th,header{font:600 12px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.07em}
+header b{color:var(--ink)}h1,h2,.number{font-family:Georgia,"Times New Roman",serif;font-weight:400;letter-spacing:-.035em;line-height:1.1}
+h1{font-size:clamp(34px,5.4vw,56px);margin:28px 0 12px}h2{font-size:30px;margin:0 0 12px}
+p{max-width:75ch;margin:0 0 16px}small,.sub{font-size:14px;color:var(--faint)}.sub{margin:8px 0}
+nav{display:flex;gap:7px;margin:25px 0 19px;align-items:center;flex-wrap:wrap}.eyebrow{margin-right:8px;color:var(--faint)}
+button,select{cursor:pointer;border:1px solid #9fafaf;background:transparent;border-radius:6px;color:var(--ink);font:550 14px/1.6 var(--mono);padding:8px 16px}
+button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:white}button:hover,select:hover{border-color:var(--sea)}button:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.panel{display:grid;grid-template-columns:1fr 1fr;gap:30px;background:#fff;padding:28px;border:1px solid var(--rule);border-radius:12px}
+.number{font-size:clamp(40px,5.4vw,59px);margin:9px 0 10px;color:var(--sea)}.bar{height:14px;border-radius:2px;background:var(--sea);max-width:100%;margin-top:4px}.old{background:var(--slate)}
+.row,.lane{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.row{margin-top:12px;font-size:14px}.row b{font-family:var(--mono)}.lane{margin-bottom:8px}
+.pair{align-self:center;min-width:0}.scale{background:#ebefec;border-radius:2px}
+.track{display:flex;position:relative;background:#efbb72;height:32px;border-radius:3px;overflow:hidden;margin:8px 0}
+.done{background:repeating-linear-gradient(-60deg,#007b6f 0 6px,#086e64 6px 11px)}
+.dot{width:11px;height:11px;border-radius:2px;display:inline-block;background:var(--sea);margin-right:6px}.read{background:var(--gold)}
+.legend{font-size:13px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+section{margin-top:32px}table{border-collapse:collapse;width:100%;margin:13px 0 6px;font-size:15px}th,td{text-align:right;border-bottom:1px solid var(--rule);padding:9px 8px}th{font-size:11px;color:var(--faint);vertical-align:bottom}
+td:first-child,th:first-child{text-align:left;padding-left:0}td:last-child,th:last-child{padding-right:0}
+:is(#comparison,#file-trace,#score,#trace,#tokens) td:nth-child(3),#visit td:nth-child(4){color:var(--sea);font-weight:650}
+tr.hot td{background:var(--mint)}.change{border-top:1px solid var(--ink);padding-top:24px}.picker{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:14px 0}.picker select{max-width:100%}.picker label{color:var(--faint)}
+details{border-top:1px solid var(--rule);padding:14px 0 0;margin:17px 0}summary{cursor:pointer;font-weight:600}details p{margin:14px 0 0}code{font-size:.93em}
+@media(max-width:710px){.panel{grid-template-columns:1fr;padding:18px;gap:10px}main,header,footer{width:91%}header{font-size:10px;padding:17px 0 10px}nav .eyebrow{width:100%}table{font-size:13px}th{font-size:10px;letter-spacing:.01em}th,td{padding:9px 4px}button,select{padding:8px 12px;font-size:13px}.legend{font-size:12px}h2{font-size:26px}}
+.links{margin:0 0 18px;gap:6px 18px;font:500 14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+a{color:var(--sea);text-underline-offset:3px;text-decoration-color:#8ab4aa}
+a:hover,a:focus-visible{text-decoration-color:currentColor}
+section,details{scroll-margin-top:20px}
+#terminal code{overflow-wrap:anywhere}
+.meter{height:6px;background:#e7e6df;position:relative;margin:6px 0 3px;border-radius:1px}
+.meter span{display:block;height:100%;background:var(--sea)}
+.meter i{display:block;position:absolute;top:-2px;height:10px;width:2px;background:#9c470d}
+#shift-table table{table-layout:fixed}
+#shift-table tr.wrong td{color:#89401b}
+@media(max-width:450px){#shift-table table{font-size:12px;font-variant-numeric:tabular-nums}}
+#project-example{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.9rem;padding:12px;background:var(--mint)}
+@media(max-width:620px){.picker:has(label:nth-of-type(2)){display:grid;grid-template-columns:max-content minmax(0,1fr);gap:10px}.picker:has(label:nth-of-type(2)) select{width:100%;padding-left:6px;padding-right:2px}}
+@media(max-width:350px){.picker:has(label:nth-of-type(2)){grid-template-columns:minmax(0,1fr);gap:6px}}
+.source-hunk{border:1px solid var(--rule);background:#fff;border-radius:6px;max-height:320px;overflow:auto;padding:10px 0;line-height:1.55;tab-size:4;font:13px/1.55 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.source-hunk span{display:block;padding:1px 11px;min-height:1.55em}
+.source-hunk .put{background:#e1f3e9;color:#08574b}
+.source-hunk .cut{background:#fff0e7;color:#812e19}
+.source-hunk .at{color:var(--faint);background:#f7f8f7}
+.outputs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+#dialogue-view details{margin:10px 0;padding:8px}
+#dialogue-view .sub{overflow-wrap:anywhere}
+#dialogue-view pre{overflow:auto;max-height:280px;font:13px/1.55 var(--mono)}
+#priority-grid{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:4px;margin:.75rem 0}
+#priority-grid button{display:flex;flex-direction:column;align-items:center;gap:.28rem;min-width:0;border:1px solid var(--rule);background:transparent;color:var(--ink);padding:.42rem .12rem;font:12px var(--mono);border-radius:4px;cursor:pointer}
+#priority-grid button[aria-pressed=true]{outline:2px solid var(--sea);outline-offset:0}
+#priority-grid i{display:block;width:78%;height:10px;border-radius:2px;background:var(--mint)}
+#priority-grid i.miss{background:var(--gold)}
+@media(max-width:640px){#priority-grid{grid-template-columns:repeat(8,minmax(0,1fr))}}
+#dialogue-pick{max-width:100%;min-width:0}
+#piece-case{max-width:100%}
+#piece-view{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0}
+#piece-view article{padding:14px 16px;border:1px solid var(--rule);border-radius:9px;background:white;min-width:0}
+#piece-view .snippet{display:flex;gap:4px;align-items:center;flex-wrap:wrap;font:15px/1.65 var(--mono);margin:12px 0 8px}
+.snippet code{overflow-wrap:anywhere;background:#f2f4f3;border:1px solid #e0e6e4;padding:3px 7px;border-radius:5px;white-space:pre-wrap}
+.snippet code.chosen{color:#036254;background:#dcf6ec;border-color:#95cbbf}
+.snippet code.break{color:#8d3f09;background:#fff0e1;border-color:#ecc094}
+@media(max-width:650px){#piece-view{grid-template-columns:minmax(0,1fr)}}
+#opening-card .row{gap:8px;flex-wrap:wrap}
+#opening-options select{max-width:100%}
+@media(max-width:730px){.outputs{grid-template-columns:minmax(0,1fr);gap:8px}}
+#opening-summary th:last-child{text-transform:none;font-family:ui-monospace,monospace}
+</style>
+</head>
+<body id="start">
+<header><b>Local Inference Notes &nbsp;/&nbsp; 06</b><span>RTX 3060 · 12 GiB · One stream</span></header>
+<main>
+<h1>How much of a file can Qwen skip?</h1>
+<p>Change one ticket number near the end of a deployment log. Ask for the new number, then put the original back. Compare two vLLM configurations running the same Qwen3.5-4B AWQ checkpoint.</p>
+<nav aria-label="Experiments" class="links"><a href="#followups">Follow-ups</a><a id="chat-link" href="#chat">Chat history</a><a id="try-link" href="#terminal">Terminal</a><a href="#precision">Writing speed</a><a href="#sources">Python files</a><a href="#functions">Code edits</a><a href="#drafts">Source drafts</a><a id="start-link" href="#function-start">Function names</a><a href="#formats">Output formats</a><a href="#switching">Switching files</a><a href="#revisions">Revisions</a></nav>
+<nav aria-label="First prompt length"><span class="eyebrow">Input tokens</span><button data-size="32768">32,768</button><button data-size="49152">49,152</button><button data-size="65536">65,536</button></nav>
+<div id="comparison" aria-live="polite"></div>
+<section class="change" id="followups">
+<h2>Can the CPU skip work too?</h2>
+<p>Once the GPU knows the file, the CPU still has to turn the next prompt into token IDs. We timed the same questions twice on one server with a new log in each size band. One path reuses the IDs for unchanged text.</p>
+<div class="picker"><label for="history">Follow-ups</label><select id="history"><option value="both">All questions</option><option value="single">Independent questions</option><option value="chat">With chat history</option></select></div>
+<div id="tokens" aria-live="polite"></div>
+<p class="sub">Each group has eight questions. The conversation uses the correct previous answers to keep both histories identical. Times exclude the first file load. The server measures prefill separately from the wait for visible text.</p>
+<details><summary>Separate the CPU and GPU changes</summary>
+<p>We repeated the same 16 questions with and without a GPU optimization for short questions. Both servers already keep the file in GPU memory. Within each server, we alternated full tokenization and text reuse, then reversed the order on a second pass.</p>
+<div id="combined"></div>
+<p class="sub">First text and GPU prefill are medians. Total covers complete replies. The two GPU configurations ran at different times on the same machine.</p>
+</details>
+<details id="chat"><summary>Does Qwen read its own answer twice?</summary>
+<p>Qwen starts an answer with a fixed, empty marker when thinking is off. Its chat template normally drops the marker when we send that answer back. We tested whether keeping it helps the server recognize its own output.</p>
+<div class="picker"><label for="chat-task">Previous answer</label><select id="chat-task"></select></div>
+<div id="chat-plot" aria-live="polite"></div>
+<p class="sub">Each conversation starts with the log and a writing task. The follow-up asks for a ticket number. Each method gets its own previous response. The timing bars begin with the follow-up. Only the ticket has a reference answer.</p>
+</details>
+<details id="dialogue" hidden>
+<summary>Can Qwen recall the code it just wrote at 65K?</summary>
+<p>We asked for a function, then its name, then the first parameter. The programming tasks let Qwen choose the names. We compared each answer to that conversation’s code and checked how long we waited for the first text.</p>
+<div class="picker"><label for="dialogue-pick">Task</label><select id="dialogue-pick"></select></div>
+<p id="dialogue-task"></p>
+<div class="outputs" id="dialogue-view" aria-live="polite"></div>
+<p class="sub">These checks cover recall of the first declaration. We did not run or grade the Python code. The two previous answers can differ between methods.</p>
+</details>
+<details id="file-priority" hidden>
+<summary>Why did a conversation reload the whole file?</summary>
+<p>We alternated between two independent chats. Each started with the same long log. We tried keeping the pages needed to return to that log near the back of the eviction queue. Choose a writing request to see what was still available.</p>
+<div class="picker"><label for="priority-size">Attached log</label><select id="priority-size"></select></div>
+<p class="sub">Each number is a writing request. The upper mark shows ordinary eviction and the lower mark shows file priority. Gold means a full reload. Green means some of the prompt survived.</p>
+<div id="priority-grid" role="group" aria-label="Writing request"></div>
+<div id="priority-detail" aria-live="polite"></div>
+<p class="sub">The checkpoint needs an attention block, three state entries and all the earlier attention pages. A missing checkpoint can still leave a shorter match. Times include initial loads, writing and ticket questions. They exclude cooling between requests. We graded the ticket answers only.</p>
+</details>
+<details id="two-files" hidden>
+<summary>Does the policy help two real terminals?</summary>
+<p>Each chat opened its own log on a shared worker. Both used the usual cache group. We alternated between the two terminals and sent the same requests to a second server with the other setting.</p>
+<div class="picker"><label for="terminal-block">Run</label><select id="terminal-block"></select></div>
+<div id="two-results" aria-live="polite"></div>
+<p class="sub">Wait sums time to first text after opening both files. After opening counts the full replies on those requests. Client includes both initial reads. Elapsed also counts checks and cooling. Reloads exclude opening the files. We verified only the ticket answers.</p>
+</details>
+<details id="copy-panel"><summary>What does it cost to copy a shared page?</summary>
+<p>When the shared prefix ends inside a page, vLLM may need a private copy before the next token can change it. We compared its original copy planner with a version that reads the same bytes in memory order.</p>
+<div class="picker"><label for="layout">Attention cache</label><select id="layout"><option value="copies">BF16</option><option value="copies8">INT8</option></select></div>
+<div id="copy-cost" aria-live="polite"></div>
+<p class="sub">Inputs fall within 2,048 tokens of the selected length. Both servers reused the same prefix and processed at most 128 new tokens. Each bar is a median. We timed the two servers separately. The groups can contain different questions.</p>
+</details>
+<details id="end-panel"><summary>Why can a slightly longer file answer sooner?</summary>
+<p>The question can start just before a checkpoint. Then the next question changes the text that checkpoint needs. Choose a file to see how much work Qwen repeats on the first follow-up.</p>
+<div class="picker"><label for="end-cache">Cache</label><select id="end-cache"></select><label for="end-file">First input</label><select id="end-file"></select></div>
+<div id="checkpoint" aria-live="polite"></div>
+<p class="sub">Page saves progress at the previous page boundary. State saves it closer to the question in the recurrent layers. Both gives the attention layers a matching entry too. Each row starts with a separate first read. Each file has three questions. The control already has a usable checkpoint.</p>
+</details>
+<details id="offsets"><summary>Does a finer match help after an edit?</summary>
+<p>Each revision changes a ticket near the end of a log and shifts the end of the prompt. We ask three questions on each version. The first reads the changed file. The next two check the new ticket and an older one. Choose a question and compare how often the worker looks for a reusable prefix.</p>
+<div class="picker"><label for="offset-kind">Question</label><select id="offset-kind"><option value="iris">New ticket</option><option value="amber">Older ticket</option><option value="willow">First after edit</option></select><label for="offset-step">Revision</label><select id="offset-step"></select></div>
+<div id="offset-plot" aria-live="polite"></div>
+<p class="sub">The key interval is in tokens. Shorter intervals can save GPU work and add CPU overhead. Each bar shows time to first visible text on a single request. The totals include all 16 answers to the selected question at this input size, including any misses. Each interval ran on a separate server.</p>
+</details>
+<details id="terminal"><summary>What did the terminal show?</summary>
+<p>We tried the installed chat client on a temporary copy of this log. We asked a second question, reset the chat, changed a ticket and put it back. All five answers matched the ticket in the file at that step.</p>
+<div class="picker"><label for="terminal-app">Client</label><select id="terminal-app"><option value="focus">Focus · BF16</option><option value="focus8">Focus8 · INT8</option></select><label for="terminal-mode">Show</label><select id="terminal-mode"><option value="delays">Waiting time</option><option value="reuse">Input tokens</option></select></div>
+<div id="terminal-result" aria-live="polite"></div>
+<p class="sub">The clock starts at prompt submission. It includes checking the server and measuring the question. A token can arrive before any visible text. The initial file read used a running server. The client loaded the file from disk before timing began.</p>
+<p>In a second shell with the selected server running on Rake, try <code id="demo-command"></code>.</p>
+</details>
+</section>
+<section class="change" id="precision">
+<h2>How fast is a new piece of writing?</h2>
+<p>Six engineering prompts cover handovers, monitoring and code. Each ran once at each of two temperatures. The model proposed four tokens at a time and verified them against the target.</p>
+<div class="picker"><label for="temperature">Writing</label><select id="temperature"><option value="tps">Both temperatures</option><option value="greedy_tps">Greedy</option><option value="sampled_tps">Temperature 0.7</option></select></div>
+<div id="rates" aria-live="polite"></div>
+<p class="sub">Original and Focus both keep BF16 keys and values. Focus includes the file and short-query changes. Focus8 uses one byte per cached value plus scales. All three use the same model weights. The writing can change between runs.</p>
+<div id="accuracy"></div>
+</section>
+<section class="change" id="sources">
+<h2>How far back was the code change?</h2>
+<p id="description"></p>
+<div class="picker"><label for="source">Default value</label><select id="source"><option value="1">Near the end · timeout</option><option value="4">Middle · draws</option><option value="7">Near the start · limit</option></select></div>
+<div id="edit" aria-live="polite"></div>
+<details><summary>All nine requests on this snapshot</summary><div id="file-trace"></div></details>
+</section>
+<section class="change" id="functions">
+<h2>Which function did Qwen edit?</h2>
+<p>The same reference files can include dozens of other functions. We tested one and two user messages with exactly the same text on the Tuned configuration. The chat template added four tokens.</p>
+<div class="picker"><label for="pack">Edit set</label><select id="pack"><option value="0">Original · 65K</option><option value="1">Additional · 32K</option><option value="2" selected>Additional · 65K</option></select></div>
+<div id="score" aria-live="polite"></div>
+<p class="sub">Each set contains 24 edits. The additional set repeats the same functions at two lengths. “Code matched” allows one outer Markdown fence to be removed. Only the function's name and syntax are checked by the optional client filter. Review each change.</p>
+</section>
+<section class="change" id="drafts">
+<h2>Can Qwen reuse the code it needs to return?</h2>
+<p>We asked for small edits to full Python functions. In each pair, the same model checks either neural proposals or text found in the current prompt. Both methods can return incorrect code. Each time covers a complete response with the project already loaded.</p>
+<div class="picker"><label for="draft-arm">Run</label><select id="draft-arm"></select><label for="draft-band">Input</label><select id="draft-band"><option value="0">All three lengths</option><option value="32768">32K</option><option value="49152">49K</option><option value="65536">65K</option></select><label for="draft-filter">Include</label><select id="draft-filter"><option value="all">Every pair</option><option value="exact">Both exact</option><option value="other">Other pairs</option></select></div>
+<div id="draft-cost" aria-live="polite"></div>
+<p class="sub" id="draft-method"></p>
+<div class="picker"><label for="draft-case">Function</label><select id="draft-case"></select></div>
+<div id="draft-table" aria-live="polite"></div>
+<p class="sub">Exact means the reply matched the requested function after removing at most one outer Python or plain Markdown fence. First text is timed from submission. All requests run one at a time on the same GPU. The Sprint scorer approximates the output scores.</p>
+</section>
+<details id="edit-sessions"><summary>Do the savings survive three file reads?</summary>
+<p>Each mode ran on its own freshly started server. We opened three files and made twelve edits after each opening. The second comparison reversed the order of the methods, files and functions. Model startup and two short warmups are outside the clock.</p>
+<div class="picker"><label for="session-order">File order</label><select id="session-order"><option value="0">32K first</option><option value="1">65K first</option></select>
+<label for="session-cost">Include</label><select id="session-cost"><option value="elapsed">All commands and pauses</option><option value="commands">All commands</option><option value="edits">Warm edits only</option></select></div>
+<div id="session-result" aria-live="polite"></div>
+<p class="sub">Each command includes reading the file and running the Python client. Checks include waits for cooling between commands. The clock also includes the small cost of recording each result. Each order was measured once.</p>
+</details>
+<section class="change" id="function-start">
+<h2>What if the reply starts with the function name?</h2>
+<p>We asked Qwen to change one thing in a function with a project attached. Both commands can draft from the source. The second starts the answer with <code>def check</code> or <code>def check(</code> using the input function’s name. Qwen supplies the rest.</p>
+<div class="picker"><label for="opening-set">Supplied prefix</label><select id="opening-set"></select></div>
+<div id="opening-summary" aria-live="polite"></div>
+<p class="sub">Command time includes reading the file and launching the client. The archive is already in the GPU cache. Seconds per match divides time for all edits by the number of exact matches. An edit can be valid Python and still be wrong.</p>
+<div class="picker" id="opening-options"><label for="opening-filter">Compare</label><select id="opening-filter">
+<option value="all">All edits</option><option value="gain">New matches</option><option value="loss">Lost matches</option><option value="both">Both missed</option><option value="emitted">Inexact but passes filter</option><option value="same">Supplied start, no edit</option><option value="one">Supplied start, one line wrong</option></select>
+<label for="opening-case">Example</label><select id="opening-case"></select></div>
+<div id="opening-card" aria-live="polite"></div>
+<p class="sub">The first diff shows the intended change. Below it, a minus marks a missing reference line and a plus marks the model’s version. The check allows one enclosing Markdown fence. A matching Python syntax tree can still hide changes to comments or formatting. No generated code was run.</p>
+</section>
+<details id="name-cache" hidden>
+<summary>How much faster is the same completion with CPU text reuse?</summary>
+<p>One server, the same name supplied, the same command with one switch. The first setting tokenizes everything. The second can reuse pieces of the unchanged text.</p>
+<div class="picker"><label for="name-length">Project</label><select id="name-length"><option value="0">All sizes</option><option value="32768">32K</option><option value="49152">49K</option><option value="65536">65K</option></select></div>
+<div id="name-reuse" aria-live="polite"></div>
+<p class="sub">First text is the median paired reduction. Commands include Python startup and reading the file. Adding the initial loads shows the cost of the same edits from a cold file cache on a running server.</p>
+</details>
+<details id="one-token" hidden>
+<summary>What did the model choose on its very next token?</summary>
+<p>Each pair below used the same project at 65K. The grey text is the start of the answer we supplied. The coloured box shows exactly one token generated by Qwen.</p>
+<div class="picker"><label for="piece-case">Function</label><select id="piece-case"></select></div>
+<div id="piece-view" aria-live="polite"></div>
+<p id="piece-result"></p>
+<p class="sub" id="piece-control"></p>
+</details>
+<details id="punctuation" hidden>
+<summary>What if the client stops just before the parenthesis?</summary>
+<p>We varied the first few characters of the reply on twelve pilot functions at 65K. Every row uses the same twelve instructions. The client supplies the prefix in the first column. Qwen writes the rest.</p>
+<div id="frames"></div>
+<p class="sub">An exact match preserves the code after removing one enclosing fence. The syntax tree ignores comments and formatting. Passed counts suggestions that parse as one function with the original name. Control and treatment commands sometimes lost the entire file hit, so we do not use these times to compare openings.</p>
+</details>
+<section class="change" id="formats">
+<h2>Does Qwen need to repeat the whole function?</h2>
+<p>We asked for the full edit or a short JSON list of changes. Both methods saw the same project and instruction. The client rebuilt each suggestion and checked its structure. We then compared all the code with the requested answer.</p>
+<div class="picker"><label for="outputs">Python functions</label><select id="outputs"><option value="examples_pooled">Set A · Both sizes</option><option value="examples_32768">Set A · 32K</option><option value="examples_65536">Set A · 65K</option><option value="transfer_pooled" selected>Set B · Both sizes</option><option value="transfer_32768">Set B · 32K</option><option value="transfer_65536">Set B · 65K</option></select></div>
+<div id="delivery" aria-live="polite"></div>
+<p class="sub">Each set has 24 functions repeated across sizes. Set A uses the additional functions above. Set B uses other functions. The retry estimate adds the paired whole-function request only for rejected fragments. A wrong suggestion that passes the filter would go through.</p>
+</section>
+<section class="change" id="switching">
+<h2>What happens when you switch files?</h2>
+<p>We opened two large logs, switched between them, then opened a third. A server may have room to read any one log but run out of space to remember all three. Each return asks about a different ticket. Focus uses a BF16 cache. Focus8 uses INT8 to hold more keys and values in the same GPU memory. Compare both with the original or an earlier experiment. Partial tries to save part of a third file. Two files gives eviction priority to two older files when the estimated space allows. Four drafts caps the reservation at four, tracks one checkpoint per file and gives the BF16 cache more memory. Replay uses vLLM’s ReplaySSM with a different way to store recurrent states, four draft slots and larger pages.</p>
+<div class="picker"><label for="compare">Compare with</label><select id="compare"><option value="0">Original</option><option value="1">Earlier tuning</option></select><label for="unit">Show each visit by</label><select id="unit"><option value="time">Time to first text</option><option value="hits">Tokens reused</option></select></div>
+<div id="visit" aria-live="polite"></div>
+<details id="control" hidden>
+<summary>Does giving priority to a second file help?</summary>
+<p>We changed one eviction rule on a single BF16 server with four draft positions. Both runs started each file from scratch. Each set contains 163,840 input tokens across three files. We reversed the order of the two policies for the second set.</p>
+<div class="picker"><label for="pattern">Order and sizes</label><select id="pattern"><option value="cycle">ABCABCABC · 65K, 65K, 32K</option><option value="mixed">ABABCACBC · 49K, 65K, 49K</option></select>
+<label for="control-metric">Show</label><select id="control-metric"><option value="total_ms">Time with reply</option><option value="first_ms">Time to first text</option><option value="reused">Tokens reused</option></select></div>
+<div id="control-summary" aria-live="polite"></div>
+<div id="control-steps"></div>
+<div id="control-power" aria-live="polite"></div>
+<p class="sub">Board energy covers all nine visits in this order, including the gaps between them. We integrated readings about half a second apart. The fan percentage and GPU temperature show the highest readings in each interval. Both depend on what ran before. We did not measure sound or wall power.</p>
+<p class="sub">The bars total the six return visits including replies. The table adds all three first reads. A shaded row means a different number of tokens was reused. Each question asks for a ticket with a known answer.</p>
+</details>
+<details id="projects" hidden>
+<summary>What if the files change between visits?</summary>
+<p>We opened three Python archives of 33K, 49K and 65K tokens. On the second pass we changed a timeout from 120 to 283 in each. On the third pass we undid those edits. Each answer should give the current timeout.</p>
+<p>One and Two give priority to the end of one or two older files. Earlier also gives priority to up to four existing checkpoints before each end. A checkpoint can save a reread if it falls before the first changed token.</p>
+<div class="picker"><label for="project-part">Sum over</label><select id="project-part"><option value="return">All returns</option><option value="2">Edits</option><option value="3">Undos</option><option value="1">Opening reads</option><option value="all">All nine visits</option></select>
+<label for="project-metric">Show</label><select id="project-metric"><option value="total_ms">Time with reply</option><option value="first_ms">Time to first text</option><option value="reused">Tokens reused</option></select></div>
+<div id="project-summary" aria-live="polite"></div>
+<div id="project-steps"></div>
+<p class="sub">The bars and highlighted rows follow your selection. One BF16 server ran One, Earlier and Two in that order. Each started with fresh cache keys. These are three edits of the same parameter in related archives.</p>
+<div id="project-time" hidden></div>
+<p id="explain-cooling" class="sub" hidden>The table above always covers all nine visits per policy. At 67°C or higher we waited for the GPU to cool to 52°C or less. Elapsed time includes those pauses and other checks. The preceding workload can change how often a pause occurs.</p>
+</details>
+<details id="project-client" hidden>
+<summary>Try the three-file client in a terminal</summary>
+<p>Projects opens three synthetic deployment logs. A has 32,774 tokens, B has 49,158 and C has 65,542. We change a ticket near the end of each and restore the originals. A fresh command asks for the current ticket on every visit. The same worker stays running for each set of nine commands.</p>
+<div class="picker"><label for="client-policy">Checkpoints</label><select id="client-policy"></select>
+<label for="client-show">Show</label><select id="client-show"><option value="latency">First text and reply</option><option value="cache">Input and reuse</option><option value="command">Command and checks</option></select></div>
+<div id="client-track" aria-live="polite"></div>
+<p class="sub">First text and reply times start inside the command. The full command adds Python startup and file handling. Checks include cooling waits before each command. These visits used the same three logs in sequence. The results cover this specific edit and lookup exercise.</p>
+<p>With the supervised server running, try this in the Projects directory.</p>
+<pre id="project-example"></pre>
+</details>
+<details id="spread" hidden>
+<summary>Does the position of an edit matter?</summary>
+<p>Each set opens three new logs, edits each once and then asks a different question about each edited file. All three policies try to keep two file ends available. Tail also gives priority to the last four earlier states. Spread uses the same budget and tries to space the states evenly.</p>
+<div class="picker"><label for="shift-block">File set</label><select id="shift-block"><option value="all">All sets</option></select>
+<label for="shift-stage">Visit</label><select id="shift-stage"><option value="2">Edit</option><option value="3">Follow-up</option><option value="1">First read</option></select>
+<label for="shift-metric">Show</label><select id="shift-metric"><option value="total_ms">Time with reply</option><option value="first_ms">Time to first text</option><option value="reused">Tokens reused</option></select></div>
+<p class="sub">Each green bar shows how much of the file the server reused. The brown mark is the edit location. On the follow-up the edit is already in the file, so a hit can extend past that mark. An asterisk marks a wrong answer.</p>
+<div id="shift-table" aria-live="polite"></div>
+<div id="shift-time"></div>
+<p class="sub">The lower table includes all nine visits to each selected set. Elapsed time includes cooling and checks between commands. Each policy ran once on each set, in a different position. Energy covers the GPU board only.</p>
+</details>
+<details id="during" hidden>
+<summary>Does it help to keep earlier states during the first read?</summary>
+<p>On the largest file some early checkpoints had already disappeared before we chose what to keep. On two new sets of logs we compared Spread to a version that also refreshes up to four checkpoints while reading the file. It starts protecting the previous file as soon as one is available. Both use the same GPU memory pool.</p>
+<div class="picker"><label for="live-block">File set</label><select id="live-block"><option value="all">All sets</option></select>
+<label for="live-stage">Visit</label><select id="live-stage"><option value="2">Edit</option><option value="3">Follow-up</option><option value="1">First read</option></select>
+<label for="live-metric">Show</label><select id="live-metric"><option value="total_ms">Time with reply</option><option value="first_ms">Time to first text</option><option value="reused">Tokens reused</option></select></div>
+<div id="live-table" aria-live="polite"></div>
+<p class="sub">A green bar shows the reused prefix. The brown mark is where the edit falls. An asterisk means a wrong answer.</p>
+<div id="live-time"></div>
+<p class="sub">Totals include first reads, edits and follow-ups. Elapsed time includes cooling pauses during each sequence. These fixed edit positions represent a small test of the proposed change.</p>
+</details>
+</section>
+<section class="change" id="revisions">
+<h2>Twelve edits in a row</h2>
+<p>We isolated one change in the Tuned configuration on a different 65K file. Each version replaces one job with a new ticket, starting close to the end and working backwards. Both runs keep intermediate checkpoints. The second also refreshes earlier states on certain cache hits.</p>
+<div class="picker"><label for="revision">Revision</label><select id="revision"></select></div>
+<div id="cycle" aria-live="polite"></div>
+<div id="trace"></div>
+<p class="sub">On the last revision both services returned 115844, the ticket for a different release. The correct value was 640089. A fresh request with no reusable prefix also returned 115844.</p>
+<details><summary>How to read the numbers</summary>
+<p>The server was running before each test. Time to first text includes the client’s extra call to count the changing question. Streaming speed starts with the first token group and ends with the last. It excludes the first group and the initial wait.</p>
+<p>The first comparison uses one sequence per length. The writing row pools three sampled replies capped at 320 tokens. The copying row pools two exact transcriptions. Only retrieval and copying had mechanical answer checks.</p>
+<p>The revision sequence holds checkpoint spacing and the draft model fixed. Each bar is an observation from the measured sequence. Starting over or using another file may change which checkpoints are available.</p>
+</details>
+</section>
+</main>
+<footer><span>ch55secake · Research assistance by Codex</span><span>vLLM 0.36.0 · RTX 3060</span><a href="#start">Back to top</a></footer>
+<script id="data" type="application/json">{{data}}</script>
+<script>
+const $=s=>document.querySelector(s), data=JSON.parse($('#data').textContent)
+const num=x=>x.toLocaleString('en-US'), wait=x=>x<1000?Math.round(x)+' ms':(x/1000).toFixed(2)+' s'
+const rate=x=>x.toFixed(1)+' tok/s'
+function bars(a,b,l1,l2){
+ const max=Math.max(a,b)
+ return [[l1,a,'old'],[l2,b,'']].map(([label,v,cls])=>'<div class="row"><span>'+label+'</span><b>'+wait(v)+'</b></div><div class="scale"><div class="bar '+cls+'" style="width:'+(100*v/max)+'%"></div></div>').join('')
+}
+function usage(x,n){
+ return '<div class="track" role="img" aria-label="'+num(x)+' of '+num(n)+' tokens reused"><div class="done" style="width:'+(x*100/n)+'%"></div></div><div class="legend"><span><i class="dot"></i>'+num(x)+' reused</span><span><i class="dot read"></i>'+num(n-x)+' processed</span></div>'
+}
+let active
+const hasTerminal=Object.keys(data.terminal).length>0
+$('#terminal').hidden=$('#try-link').hidden=!hasTerminal
+function showTerminal(){
+ if(!hasTerminal)return
+ const app=$('#terminal-app').value,times=$('#terminal-mode').value==='delays'
+ const columns=times?['First token','First text']:['Input','Reused']
+ const rows=data.terminal[app].filter(t=>t.band===Number(active)).map(t=>{
+   const values=times?[wait(t.token_ms),wait(t.visible_ms)]:[num(t.input),num(t.reused)]
+   return '<tr class="'+(t.step==='Late edit'?'hot':'')+'"><td>'+t.step+'</td><td>'+t.answer+'</td><td>'+values.join('</td><td>')+'</td></tr>'
+ })
+ $('#terminal-result').innerHTML='<table><thead><tr><th>Step</th><th>Ticket</th><th>'+columns.join('</th><th>')+'</th></tr></thead><tbody>'+rows.join('')+'</tbody></table>'
+ $('#demo-command').textContent='cd ~/qwen35/'+app+' && python3 -SB try_file.py demo --size '+active
+}
+for(const picker of ['#terminal-app','#terminal-mode'])$(picker).addEventListener('change',showTerminal)
+function revealTerminal(){
+ if(hasTerminal&&location.hash==='#terminal')$('#terminal').open=true
+}
+$('#try-link').addEventListener('click',()=>$('#terminal').open=true)
+window.addEventListener('hashchange',revealTerminal)
+revealTerminal()
+function inputSpeed(){
+ const r=data.followups[active+'_'+$('#history').value]
+ const names={full:'Neither',text:'CPU reuse',attention:'GPU split',both:'Both'}
+ const tests=data.combined[active].map(t=>'<tr class="'+(t.mode==='both'?'hot':'')+'"><td>'+names[t.mode]+'</td><td>'+wait(t.median_first_ms)+'</td><td>'+wait(t.median_prefill_ms)+'</td><td>'+t.all_s.toFixed(2)+' s</td></tr>')
+ $('#combined').innerHTML='<table><thead><tr><th>Change</th><th>First text</th><th>Prefill</th><th>Total</th></tr></thead><tbody>'+tests.join('')+'</tbody></table>'
+ const lines=[
+   ['Median first text',wait(r.whole_first_ms),wait(r.cached_first_ms)],
+   ['Median prefill',wait(r.whole_prefill_ms),wait(r.cached_prefill_ms)],
+   ['All replies',r.whole_total_s.toFixed(2)+' s',r.cached_total_s.toFixed(2)+' s'],
+   ['Correct tickets',r.whole_correct+' of '+r.pairs,r.cached_correct+' of '+r.pairs]
+ ]
+ const body=lines.map(line=>'<tr><td>'+line.join('</td><td>')+'</td></tr>').join('')
+ $('#tokens').innerHTML='<div class="panel"><div><div class="eyebrow">Faster first text · '+num(r.initial)+' initial tokens</div><div class="number">'+r.faster+' of '+r.pairs+'</div><div>'+wait(r.median_saved_ms)+' saved on the median pair</div></div><div class="pair">'+bars(r.whole_first_ms,r.cached_first_ms,'Tokenize everything','Reuse unchanged text')+'</div></div><table><thead><tr><th>Metric</th><th>Full</th><th>Reuse</th></tr></thead><tbody>'+body+'</tbody></table><p class="sub">'+r.same_reuse+' of '+r.pairs+' pairs had the same GPU cache hit length. '+r.same_text+' pairs returned identical text.</p>'
+}
+$('#history').addEventListener('change',inputSpeed)
+function copyCost(){
+ const rows=data.copies[active].filter(x=>x.profile===$('#layout').value)
+ const part=rows.find(x=>x.hit==='partial')
+ $('#copy-panel').hidden=!part
+ if(!part)return
+ const body=rows.filter(x=>['aligned','partial'].includes(x.hit)).map(x=>'<tr><td>'+(x.hit==='partial'?'Inside':'At end')+'</td><td>'+x.pairs+'</td><td>'+wait(x.old_first_ms)+'</td><td>'+wait(x.new_first_ms)+'</td><td>'+x.same_text+'</td></tr>').join('')
+ $('#copy-cost').innerHTML='<div class="panel"><div><div class="eyebrow">Median saving per pair</div><div class="number">'+wait(part.saved_first_ms)+'</div><div>Prefix ends inside a '+num(part.page)+'-token page</div></div><div class="pair">'+bars(part.old_first_ms,part.new_first_ms,'Original copy','Memory order')+'</div></div><table><thead><tr><th>Page</th><th>Pairs</th><th>Before</th><th>After</th><th>Same text</th></tr></thead><tbody>'+body+'</tbody></table>'
+}
+$('#layout').addEventListener('change',copyCost)
+const cachePick=$('#end-cache'), filePick=$('#end-file')
+Object.keys(data.endings).forEach(cache=>cachePick.add(new Option(cache,cache)))
+$('#end-panel').hidden=!cachePick.length
+function checkpoint(){
+ if(!cachePick.length)return
+ const list=data.endings[cachePick.value][active], chosen=Number(filePick.value)
+ filePick.replaceChildren(...list.map(({page:r},i)=>new Option(num(r.input)+' tokens'+(r.eligible?'':' · control'),i)))
+ filePick.value=String(chosen)
+ const {page:a,state:b,both:c}=list[chosen]
+ const labels=['Page','State','Both']
+ const html=[a,b,c].map((x,i)=>'<tr'+(i===2?' class="hot"':'')+'><td>'+labels[i]+'</td><td>'+num(x.first_input-x.first_reused)+'</td><td>'+wait(x.first_ms)+'</td><td>'+wait(x.second_ms)+'</td><td>'+x.correct+'/3</td></tr>').join('')
+ const extra=c.first_reused-a.first_reused
+ const note=extra===0?'Same reuse with both rules':num(Math.abs(extra))+(extra>0?' more':' fewer')+' tokens reused'
+ $('#checkpoint').innerHTML='<div class="panel"><div><div class="eyebrow">New tokens on first follow-up</div><div class="number">'+num(c.first_input-c.first_reused)+'</div><div>'+note+'</div></div><div class="pair">'+bars(a.first_ms,c.first_ms,'Page','Both')+'</div></div><table><thead><tr><th>Rule</th><th>New tokens</th><th>First</th><th>Second</th><th>Right</th></tr></thead><tbody>'+html+'</tbody></table><p class="sub">First and second show the wait for visible text on each follow-up. The first follow-up has '+num(c.first_input)+' input tokens. The first read took '+wait(c.read_ms)+' with both caches updated.</p>'
+}
+cachePick.addEventListener('change',checkpoint)
+filePick.addEventListener('change',checkpoint)
+const trioPick=$('#dialogue-pick')
+function showTrio(){
+ const group=data.dialogue[Number(trioPick.value)],view=$('#dialogue-view')
+ $('#dialogue-task').textContent='Write a Python function to '+group.task+'.'
+ view.replaceChildren()
+ for (const method of ['normal','retain']){
+  const reply=group[method],side=document.createElement('article'),label=document.createElement('strong')
+  label.textContent=method==='normal'?'Default history':'Keep the marker'
+  side.append(label)
+  const detail=document.createElement('details'),heading=document.createElement('summary'),code=document.createElement('pre')
+  heading.textContent='Read the code answer'
+  code.textContent=reply.code
+  detail.append(heading,code)
+  side.append(detail)
+  reply.retrievals.forEach((turn,i)=>{
+   const result=document.createElement('p'),note=document.createElement('p')
+   result.className=note.className='sub'
+   const output=document.createElement('code')
+   output.textContent=turn.answer
+   result.append(i?'Parameter · ':'Function · ',output)
+   note.textContent=(turn.correct?'Exact match':turn.expected?'Expected '+turn.expected:'No declaration to compare')+' · '+wait(turn.first)+' · '+num(turn.reused)+' tokens reused'
+   side.append(result,note)
+  })
+  view.append(side)
+ }
+}
+if(data.dialogue.length){
+ $('#dialogue').hidden=false
+ data.dialogue.forEach((item,i)=>trioPick.add(new Option('Task '+(i+1),i)))
+ trioPick.addEventListener('change',showTrio)
+ showTrio()
+}
+const chatPick=$('#chat-task')
+function chatPlot(){
+ const d=data.chat[active]
+ if(!d){$('#chat').hidden=$('#chat-link').hidden=true;return}
+ const chosen=chatPick.value, s=d.score
+ const tasks={summary:'Short summary',manual:'Intern guide',code:'Python example',review:'Format review',tests:'Unit tests',handoff:'Handover guide',migration:'JSON Lines migration',design:'Engineering design'}
+ chatPick.replaceChildren(...d.cases.map(p=>new Option(tasks[p.topic]+' · '+num(p.normal_generated)+' tokens',p.topic)))
+ chatPick.value=chosen||'design'
+ const p=d.cases.find(p=>p.topic===chatPick.value)
+ const match=p.same_history?'The two generated answers matched.':'The two generated answers differed. This pair also measures that difference.'
+ const row=(k,name)=>'<tr><td>'+name+'</td><td>'+num(p[k+'_generated'])+'</td><td>'+num(p[k+'_reused'])+'</td><td>'+num(p[k+'_computed'])+'</td><td>'+(p[k+'_correct']?'Yes':'No')+'</td></tr>'
+ const more=p.extra_reuse>0?' more':p.extra_reuse<0?' fewer':' extra'
+ $('#chat-plot').innerHTML='<div class="panel"><div><div class="eyebrow">Tokens reused with the marker</div><div class="number">'+num(Math.abs(p.extra_reuse))+more+'</div><div>Time to first text on the next question</div></div><div class="pair">'+bars(p.normal_first_ms,p.retain_first_ms,'Default','Keep marker')+'</div></div><table><thead><tr><th>History</th><th>Written</th><th>Reused</th><th>New input</th><th>Correct</th></tr></thead><tbody>'+row('normal','Default')+row('retain','Keep marker')+'</tbody></table><p>'+match+'</p><p class="sub">Across '+s.pairs+' questions at this size, keeping the marker increased reuse '+s.more_reuse+' times and reduced it '+s.less_reuse+' times. Median wait for first text was '+wait(s.normal_first_ms)+' by default and '+wait(s.retain_first_ms)+' with the marker.</p>'
+}
+chatPick.addEventListener('change',chatPlot)
+const prioritySize=$('#priority-size'), priorityGrid=$('#priority-grid')
+data.priority.forEach((entry,i)=>prioritySize.add(new Option(Math.floor(entry.size/1000)+'K',i)))
+$('#file-priority').hidden=!prioritySize.length
+function inspectPriority(k){
+ const {trials,costs}=data.priority[prioritySize.value],r=trials[k]
+ Array.from(priorityGrid.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(k===i)))
+ const block=(name,method)=>{
+  const mask=r[method+'_mask']
+  const status=['Neither','Attention only','States only','Both'][mask]
+  return '<tr><td>'+name+'</td><td>'+r[method+'_intact']+'/'+r[method+'_pages']+'</td><td>'+status+'</td><td>'+num(r[method+'_reused'])+'</td></tr>'
+ }
+ const cost=costs.map(s=>'<tr><td>'+(s.policy==='usual'?'Usual':'Priority')+'</td><td>'+s.write_misses+'/16</td><td>'+s.correct+'/16</td><td>'+s.total_s.toFixed(2)+' s</td></tr>').join('')
+ $('#priority-detail').innerHTML='<div class="panel"><div><div class="eyebrow">Request '+(k+1)+' · chat '+(r.slot+1)+'</div><b>Wait for the first text</b></div><div class="pair">'+bars(r.usual_first_ms,r.priority_first_ms,'Usual','Priority')+'</div></div><table><thead><tr><th>Policy</th><th>Pages</th><th>Checkpoint</th><th>Reused</th></tr></thead><tbody>'+block('Usual','usual')+block('Priority','priority')+'</tbody></table><p><b>All 34 requests per policy</b></p><table><thead><tr><th>Policy</th><th>Reloads</th><th>Tickets</th><th>Time</th></tr></thead><tbody>'+cost+'</tbody></table>'
+}
+function priorityPlot(){
+ if(!prioritySize.length)return
+ const trial=data.priority[prioritySize.value].trials
+ priorityGrid.replaceChildren(...trial.map((r,k)=>{
+  const b=document.createElement('button')
+  b.type='button'
+  b.textContent=String(k+1)
+  const status=[]
+  for(const key of ['usual','priority']){
+   const mark=document.createElement('i'),miss=r[key+'_reused']===0
+   if(miss)mark.className='miss'
+   b.append(mark)
+   status.push(key+(miss?' reload':' hit'))
+  }
+  b.setAttribute('aria-label','Request '+(k+1)+', '+status.join(', '))
+  b.addEventListener('click',()=>inspectPriority(k))
+  return b
+ }))
+ inspectPriority(Math.max(0,trial.findIndex(r=>!r.usual_reused&&r.priority_reused)))
+}
+prioritySize.addEventListener('change',priorityPlot)
+priorityPlot()
+const pairedPicker=$('#terminal-block')
+data.fileClients.forEach((entry,i)=>pairedPicker.add(new Option(entry.label,i)))
+$('#two-files').hidden=!pairedPicker.length
+if(data.fileClients.some(entry=>entry.twoLarge))pairedPicker.value=String(data.fileClients.findIndex(entry=>entry.twoLarge))
+function pairedClients(){
+ if(!pairedPicker.length)return
+ const selected=data.fileClients[pairedPicker.value],[x,y]=selected.results
+ const clock=n=>n.toFixed(2)+' s',score=r=>r.correct+'/'+r.tickets
+ const values=[['Reloads',x.reloads,y.reloads],['Ticket matches',score(x),score(y)],['Wait',clock(x.warm_first_s),clock(y.warm_first_s)],['After opening',clock(x.warm_s),clock(y.warm_s)],['Client',clock(x.total_s),clock(y.total_s)],['Cooling',clock(x.cool_s),clock(y.cool_s)],['Elapsed',clock(x.elapsed_s),clock(y.elapsed_s)],['Writing tokens',num(x.writing_tokens),num(y.writing_tokens)]]
+ const rows=values.map(cells=>'<tr>'+cells.map(t=>'<td>'+t+'</td>').join('')+'</tr>').join('')
+ const scope=selected.repeat?'Two new 65K logs with the same prompts and resets. Usual eviction went first this time.':selected.twoLarge?'Two different 65K logs. We replaced only the 49K file in the longer run and reversed the order of the settings. Each exchange starts with a reset.':selected.limit===896?'The 49K and 65K sessions mix fresh questions with follow-ups. The second block uses new files and reverses the order.':'These new 49K and 65K files use the longer writing tasks from the cache experiment. Each exchange starts with a reset. The writing tasks and order changed as well as the limit.'
+ const impact=selected.changes.map(([file,step,a,b,t,u,same])=>'<li>File '+({49152:'49K',65536:'65K'}[file]||file)+', turn '+step+' · '+num(a)+' → '+num(b)+' reused. First text '+wait(t)+' → '+wait(u)+'. '+(same?'Same reply.':'Reply changed.')+'</li>').join('')
+ const detail=impact?'<h3>Writing turns with different cache hits</h3><ul>'+impact+'</ul>':'<p>The two settings reused the same number of tokens on every writing request.</p>'
+ $('#two-results').innerHTML='<p>'+x.requests+' requests per setting with a limit of '+num(selected.limit)+' tokens per reply. '+scope+'</p><table><thead><tr><th>Measure</th><th>Usual</th><th>Priority</th></tr></thead><tbody>'+rows+'</tbody></table><p>'+selected.same+' of '+selected.length+' writing replies and finish reasons matched.</p>'+detail
+}
+pairedPicker.addEventListener('change',pairedClients)
+pairedClients()
+const revisionPick=$('#offset-step'), labelPick=$('#offset-kind')
+function offsetPlot(){
+ const sample=data.offsets[active]
+ if(!sample){$('#offsets').hidden=true;return}
+ const label=labelPick.value, i=Number(revisionPick.value)||1
+ const points=sample.points.filter(r=>r.label===label)
+ revisionPick.replaceChildren(...points.map(r=>new Option(r.edit+' · '+num(r.n)+' tokens',r.edit)))
+ revisionPick.value=String(i)
+ const item=points[i-1], max=Math.max(...item.results.map(p=>p[2]))
+ const bars=item.results.map(([unit,unread,ms])=>'<div class="row"><span>Every '+unit+' tokens</span><b>'+wait(ms)+'</b></div><div class="scale"><div class="bar '+(unit===64?'old':'')+'" style="width:'+100*ms/max+'%"></div></div>').join('')
+ const rows=item.results.map(([unit,unread,ms,time,correct])=>{
+  const summary=sample.table.find(r=>r.unit===unit&&r.request===(label==='willow'?'change':label))
+  return '<tr><td>'+unit+'</td><td>'+num(unread)+'</td><td>'+wait(time)+'</td><td>'+(correct?'Yes':'No')+'</td><td>'+summary.total_s.toFixed(2)+' s</td></tr>'
+ }).join('')
+ const delta=item.results[0][1]-item.results[2][1]
+ $('#offset-plot').innerHTML='<div class="panel"><div><div class="eyebrow">First text · revision '+i+'</div><div class="number">'+num(item.n)+'</div><div>input tokens · '+(delta===0?'same reuse at 16 and 64':num(Math.abs(delta))+(delta>0?' fewer':' more')+' new tokens at 16 than at 64')+'</div></div><div class="pair">'+bars+'</div></div><table><thead><tr><th>Every</th><th>New</th><th>Reply</th><th>Right</th><th>16 replies</th></tr></thead><tbody>'+rows+'</tbody></table>'
+}
+revisionPick.addEventListener('change',offsetPlot)
+labelPick.addEventListener('change',offsetPlot)
+function rates(){
+ const {writing,code}=data.precision[active]
+ const labels={reference:'Original',copies:'Focus · BF16',edge:'Focus · BF16',copies8:'Focus8 · INT8',edge8:'Focus8 · INT8'}
+ const field=$('#temperature').value
+ const max=Math.max(...writing.map(x=>x[field]))
+ const bars=writing.map(x=>'<div class="row"><span>'+labels[x.profile]+'</span><b>'+rate(x[field])+'</b></div><div class="scale"><div class="bar '+(x.profile==='reference'?'old':'')+'" style="width:'+(100*x[field]/max)+'%"></div></div>')
+ const count=field==='tps'?12:6
+ $('#rates').innerHTML='<div class="panel"><div><div class="eyebrow">First prompt · tokens</div><div class="number">'+num(writing[0].input)+'</div><div>'+count+' replies per service</div></div><div class="pair">'+bars.join('')+'</div></div>'
+ if(code.length<2)return
+ const rows=code.map(x=>'<tr><td>'+labels[x.profile]+'</td><td>'+x.code+' / '+x.edits+'</td><td>'+x.emitted_wrong+'</td><td>'+x.all_s.toFixed(1)+' s</td></tr>')
+ $('#accuracy').innerHTML='<table><thead><tr><th>Code edits</th><th>Exact</th><th>Other output</th><th>Total</th></tr></thead><tbody>'+rows.join('')+'</tbody></table><p class="sub">A separate test in this size band asked for 24 Python edits with six proposals. Exact ignores one enclosing code fence. Other output counts edits that pass the name and syntax checks but differ from the expected code. We did not execute them. Total includes answers and excludes the initial file load. The writing selector only changes the chart.</p>'
+}
+$('#temperature').addEventListener('change',rates)
+function showFile(){
+ const item=data.files[active], rows=item.rows, i=Number($('#source').value), r=rows[i]
+ $('#description').textContent='We combined '+item.files+' Python files into one prompt. For each location, we asked for a default, changed its value and then restored it. The first changed digit comes after '+num(r.prefix)+' tokens in the snapshot.'
+ $('#edit').innerHTML='<div class="panel"><div><div class="eyebrow">First text after changing the default</div><div class="number">'+wait(r.new)+'</div>'+usage(r.reuse,r.input)+'</div><div class="pair">'+bars(r.old,r.new,'Original','Focus')+'</div></div><p class="sub">Restoring that value took '+wait(rows[i+1].old)+' on the original service and '+wait(rows[i+1].new)+' on Focus. '+(r.pass?'Both services found the changed value.':'At least one service missed the changed value.')+'</p>'
+ $('#file-trace').innerHTML='<table><thead><tr><th>Position · step</th><th>Original</th><th>Focus</th><th>Both correct</th></tr></thead><tbody>'+rows.map((row,j)=>'<tr class="'+(j===i?'hot':'')+'"><td>'+row.label+' · '+row.phase+'</td><td>'+wait(row.old)+'</td><td>'+wait(row.new)+'</td><td>'+(row.pass?'Yes':'No')+'</td></tr>').join('')+'</tbody></table>'
+}
+$('#source').addEventListener('change',showFile)
+const draftRun=$('#draft-arm'),draftFilter=$('#draft-filter'),draftCase=$('#draft-case'),draftBand=$('#draft-band')
+const draftId=p=>p.size+'-'+p.function
+const runNames={span:'BF16 · fixed',backoff:'BF16 · 7 with fallback',hint7:'BF16 · 7 with MTP hint',span13:'BF16 · 13 with fallback',span8:'INT8 · fixed',backoff8:'INT8 · fallback',terminal:'New terminal edits'}
+for(const key in data.drafts)draftRun.add(new Option(runNames[key],key))
+function showDraft(){
+ const row=(data.drafts[draftRun.value]||[]).find(p=>draftId(p)===draftCase.value)
+ if(!row){$('#draft-table').replaceChildren();return}
+ const table=[['Reused tokens','reused',num],['First text','first_ms',wait],['Reply length','tokens',num],['Total time','total_ms',wait],['Exact','correct',v=>v?'Yes':'No']]
+ if(row.source_rounds!==undefined)table.splice(4,0,['Verification rounds','rounds',num],['No draft accepted','empty_rounds',num])
+ const cells=table.map(([label,key,fmt])=>'<tr><td>'+label+'</td><td>'+fmt(row['neural_'+key])+'</td><td>'+fmt(row['source_'+key])+'</td></tr>').join('')
+ const suffix=(row.fallback_calls?' · Switched to neural drafting':'')+(row.source_rounds===undefined?'':'. A round with no draft accepted still gets a token from the verifier.')
+ $('#draft-table').innerHTML='<table><thead><tr><th>'+num(row.input)+' input</th><th>Neural</th><th>Source</th></tr></thead><tbody>'+cells+'</tbody></table><p class="sub">'+(row.same_reply?'Same reply and finish reason':'Replies or finish reasons differed')+suffix+'</p>'
+}
+function compareDrafts(){
+ const key=draftRun.value
+ if(!key){$('#drafts').hidden=true;return}
+ const selected=draftCase.value
+ const rows=data.drafts[key].filter(r=>(Number(draftBand.value)===0||r.size===Number(draftBand.value))&&(draftFilter.value==='all'||Boolean(r.neural_correct&&r.source_correct)===(draftFilter.value==='exact')))
+ draftCase.replaceChildren(...rows.map(r=>new Option((draftBand.value==="0"?({32768:'32K',49152:'49K',65536:'65K'}[r.size])+' · ':"")+r.function,draftId(r))))
+ if(rows.some(r=>draftId(r)===selected))draftCase.value=selected
+ draftCase.disabled=!rows.length
+ const sum=k=>rows.reduce((s,r)=>s+r[k],0)
+ const a=sum('neural_total_ms'),b=sum('source_total_ms')
+ const gain=a?Math.abs(100*(1-b/a)).toFixed(1)+'%':''
+ const wins=rows.filter(r=>r.neural_total_ms>r.source_total_ms).length
+ const label=b<a?'Less time with source':b>a?'More time with source':'Same time'
+ const stats='<table><thead><tr><th>'+rows.length+' pairs</th><th>Neural</th><th>Source</th></tr></thead><tbody><tr><td>Exact edits</td><td>'+sum('neural_correct')+'</td><td>'+sum('source_correct')+'</td></tr><tr><td>Tokens returned</td><td>'+num(sum('neural_tokens'))+'</td><td>'+num(sum('source_tokens'))+'</td></tr></tbody></table>'
+ $('#draft-cost').innerHTML=rows.length?'<div class="panel"><div><div class="eyebrow">'+label+'</div><div class="number">'+gain+'</div><div>Faster on '+wins+' of '+rows.length+' edits</div></div><div class="pair">'+bars(a,b,'Neural','Source')+'</div></div>'+stats:'No pairs match this filter.'
+ const fixed=key==='span'||key==='span8'
+ const approach=key.startsWith('hint')?'Weak source matches use the first neural guess to choose a passage. The initial width is '+key.slice(4)+' tokens. The same fallback and verifier apply.':fixed?'Both paths propose six tokens.':'The source path starts at '+(key==='span13'?'thirteen':'seven')+' proposals and can switch to six neural proposals if too few tokens are accepted. The control uses six neural proposals.'
+ const cost=key==='terminal'?' These 12 new functions use total command time, including Python startup and reading the file.':' These 24 functions use request time, including the question length check.'
+ $('#draft-method').textContent=approach+cost+' Matching replies and finish reasons on '+sum('same_reply')+' of '+rows.length+' pairs. Both paths reused the same number of tokens on '+sum('same_reuse')+'.'
+ showDraft()
+}
+draftRun.addEventListener('change',compareDrafts)
+draftBand.addEventListener('change',compareDrafts)
+draftFilter.addEventListener('change',compareDrafts)
+draftCase.addEventListener('change',showDraft)
+function display(size){
+ active=size
+ draftBand.value=String(size)
+ showTerminal()
+ inputSpeed()
+ copyCost()
+ checkpoint()
+ chatPlot()
+ offsetPlot()
+ compareDrafts()
+ rates()
+ showFile()
+ document.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.size===String(size))))
+ const [a,b]=data.cases[size]
+ const rows=[['First read','new',wait],['New question','ask',wait],['Changed ticket','edit',wait],['Restored ticket','restore',wait],['Original writing','write',rate],['Exact copying','copy',rate]]
+ $('#comparison').innerHTML='<div class="panel"><div><div class="eyebrow">First text after the edit</div><div class="number">'+wait(b.edit)+'</div><div>'+wait(a.edit-b.edit)+' saved on this request</div></div><div class="pair">'+bars(a.edit,b.edit,'Original','Focus')+'</div></div><section><div class="lane"><strong>Edited input</strong><span class="sub">'+num(b.used)+' tokens</span></div>'+usage(b.reused,b.used)+'<p class="sub">The original service reused '+num(a.reused)+' tokens on this edit. Focus answered '+b.exact+' of 7 checkable requests correctly.</p></section><section><h2>From the first read to the reply</h2><table><thead><tr><th>Workload</th><th>Original</th><th>Focus</th></tr></thead><tbody>'+rows.map(([name,k,f])=>'<tr><td>'+name+'</td><td>'+f(a[k])+'</td><td>'+f(b[k])+'</td></tr>').join('')+'</tbody></table><p class="sub">The first four rows measure time to first text. The last two measure streaming speed.</p></section>'
+}
+</script>
+<script>
+function code(){
+ const item=data.messages[Number($('#pack').value)]
+ const answers=[['Name matched','name'],['Raw reply matched','raw'],['Code matched','code'],['Passed client filter','emitted']]
+ const chart=[['One user message',item.one_code,'old'],['Two user messages',item.two_code,'']].map(([label,v,cls])=>'<div class="row"><span>'+label+'</span><b>'+v+' of 24</b></div><div class="scale"><div class="bar '+cls+'" style="width:'+(100*v/24)+'%"></div></div>').join('')
+ const note=item.pack==='initial'?'Timing covers separate passes in different cache states.':'Timing excludes the first two pairs to remove the first file read and balance run order.'
+ $('#score').innerHTML='<div class="panel"><div><div class="eyebrow">Code matched after fence removal</div><div class="number">'+item.two_code+' of 24</div><div>'+item.only_two+' gained · '+item.only_one+' lost</div></div><div class="pair">'+chart+'</div></div><table><thead><tr><th>Measure</th><th>One message</th><th>Two messages</th></tr></thead><tbody>'+answers.map(([name,key])=>'<tr><td>'+name+'</td><td>'+item['one_'+key]+'</td><td>'+item['two_'+key]+'</td></tr>').join('')+'<tr><td>Time for '+item.timed+' edits</td><td>'+item.one_s.toFixed(1)+' s</td><td>'+item.two_s.toFixed(1)+' s</td></tr></tbody></table><p class="sub">'+note+'</p>'
+}
+$('#pack').addEventListener('change',code)
+code()
+const picker=$('#revision')
+data.changes.forEach((r,i)=>picker.add(new Option('Edit '+(i+1)+' · '+num(r.start)+' tokens before change',i)))
+function choose(i){
+ const r=data.changes[i], t=data.timeline
+ picker.value=String(i)
+ $('#cycle').innerHTML='<div class="panel"><div><div class="eyebrow">Text after revision '+(i+1)+'</div><div class="number">'+wait(r.new)+'</div>'+usage(r.reuse,r.available)+'</div><div class="pair">'+bars(r.old,r.new,'Before refresh','Tuned')+'</div></div>'
+ $('#trace').innerHTML='<p class="sub">All twelve edits took '+t[0].toFixed(1)+' s before refresh and '+t[1].toFixed(1)+' s with Tuned, including short replies. The first read is excluded.</p><table><thead><tr><th>Revision</th><th>Before</th><th>Tuned</th><th>Correct in both</th></tr></thead><tbody>'+data.changes.map((row,j)=>'<tr class="'+(j===i?'hot':'')+'"><td>'+(j+1)+'</td><td>'+wait(row.old)+'</td><td>'+wait(row.new)+'</td><td>'+(row.pass?'Yes':'No')+'</td></tr>').join('')+'</tbody></table>'
+}
+function proposals(key){
+ const rows=data.outputs[key], labels=['Whole','Fragments','Retry estimate']
+ const cells=xs=>xs.map(x=>'<td>'+x+'</td>').join('')
+ const points=[['Exact','correct'],['Rejected','rejected'],['Wrong but emitted','wrong_emitted'],['Tokens written','output_tokens'],['Time spent','all_s'],['Time when both exact','both_s']]
+ const body=points.map(([caption,k])=>'<tr><td>'+caption+'</td>'+cells(rows.map(r=>k.endsWith('_s')?r[k].toFixed(1)+' s':num(r[k])))+'</tr>').join('')
+ $('#delivery').innerHTML='<table><thead><tr><th>'+rows[0].cases+' attempts</th>'+labels.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table><p class="sub">The last row covers '+rows[0].both_correct+' pairs where both methods produced the exact same correct code. Total time includes all failures and excludes the initial file load.</p>'
+}
+$('#outputs').addEventListener('change',e=>proposals(e.target.value))
+proposals($('#outputs').value)
+data.switching.names.forEach((name,index)=>{
+ if(index>=4)$('#compare').add(new Option(name,index))
+})
+function visits(mode){
+ const {visits,total,correct}=data.switching, fmt=mode==='time'?wait:num
+ const which=Number($('#compare').value)
+ const cells=xs=>[which,2,3].map(i=>'<td>'+xs[i]+'</td>').join('')
+ const rows=visits.map((v,i)=>'<tr><td>'+(i+1)+' · '+v.doc+' · '+num(v.size)+'</td>'+cells(v[mode].map(fmt))+'</tr>')
+ $('#visit').innerHTML='<table><thead><tr><th>Visit · file · size</th><th>'+data.switching.names[which]+'</th><th>Focus</th><th>Focus8</th></tr></thead><tbody>'+rows.join('')+'</tbody><tfoot><tr><td>Total with replies</td>'+cells(total.map(x=>x.toFixed(1)+' s'))+'</tr><tr><td>Correct</td>'+cells(correct.map(x=>x+'/8'))+'</tr></tfoot></table>'
+}
+$('#unit').addEventListener('change',e=>visits(e.target.value))
+$('#compare').addEventListener('change',()=>visits($('#unit').value))
+visits('time')
+function priorities(){
+ const rows=data.switching.control.filter(r=>r.scenario===$('#pattern').value)
+ const records=data.switching.board.filter(r=>r.sequence===$('#pattern').value)
+ const policies=['one','two'].map(key=>records.find(r=>r.policy===key))
+ const metrics=[['Elapsed', r=>r.elapsed_s.toFixed(1)+' s'],['Mean power', r=>r.mean_w.toFixed(1)+' W'],['Board energy',r=>(r.board_kj/3.6).toFixed(2)+' Wh'],['Peak GPU',r=>r.peak_gpu_c.toFixed(1)+'°C'],['Peak fan',r=>r.peak_fan_pct+'%']]
+ $('#control-power').innerHTML='<table><thead><tr><th>Whole run</th><th>One file</th><th>Two files</th></tr></thead><tbody>'+metrics.map(([name,fmt])=>'<tr><td>'+name+'</td>'+policies.map(r=>'<td>'+fmt(r)+'</td>').join('')+'</tr>').join('')+'</tbody></table>'
+ const field=$('#control-metric').value, fmt=field==='reused'?num:wait
+ const sum=(key,xs)=>xs.reduce((v,r)=>v+r[key],0), returns=rows.filter(r=>r.visit>1)
+ $('#control-summary').innerHTML=bars(sum('one_total_ms',returns),sum('two_total_ms',returns),'Prioritise one file','Prioritise two files')
+ const body=rows.map(r=>'<tr class="'+(r.one_reused===r.two_reused?'':'hot')+'"><td>'+r.step+' · '+r.document+' · '+(r.visit===1?'open':'return')+'</td><td>'+fmt(r['one_'+field])+'</td><td>'+fmt(r['two_'+field])+'</td></tr>')
+ const values=(field,fmt)=>['one','two'].map(p=>'<td>'+fmt(sum(p+'_'+field,rows))+'</td>').join('')
+ $('#control-steps').innerHTML='<table><thead><tr><th>Visit</th><th>One file</th><th>Two files</th></tr></thead><tbody>'+body.join('')+'</tbody><tfoot><tr><td>All nine</td>'+values('total_ms',wait)+'</tr><tr><td>Correct</td>'+values('correct',n=>n+'/9')+'</tr></tfoot></table>'
+}
+if(data.switching.control.length){
+ $('#control').hidden=false
+ for(const key of ['#pattern','#control-metric'])$(key).addEventListener('change',priorities)
+ priorities()
+}
+function projectResults(){
+ const part=$('#project-part').value, metric=$('#project-metric').value
+ const rows=data.switching.projects, fmt=metric==='reused'?num:wait
+ const selected=rows.filter(r=>part==='all'||(part==='return'?r.visit>1:r.visit===Number(part)))
+ const columns=['one','two','anchors'], labels=['One file','Two files','Earlier checkpoints']
+ const totals=key=>columns.map(s=>selected.reduce((a,r)=>a+r[s+'_'+key],0))
+ const values=totals(metric), limit=Math.max(1,...values)
+ const cells=xs=>xs.map(v=>'<td>'+v+'</td>').join('')
+ $('#project-summary').innerHTML=values.map((v,i)=>'<div class="row"><span>'+labels[i]+'</span><b>'+fmt(v)+'</b></div><div class="scale"><div class="bar '+(i<2?'old':'')+'" style="width:'+(100*v/limit)+'%"></div></div>').join('')
+ const body=rows.map(r=>'<tr class="'+(selected.includes(r)?'hot':'')+'"><td>'+r.document+' · '+['','open','edit','undo'][r.visit]+'</td>'+cells(columns.map(k=>fmt(r[k+'_'+metric])))+'</tr>')
+ $('#project-steps').innerHTML='<table><thead><tr><th>Visit</th><th>One</th><th>Two</th><th>Earlier</th></tr></thead><tbody>'+body.join('')+'</tbody><tfoot><tr><td>Selected</td>'+cells(values.map(fmt))+'</tr><tr><td>Correct</td>'+cells(totals('correct').map(x=>x+'/'+selected.length))+'</tr></tfoot></table>'
+}
+if(Object.keys(data.switching.wall).length===3){
+ const policies=['one','two','anchors'].map(k=>data.switching.wall[k])
+ const metrics=[['Requests',r=>r.requests_s.toFixed(2)+' s'],['Cooling',r=>r.cooling_s.toFixed(2)+' s'],['Elapsed',r=>r.elapsed_s.toFixed(2)+' s'],['Board energy',r=>(r.board_kj/3.6).toFixed(2)+' Wh'],['Peak GPU',r=>r.peak_gpu_c.toFixed(1)+'°C']]
+ $('#project-time').innerHTML='<table><thead><tr><th>All nine</th><th>One</th><th>Two</th><th>Earlier</th></tr></thead><tbody>'+metrics.map(([name,f])=>'<tr><td>'+name+'</td>'+policies.map(s=>'<td>'+f(s)+'</td>').join('')+'</tr>').join('')+'</tbody></table>'
+ $('#project-time').hidden=false
+ $('#explain-cooling').hidden=false
+}
+if(data.switching.projects.length){
+ $('#projects').hidden=false
+ for(const key of ['#project-part','#project-metric'])$(key).addEventListener('change',projectResults)
+ projectResults()
+}
+function projectClient(){
+ const policy=$('#client-policy').value, axis=$('#client-show').value
+ const rows=data.switching.client.filter(r=>r.option===policy)
+ const [a,b,showA,showB]={
+   latency:['First text','Reply',r=>wait(r.first_text_ms),r=>wait(1000*r.client_s)],
+   cache:['Input','Reused',r=>num(r.input_tokens),r=>num(r.reused)],
+   command:['Command','Checks',r=>wait(1000*r.command_s),r=>wait(1000*r.checks_s)]
+ }[axis]
+ const total=k=>wait(1000*rows.reduce((s,r)=>s+r[k],0))
+ const lines=rows.map(r=>'<tr'+(r.stage==='edit'?' class="hot"':'')+'><td>'+r.document+' · '+r.stage+'</td><td>'+showA(r)+'</td><td>'+showB(r)+'</td><td>'+(r.correct?'Yes':'No')+'</td></tr>')
+ $('#client-track').innerHTML='<table><thead><tr><th>Visit</th><th>'+a+'</th><th>'+b+'</th><th>Correct</th></tr></thead><tbody>'+lines.join('')+'</tbody></table><p>'+rows.reduce((s,r)=>s+r.correct,0)+' of '+rows.length+' tickets correct. Commands took '+total('command_s')+' in all, plus '+total('checks_s')+' for checks and pauses.</p>'
+ $('#project-example').textContent='RAKE_WAIT_FOR_BUILD=1 \\\nRAKE_COOL_GAPS=1 \\\npython3 -SB try_projects.py demo \\\n  --checkpoints '+policy
+}
+if(data.switching.client.length){
+ $('#project-client').hidden=false
+ for(const p of new Set(data.switching.client.map(r=>r.option))){
+  $('#client-policy').add(new Option({tail:'Tail',ends:'Ends',spread:'Spread'}[p],p))
+ }
+ for(const key of ['#client-policy','#client-show'])$(key).addEventListener('change',projectClient)
+ projectClient()
+}
+function placementPanel(id, kind, trials, timepoints, names){
+ if(!trials.length)return
+ $('#'+id).hidden=false
+ const node=k=>$('#'+kind+'-'+k)
+ const labels=Object.values(names).map(s=>'<th>'+s+'</th>').join('')
+ const columns=Object.keys(names)
+ for(const block of new Set(trials.map(r=>r.block))){
+   const order=timepoints.filter(r=>r.block===block).map(r=>names[r.policy])
+   node('block').add(new Option('Set '+(1+Number(block.slice(-1)))+' · '+order.join(' → '),block))
+ }
+ function render(){
+ const visit=Number(node('stage').value), metric=node('metric').value
+ const group=node('block').value, chosen=r=>group==='all'||r.block===group
+ const rows=trials.filter(r=>r.visit===visit&&chosen(r)).sort((a,b)=>a.permille-b.permille)
+ const fmt=metric==='reused'?num:wait
+ const sum=(k)=>rows.reduce((v,r)=>v+r[k],0)
+ const body=rows.map(r=>{
+  const size=Math.floor((r.input+16)/1000), at=100*r.prefix/r.input
+  const cells=columns.map(k=>{
+   const hit=r[k+'_reused'], ok=r[k+'_correct'], x=100*hit/r.input
+   const label=num(hit)+' of '+num(r.input)+' tokens reused. Edit after approximately '+num(r.prefix)+' tokens.'
+   return '<td>'+fmt(r[k+'_'+metric])+(ok?'':'*')+'<div class="meter" role="img" title="'+label+'" aria-label="'+label+'"><span style="width:'+x+'%"></span><i style="left:'+at+'%"></i></div></td>'
+  }).join('')
+  return '<tr class="'+(columns.every(k=>r[k+'_correct'])?'':'wrong')+'"><td>'+size+'K · '+Math.round(at)+'%</td>'+cells+'</tr>'
+ }).join('')
+ const summary=columns.map(k=>'<td>'+fmt(sum(k+'_'+metric))+'</td>').join('')
+ const answers=columns.map(k=>'<td>'+sum(k+'_correct')+'/'+rows.length+'</td>').join('')
+ node('table').innerHTML='<table><thead><tr><th>File · edit</th>'+labels+'</tr></thead><tbody>'+body+'</tbody><tfoot><tr><td>Total</td>'+summary+'</tr><tr><td>Correct</td>'+answers+'</tr></tfoot></table>'
+ const times=timepoints.filter(chosen)
+ if(times.length!==rows.length*columns.length/3){node('time').replaceChildren();return}
+ const measures=[['Requests','requests_s'],['Cooling','cooling_s'],['Elapsed','elapsed_s'],['Energy','board_kj']]
+ const totals=measures.map(([name,k])=>'<tr><td>'+name+'</td>'+columns.map(p=>{
+  const v=times.filter(r=>r.policy===p).reduce((s,r)=>s+r[k],0)
+  return '<td>'+(k==='board_kj'?(v/3.6).toFixed(2)+' Wh':wait(1000*v))+'</td>'
+ }).join('')+'</tr>').join('')
+ node('time').innerHTML='<table><thead><tr><th>'+rows.length*3+' visits</th>'+labels+'</tr></thead><tbody>'+totals+'</tbody></table>'
+ }
+ for(const key of ['stage','metric','block'])node(key).addEventListener('change',render)
+ render()
+}
+placementPanel('spread','shift',data.switching.shifts,data.switching.times,{two:'Ends',anchors:'Tail',spread:'Spread'})
+placementPanel('during','live',data.switching.during,data.switching.live,{spread:'Spread',during:'During'})
+function sourceHunk(value){
+ const box=document.createElement('pre')
+ box.className='source-hunk'
+ for(const line of value.split('\n')){
+  const span=document.createElement('span')
+  span.className=line[0]==='+'?'put':line[0]==='-'?'cut':line.startsWith('@@')?'at':''
+  span.textContent=line
+  box.append(span)
+ }
+ return box
+}
+const pieceMenu=$('#piece-case')
+function showPiece(){
+ const {source:s,choice:a,split:b}=data.pieces[Number(pieceMenu.value)]
+ const pane=$('#piece-view')
+ pane.replaceChildren()
+ for(const mode of ['name','paren']){
+   const first=mode==='name'
+   const side=document.createElement('article'),title=document.createElement('strong'),row=document.createElement('div'),note=document.createElement('small')
+   title.textContent=first?'Stop after the name':'Supply the parenthesis too'
+   row.className='snippet'
+   const given=document.createElement('code'),token=document.createElement('code')
+   given.textContent=s.name+(first?'':'(')
+   token.className=first?'chosen':'break'
+   token.textContent=(!first&&a.paren_newline)?'↵ newline':a[mode+'_token'].slice(1,-1)
+   note.textContent='Generated token ID '+a[mode+'_id']
+   row.append(given,token)
+   side.append(title,row,note)
+   pane.append(side)
+ }
+ const n=data.pieces.length,sum=k=>data.pieces.filter(p=>p.choice[k]).length
+ $('#piece-result').textContent='In the original function, “'+s.token+'” is one token (ID '+s.spanning+'). Qwen chose the expected token after the name in '+sum('name_expected')+' of '+n+' cases. Given the parenthesis, it chose a newline in '+sum('paren_newline')+'.'
+ const same=data.pieces.filter(p=>p.split.equal_next&&p.split.name_expected).length
+ $('#piece-control').textContent='We also supplied “'+s.name+s.token+'” with the last piece either joined or split. The next tokens were '+b.name_token+' and '+b.paren_token+'. Across all '+n+' functions the choices agreed with each other and the reference '+same+' times. This test stops after one token.'
+}
+if(data.pieces.length){
+ $('#one-token').hidden=false
+ data.pieces.forEach((p,i)=>pieceMenu.add(new Option(p.source.case,i)))
+ pieceMenu.addEventListener('change',showPiece)
+ showPiece()
+}
+const openingSet=$('#opening-set'),openingFilter=$('#opening-filter'),openingCase=$('#opening-case')
+function showOpening(){
+ const card=$('#opening-card')
+ card.replaceChildren()
+ if(openingCase.disabled){card.textContent='No examples match this filter.';return}
+ const s=data.openings[openingSet.value].scripts[Number(openingCase.value)]
+ const task=document.createElement('p')
+ task.textContent=s.request
+ card.append(task,sourceHunk(s.expected))
+ const pair=document.createElement('div')
+ pair.className='outputs'
+ for(const key of ['free','begun']){
+  const obj=s[key],col=document.createElement('div'),heading=document.createElement('div'),sub=document.createElement('p')
+  heading.className='row'
+  const title=document.createElement('b')
+  title.textContent=key==='free'?'Free start':['name','fast'].includes(openingSet.value)?'def name':'def name('
+  heading.append(title)
+  const flag=document.createElement('span')
+  flag.textContent=obj.exact?'Exact match':obj.finish==='length'?'Length limit':obj.same_tree?'Same syntax tree':obj.accepted?'Different tree':'Filter rejected'
+  heading.append(flag)
+  sub.className='sub'
+  sub.textContent=wait(1000*obj.time)+' · '+num(obj.length)+' generated tokens'+(key==='begun'?' · '+s.added+' supplied':'')
+  if(!obj.exact&&obj.accepted)sub.textContent+=({unchanged:' · Source unchanged',one:' · One line changed',other:' · More than one line or line count changed'})[obj.change]
+  col.append(heading,sub)
+  if(!obj.exact)col.append(sourceHunk(obj.diff||'No line difference. Check the finish reason.'))
+  pair.append(col)
+ }
+ card.append(pair)
+}
+function showOpenings(){
+ const panel=data.openings[openingSet.value],s=panel.score
+ const names=[['Exact edits','exact'],['Inexact but passed','wrong_emitted'],['Command time','seconds'],['Seconds per match','seconds_per_exact'],['First visible text','first_ms']]
+ const show=(value,k)=>value===''?'—':k.endsWith('_ms')?wait(value):k.startsWith('seconds')?value.toFixed(2)+' s':num(value)
+ const body=names.map(([name,k])=>'<tr><td>'+name+'</td>'+['free','begun'].map(mode=>'<td>'+show(s[mode+'_'+k],k)+'</td>').join('')+'</tr>').join('')
+ $('#opening-summary').innerHTML='<table><thead><tr><th>'+s.pairs+' edits</th><th>Free start</th><th>'+(['name','fast'].includes(openingSet.value)?'def name':'def name(')+'</th></tr></thead><tbody>'+body+'</tbody></table><p>'+s.gain+' new matches and '+s.loss+' lost matches. The opening added '+[...new Set(panel.scripts.map(r=>r.added))].sort().join(' or ')+' tokens to the prompt.</p>'
+ const filter=openingFilter.value,options=[]
+ panel.scripts.forEach((r,i)=>{
+  const a=r.free.exact,b=r.begun.exact
+  if(filter==='all'||filter==='gain'&&b>a||filter==='loss'&&a>b||filter==='both'&&!a&&!b||filter==='emitted'&&(r.free.accepted>a||r.begun.accepted>b)||filter==='same'&&r.begun.change==='unchanged'||filter==='one'&&!b&&r.begun.change==='one'){
+   options.push(new Option(Math.floor(r.size/1000)+'K · '+r.name,i))
+  }
+ })
+ openingCase.replaceChildren(...options)
+ openingCase.disabled=options.length===0
+ showOpening()
+}
+for(const key in data.openings)openingSet.add(new Option({fast:'def name · text reuse · 24 functions',name:'def name · 24 new functions',fresh:'def name( · 24 new functions',pilot:'def name( · 12 pilot functions'}[key],key))
+if(openingSet.options.length){
+ openingSet.addEventListener('change',showOpenings)
+ openingFilter.addEventListener('change',showOpenings)
+ openingCase.addEventListener('change',showOpening)
+ showOpenings()
+}else{$('#function-start').hidden=$('#start-link').hidden=true}
+if(data.nameCache.length){
+ $('#name-cache').hidden=false
+ const length=$('#name-length')
+ const update=()=>{
+  const rows=data.nameCache.filter(r=>!Number(length.value)||r.size===Number(length.value))
+  const edits=rows.filter(r=>r.function!=='load')
+  const delta=edits.map(r=>r.whole_first_text_ms-r.blocks_first_text_ms).sort((a,b)=>a-b)
+  const sum=(group,field)=>group.reduce((n,r)=>n+r[field],0)
+  const cell=(label,items,f,sec)=>'<tr><td>'+label+'</td>'+['whole','blocks'].map(tag=>{
+   const n=sum(items,tag+'_'+f)
+   return '<td>'+(sec?n.toFixed(2)+' s':n)+'</td>'
+  }).join('')+'</tr>'
+  const first=(delta[edits.length/2]+delta[edits.length/2-1])/2
+  const faster=edits.filter(r=>r.blocks_command_s<r.whole_command_s).length
+  $('#name-reuse').innerHTML='<p>First text arrived '+first.toFixed(1)+' ms sooner. '+faster+' of '+edits.length+' commands finished faster. '+sum(edits,'same_reply')+' replies and '+sum(edits,'same_reuse')+' GPU hit lengths matched.</p><table><thead><tr><th>Measure</th><th>Whole</th><th>Reuse</th></tr></thead><tbody>'+cell('Commands',edits,'command_s',true)+cell('With file loads',rows,'command_s',true)+cell('Exact edits',edits,'correct',false)+'</tbody></table>'
+ }
+ length.addEventListener('change',update)
+ update()
+}
+const frameRows=data.frames.filter(r=>r.panel==='pilot-65K')
+if(frameRows.length){
+ const tick=String.fromCharCode(96).repeat(3)+'python'
+ const prefix={free:'Nothing',language:tick,plain:'def name',begun:'def name(',marked:tick+' ↵ def name(','marked-name':tick+' ↵ def name'}
+ const ordered=['free','language','plain','marked-name','begun','marked'].map(k=>frameRows.find(r=>r.mode===k))
+ $('#frames').innerHTML='<table><thead><tr><th>Supplied</th><th>Exact</th><th>Tree</th><th>Passed</th></tr></thead><tbody>'+ordered.map(r=>'<tr><td><code>'+prefix[r.mode]+'</code></td><td>'+r.exact+'</td><td>'+r.parsed_matches+'</td><td>'+(r.exact+r.wrong_emitted)+'</td></tr>').join('')+'</tbody></table><p class="sub">↵ marks a newline. The client takes the name from the original function.</p>'
+ $('#punctuation').hidden=false
+}
+function compareSessions(){
+ const key=Number($('#session-order').value),cost=$('#session-cost').value
+ const rows=data.editSessions.filter(x=>x.block===key)
+ if(rows.length!==39){$('#edit-sessions').hidden=true;return}
+ const edits=rows.filter(x=>x.case!=='load'),loads=rows.filter(x=>x.case==='load')
+ const metrics=['neural','source'].map(m=>{
+  const sum=(group,k)=>group.reduce((s,x)=>s+x[m+'_'+k],0)
+  const opening=sum(loads,'command_s'),warm=sum(edits,'command_s'),total=rows.at(-1)[m+'_elapsed_s']
+  const value=cost==='elapsed'?total:(cost==='commands'?opening+warm:warm)
+  return [value,opening,warm,sum(rows,'checks_s'),total,sum(edits,'correct')]
+ })
+ const [a,b]=metrics,delta=a[0]-b[0]
+ const fields=['File reads','Edit commands','Checks and waits','Elapsed','Exact edits']
+ const tab=fields.map((x,i)=>'<tr><td>'+x+'</td>'+metrics.map(m=>'<td>'+(i===4?m[5]+' / 36':wait(m[i+1]*1000))+'</td>').join('')+'</tr>').join('')
+ const words=delta>=0?'Less time with source':'More time with source'
+ $('#session-result').innerHTML='<div class="panel"><div><div class="eyebrow">'+words+'</div><div class="number">'+Math.abs(100*delta/a[0]).toFixed(1)+'%</div><div>'+wait(Math.abs(1000*delta))+' difference</div></div><div class="pair">'+bars(1000*a[0],1000*b[0],'Neural','Source')+'</div></div><table><thead><tr><th>39 commands</th><th>Neural</th><th>Source</th></tr></thead><tbody>'+tab+'</tbody></table><p class="sub">Matching text and finish reasons on '+edits.filter(x=>x.same_reply).length+' of 36 edits. Matching reuse on '+edits.filter(x=>x.same_reuse).length+' of 36.</p>'
+}
+for (const id of ['#session-order','#session-cost'])$(id).addEventListener('change',compareSessions)
+if(data.editSessions.length===78)compareSessions()
+else $('#edit-sessions').hidden=true
+function revealExperiment(){
+ if(['#dialogue','#two-files','#file-priority','#name-cache','#one-token','#punctuation','#chat','#edit-sessions','#offsets','#spread','#during','#projects','#project-client','#control'].includes(location.hash))$(location.hash).open=true
+}
+window.addEventListener('hashchange',revealExperiment)
+$('#chat-link').addEventListener('click',()=>$('#chat').open=true)
+revealExperiment()
+document.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>display(b.dataset.size)))
+picker.addEventListener('change',()=>choose(Number(picker.value)))
+display(65536)
+if(location.hash==="#drafts"){draftBand.value="0";compareDrafts()}
+choose(data.changes.reduce((idx,r,i,a)=>r.old>a[idx].old?i:idx,0))
+</script>
+</body>
+</html>

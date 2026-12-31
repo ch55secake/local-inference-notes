@@ -1,0 +1,1138 @@
+% Local Inference Notes. Companion files are revisions.tex and the replay archive.
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{mathptmx}
+\usepackage{microtype}
+\usepackage[a4paper,hmargin=29mm,top=26mm,bottom=26mm,headheight=14pt,headsep=15pt]{geometry}
+\usepackage{booktabs}
+\usepackage[font=small,labelfont=bf,labelsep=period]{caption}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={How much of a changed file must a model read again?},
+ pdfauthor={ch55secake},pdfsubject={Recurrent checkpoints and speculative decoding on one 12 GiB GPU}}
+\pdfinfoomitdate=1
+\pdftrailerid{}
+\input{glyphtounicode}
+\pdfgentounicode=1
+\input{revisions}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\itshape Local Inference Notes}
+\fancyhead[R]{\small\itshape Editing long inputs}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\newtheorem{prop}{Proposition}
+\setlength{\parindent}{1.35em}
+\linespread{1.045}
+\setlength{\emergencystretch}{1.25em}
+\renewcommand{\arraystretch}{1.18}
+\setlength{\textfloatsep}{14pt plus 2pt minus 2pt}
+\setlength{\intextsep}{12pt plus 2pt minus 2pt}
+\raggedbottom
+\title{\vspace{-1.1cm}\LARGE\bfseries How much of a changed file must a model read again?}
+\author{ch55secake}
+\date{\normalsize 31 December 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+One changed number near the end of a 65,536-token log made our original Qwen3.5-4B service read the whole file again. On a 12\,GiB RTX 3060, the wait for the first visible text was 35.28 seconds. Saving intermediate recurrent states in vLLM reduced it to 3.69 seconds. After changes to checkpoint placement, attention and eviction priority, the wait was 2.28 seconds. Reading a new log still took 33.55 seconds. When alternating two 65K files in separate terminals, giving existing paths higher eviction priority prevented ten reloads over two comparisons. Request time fell from 662 to 338 seconds. All ticket answers were correct but ten of 32 longer replies changed. Pairing a 49K file with a 65K one gave negligible savings. Separately, changing how vLLM enumerates cache copies preserved all 385 replies in a BF16 comparison. Median time to first text on 144 short requests sharing a partial page fell from 153 to 88 milliseconds. In a separate experiment, placing an attached Python project and a code edit in consecutive user messages added four tokens. Exact code matches rose from 9 to 31 in 48 paired trials after allowing removal of a Markdown fence. On 36 new edits, proposing continuations from the input with a switch to neural drafting reduced total terminal command time from 52.80 to 39.79 seconds with the archive loaded. Both methods returned the same text and matched 22 references. All measurements use a single active request and normal block verification.
+\end{abstract}
+
+\section{A one-number change}
+An engineer can ask a second question about a large file in a fraction of a second, then wait half a minute after editing one line. The discrepancy depends on where the server saved the model's state. This note measures the three operations separately. We focus on 32,768 to 65,536 input tokens, leaving room for an answer within the existing 131,072-token budget.
+
+The starting service is the BF16 configuration from Note 5~\cite{previous}. It already uses prefix caching and tells the server where the changing question is likely to begin. A new question can therefore reuse the end of an unchanged file. An edit inside the file invalidates that checkpoint. The first experiment changes a six-digit number about 95\% through the records. We query its new value and then restore the original file.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{r rrr rr r}
+\toprule
+& \multicolumn{3}{c}{After the edit (s)} & \multicolumn{2}{c}{First read (s)} & Tokens reused\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-6}
+First input & Original & Dense & Tuned & Original & Tuned & by Tuned\\
+\midrule
+\FirstRows
+\bottomrule
+\end{tabular}
+\caption{Time to first visible text on a loaded server. Dense changes one vLLM setting. Tuned is the first configuration that combines the new checkpoint spacing, eviction priority and attention changes. We test improvements to it in Section~\ref{sec:return}. The edited prompts have one token fewer than the first prompts because the question changes.}
+\label{tab:main}
+\end{table}
+
+Each length contributes ten requests. Three ask for tickets, two transcribe a passage, three generate new text or code, and two check the edit and the reversal. The aggregate takes \OldTotal{} seconds in the original service and \NewTotal{} seconds with Tuned. The last late edit takes \LateWait{} seconds in this comparison. That ratio of aggregate times is specific to this sequence, which includes three expensive cache misses. The first read still dominates a one-off question.
+
+\paragraph{Reading guide.}
+For a single changing file, the next two sections give the checkpoint argument and the cost of earlier edits. For a working set of files, Section~\ref{sec:return} measures which checkpoints survive a switch. Section~\ref{sec:proposals} studies the separate cost of returning an edited function. Section~\ref{sec:copies} isolates the cost of a page copy, and Section~\ref{sec:terminal} measures what a terminal user sees.
+
+\section{Where a reusable prefix ends}
+
+Qwen3.5 combines full attention with recurrent layers. Recomputing an edited suffix requires both the attention keys and values for the prefix and a recurrent state at its end. One cannot recover the state before the edit simply by shortening the table of cached keys and values. Marconi~\cite{marconi} studies admission and eviction for this setting. HiState~\cite{histate} considers checkpoint spacing and eviction in agent workloads. We evaluate a small, version-specific change to the existing vLLM implementation.
+
+In vLLM 0.36.0~\cite{vllm} the original retention interval of zero keeps selected boundaries, including places where requests branch. Setting \texttt{prefix\_cache\_retention\_interval} to \texttt{None} retains intermediate states produced by the prefill kernels. The scheduler uses a 576-token block in this installation and can process seven whole blocks per 4,096-token budget. The original and dense runs returned identical text on all 30 requests. Their peak sampled GPU memory was 11,005\,MiB. Both draw from a preallocated cache. Keeping more states can reduce the space left for other files.
+
+\subsection{A fixed budget for checkpoints}
+An intermediate chunk can expose its final state and a state from inside the chunk. The dense rule places the interior state just before the end, at token 3,456 of a full 4,032-token chunk. This leaves a long interval with no checkpoint. For an edit at an unknown position, the following simple rule reduces the expected length of the unchanged text that must be read again.
+
+\begin{prop}
+Let a chunk of length $h$ start with a reusable state. Suppose exactly one additional state is available at position $s$, and the first changed position $X$ is uniform on $[0,h)$. The expected amount of unchanged input replayed inside the chunk is minimized at $s=h/2$. With an alignment constraint the closest feasible point is optimal.
+\end{prop}
+\begin{proof}
+The replay length is $X$ for $X<s$ and $X-s$ otherwise. Its expectation is
+\[
+  \frac{1}{h}\left(\int_0^s x\,dx + \int_s^h (x-s)\,dx\right)
+   = \frac{s^2+(h-s)^2}{2h}
+   = \frac{h}{4}+\frac{(s-h/2)^2}{h}.
+\]
+The last expression gives both claims.
+\end{proof}
+
+For seven blocks, either three or four blocks from the beginning minimizes the expression. We choose three. The predicted mean replay falls from 1,522 to 1,029 tokens after rounding. The calculation assumes that checkpoints survive and all replayed tokens cost the same. It cannot predict wall time on a particular file. An edit just after the old interior point can take longer.
+
+The implementation moves only an interior checkpoint which vLLM had already chosen to export. It keeps the terminal prompt checkpoint, verifies alignment with the backend and leaves token matching to vLLM. A first implementation also excluded any chunk within 576 tokens of the end. This excluded the last full chunk in the 32K test. Removing that extra restriction raised reuse from 28,224 to 29,952 tokens.
+
+\section{When a second edit reaches further back}
+
+We generated another 65,536-token log and twelve revisions. Each replaces a different job line in the original with a new numbered ticket. The successive changes move from the end towards the beginning. The server sees all versions in order. No cache reset occurs between them. This is a stress test for edits that invalidate progressively longer suffixes.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{r r rr rr}
+\toprule
+& Tokens before & \multicolumn{2}{c}{Reused tokens} & \multicolumn{2}{c}{First text (s)}\\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+Edit & the change & Before & Tuned & Before & Tuned\\
+\midrule
+\RevisionRows
+\bottomrule
+\end{tabular}
+\caption{Successive versions of one file. Both runs use the new checkpoint spacing and the same attention kernels. The last column adds a selective update of eviction priority. Prefix length is measured by tokenizing the preceding text without the chat template overhead.}
+\label{tab:revisions}
+\end{table}
+
+\paragraph{A boundary case.}
+The tenth revision reused 56,448 tokens. The eleventh diverged about 32 tokens earlier, just out of reach of that state. Two configurations with different spacing both recomputed the entire file, taking over 34 seconds. On a recurrent cache hit, vLLM retrieves only the last matching state. Earlier recurrent states can get older in the eviction queue even as the document remains in use.
+
+\paragraph{A failed first attempt.}
+We first refreshed all matching block-aligned predecessors on every recurrent hit. During a sweep on a single file, one question then reused 64,512 tokens and took about 975\,ms to reach first text. The original benchmark required at least 65,280 cached tokens and stopped before writing the thirteenth row. We keep the twelve completed traces and the console record of the failure. Subsequent sweeps record every request, including any cache misses. The first attempt's twelve-edit run has a different prior request history, so it is excluded from the paired comparison in Table~\ref{tab:revisions}.
+
+\paragraph{A narrower rule.}
+Tuned refreshes predecessors only when the matched length itself ends on a 576-token boundary. A finer-grained hit keeps its original priority updates. The hook consults the existing block hashes, skips active or unfinished entries, and pairs each temporary reference with a release. It checks that the free block count is unchanged. This leaves the current match unchanged and can affect later eviction. We infer eviction from the observed hits and the implementation. We did not independently trace every allocation.
+
+The twelve edits took \EarlierTotal{} seconds before the priority change and \RefreshTotal{} seconds afterwards, including the short answers. Both runs returned exactly the same text on all twelve. Eleven answers were correct. On the last revision the model reported 115844, the value for \emph{harbour}, instead of 640089 for \emph{juniper}. In a fresh cache namespace Tuned reused zero tokens and made the same error. The original service made the same mistake on the same uncached input. Reusing stale state cannot be the sole explanation.
+
+\section{Which attention work contributes to a reply?}\label{sec:attention}
+
+\paragraph{Prompt processing.}
+This checkpoint uses a single multi-token prediction (MTP) layer for proposals. During a long, unpadded, single-request prefill, the layer writes keys and values for the complete prompt. Its consumer reads a final hidden row for the first proposal or skips sampling in an intermediate chunk. Because there is only one proposal layer, no subsequent proposal layer needs the earlier attention outputs. We retain the last sixteen query rows, allowing room for up to eight rejected proposals. The kernel still reads the full prompt. Unsupported shapes take the original path.
+
+On shuffled pages of random BF16 data, the retained outputs matched the full prompt calculation exactly at three lengths. In the complete service, changing only this path after enabling dense retention preserved all 30 replies. At 65,536 tokens the first visible text arrived in 34.06 seconds instead of 35.44. At 32,768 tokens the saving disappeared. For this workload a first read remains expensive.
+
+\paragraph{Temporary data layouts.}
+We tested five combinations of implementation and layout with identical, already gathered BF16 queries, keys and values. Nine rounds per shape used shuffled order and CUDA events. On 4,032 queries with 65,536 keys, vLLM FlashAttention~2 took 177.10\,ms, or 175.29\,ms with keys and values contiguous by head. FlashInfer took 176.09 and 175.36\,ms, respectively, and cuDNN took 182.75\,ms on the head-major layout. At 32,768 keys the fastest alternative saved about 2\,ms on 86.25\,ms. These timings exclude the assembly of the buffers and concern only one layer. We retained the original layout.
+
+We also timed the cost of unpacking a single Marlin matrix into BF16 on the device and using a dense matrix multiplication. On five layer shapes with 1,152 or 4,032 input rows, the combined time showed no consistent advantage over the existing 4-bit kernel. We checked every restored element against its integer code and group scale.
+
+A different result emerged for attention. Gathering a single layer's keys and values in logical order allowed FlashAttention to read contiguous memory. With a 65,536-token prefix including 4,032 query positions, the median time for this operation fell from 188.85 to 179.27\,ms, including the gather. Using the already prepared data took 178.39\,ms. The staged operation was quicker at all six shapes with identical BF16 outputs. We interleaved seven measurements of each attention operation and eleven of each matrix operation, using CUDA events around graph replays. Kernel results are insufficient to predict the benefit of an extra buffer in a complete server.
+
+\paragraph{Generation.}
+Our starting service uses FlashAttention 2 for prefill and vLLM's Triton kernels for short queries. With four proposals the target checks five positions together. The 4B model has four query heads per key/value head. A 32-row tile therefore holds up to eight positions from that group. We use a wider split-KV launch for short verification calls when the existing scratch space accommodates it. At nine positions the stock dispatcher uses a slower path. We test a private dispatcher that also splits this case across the key sequence. It keeps all target positions, keys and values.
+
+At 65,536 tokens a single nine-query operation fell from 3.27 to 1.28\,ms in a CUDA graph. The largest relative norm difference across nine kernel comparisons was below 0.004. This difference matters for interpretation. A different reduction order can change a token on a close decision.
+
+\paragraph{Follow-up queries.}
+We repeated the kernel search on shuffled BF16 pages at 1,536, 32,768, 49,187 and 65,536 positions. We interleaved CUDA graph replays in a random order, using eleven timed repetitions of six calls for verification queries. At three, four, five, seven and eight positions no tested fixed launch cut the sum of the three long-input medians by more than 0.02\% compared with our existing path. At nine positions the largest reduction was 3.46\%, with a regression at the middle length. We retained the existing verification launches.
+
+The result was different for the next user input. We compared paged FlashAttention, a contiguous gather and twelve split-KV alternatives at eight query lengths, with seven repetitions of two calls. At 65,536 positions, the median time for paged attention in one layer rose from 5.24\,ms to 10.38\,ms when the query grew from 64 positions to 65. A single alternative with 64 rows per block, a 32-position key tile, four warps, two stages and 16 parallel segments took 4.71 and 5.64\,ms. At 16 and 32 query positions it took 1.42 and 2.37\,ms. The same launch was slower for several query lengths on the 1,536-token input.
+
+We tested that fixed launch for single requests with 10 to 128 new query positions and a reported maximum length from 16,384 through 67,584. It uses one shared 32.25\,MiB workspace. In 85 additional comparisons with shuffled pages and padded, strided inputs, the maximum relative norm error against the original path was 0.00314 or less. We checked that unused output rows were unchanged. Like the earlier launch change, this can change an answer.
+
+\paragraph{The proposal layer.}
+The target's eight full-attention layers retain access to the complete prefix. We shorten only the attention reads of the draft layer on short calls. The distinction is also central to Windowed-MTP~\cite{windowed}, following the initial-token observation in StreamingLLM~\cite{streaming}. A first test using just the last 4,096 positions raised transcription speed at 65K from 206 to 235 tokens/s but reduced writing speed from 117 to 112. The mean number of accepted proposals per verification dropped from 1.76 to 1.33.
+
+The selected version keeps the first 576-token page, at least seven complete recent pages when available, and the pages containing the query. Already rotated keys remain at their original positions. The change affects a temporary read view. It does not shrink physical allocations. All 917,474 combinations of valid sequence lengths and supported short query sizes passed a CPU check of page identities and intra-page offsets.
+
+\section{Writing, transcription and a line of code}
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{r rr rr rr}
+\toprule
+ & \multicolumn{2}{c}{Writing (tokens/s)} & \multicolumn{2}{c}{Copy (tokens/s)} & \multicolumn{2}{c}{New question (ms)}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+First input & Original & Tuned & Original & Tuned & Original & Tuned\\
+\midrule
+\SpeedRows
+\bottomrule
+\end{tabular}
+\caption{Four proposals per verification. Each writing rate pools three prompts. Each copy rate pools two requests for the same 123-token answer. The last two columns give the median wait for the two remaining ticket questions.}
+\label{tab:rates}
+\end{table}
+
+All 21 graded answers in the main sequence matched in both runs. The other nine asked for a note, a Python script and a message to a new team member at each length. All nine generated texts changed between configurations. Eight of the nine hit a 320-token cap on each service. Table~\ref{tab:rates} therefore measures throughput on mostly incomplete samples. The time to a finished, useful answer is a separate question.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{r rrrr}
+\toprule
+Drafts & Writing (tokens/s) & Accepted per step & Copy (tokens/s) & Least reuse\\
+\midrule
+\WidthRows
+\bottomrule
+\end{tabular}
+\caption{A second pass at 65K, changing how many tokens the proposal layer drafts at a time. Each row contains three sampled generations of 256 tokens and one greedy copy. The acceptance column covers the three generations.}
+\label{tab:width}
+\end{table}
+
+The two 32K follow-ups on the original service took 756 and 167\,ms. Their median is sensitive to that first delay. At 65K, unchanged questions took slightly longer on Tuned. The best setting depended on what the answer contained. Seven proposals were quickest for the repeated passage. With eight, the extra query forced a second tile. Three led on the three new writing samples. The writing text depends on proposal count, and this sweep uses just one seed per prompt. We kept four as the general setting. None of these rates combines simultaneous users.
+
+\subsection{Checks on different instructions}
+We reserved three more log files and six prompts for a second comparison. Each file contains different records and ticket numbers. Each instruction asks for a handover, parser, alerting policy, schema, review checklist or shell script. We used both greedy decoding and temperature 0.7, alternating their order. Each generation could run to 512 tokens.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{r r rr rr rr}
+\toprule
+ & & \multicolumn{2}{c}{Tokens/s} & Faster & Same & \multicolumn{2}{c}{Total (s)}\\
+\cmidrule(lr){3-4}\cmidrule(lr){7-8}
+First input & Temp. & Original & Tuned & streams & replies & Original & Tuned\\
+\midrule
+\ConfirmRows
+\bottomrule
+\end{tabular}
+\caption{Writing after the first read. Faster counts individual pairs where Tuned streamed faster. Same counts byte-identical replies. The totals include waiting for the first visible text of each generation. The three ticket questions per file are excluded.}
+\label{tab:confirm}
+\end{table}
+
+Both servers answered all nine ticket questions correctly. The tuned service streamed faster on 35 of 36 writing pairs. Pooling across temperatures, streaming speed rose from 129.5 to 152.3 tokens/s. Time including the wait for each writing response fell from 111.51 to 93.87 seconds. The latter comparison includes a change in output length, from 13,220 to 12,882 generated tokens. Each server reached the token limit 14 times. Only two pairs produced identical text. These results give evidence about generation speed on these inputs and leave writing quality open.
+
+\subsection{Two different uses of source code}
+
+\paragraph{Finding a changed default.}
+We made snapshots of 29, 33 and 53 Python files from this repository. Each contains the same three function definitions at different points in the input. The target was the timeout in \texttt{request}, the draw count in \texttt{paired\_gain} or the limit in \texttt{take}. The client asked about each default, sent an edited snapshot and then reverted it. No earlier answer was included in the next question. Table~\ref{tab:source} shows all nine edits.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{r l r rr rr}
+\toprule
+& & Before & \multicolumn{2}{c}{Reused tokens} & \multicolumn{2}{c}{First text (s)}\\
+\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Input & Position & change & Original & Tuned & Original & Tuned\\
+\midrule
+\SourceRows
+\bottomrule
+\end{tabular}
+\caption{Default values in source snapshots. Input includes the chat template and question. The position column uses the source alone. A change near the beginning leaves little work to reuse.}
+\label{tab:source}
+\end{table}
+
+Both services answered all 27 questions correctly. The complete sequence fell from 58.98 to 39.05 seconds at the smallest size and from 97.30 to 62.42 at the next. The largest snapshot reversed this result. Across its three edits Tuned spent 56.42 seconds, down from 105.56. But restoring the three originals took 53.17 seconds, up from 1.06. The total rose from 142.41 to 143.91 seconds. Improving the next edit can make the following restoration expensive.
+
+\paragraph{Producing an edited function.}
+For this comparison the large archive stays fixed. We appended a function from the 24-case placement study and an instruction to make a small change. Each request asks for the whole function. Within a service we rotated the order of four, six and eight proposals across cases. A separate pass measured seven proposals on Tuned. The program compared the response to a deterministic reference without running generated code.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{l rrrrrr}
+\toprule
+Service & Drafts & Name & Exact & Unfenced & Capped & Total (s)\\
+\midrule
+\PatchRows
+\bottomrule
+\end{tabular}
+\caption{Whole-function edits with a 768-token cap. Name counts replies whose first top-level function definition used the requested name. Unfenced permits removal of one complete outer Markdown code fence. Capped replies failed both exact checks.}
+\label{tab:patch}
+\end{table}
+
+\subsection{Four tokens between the file and the instruction}
+
+Changing the proposal count did little for the failures in the preceding experiment. With the original service and four, six or eight proposals, just one of 24 outputs matched the requested code at each setting after removing a fence. The tuned service gave the same count at all four settings. The initial four-proposal request reused 2,880 tokens on the original service and 63,360 on Tuned. Both had a warm file for the subsequent six-proposal request.
+
+Many of the failed replies reproduced a different function, sometimes one from an example in the background. Others enclosed a valid answer in Markdown. The original prompt concatenates the archive, two line breaks, the function and the instruction inside one user message. We separated the last two parts from the archive with a second user message. The message contents, when concatenated, are identical. The Qwen chat template adds four input tokens. Both messages retain the user role.
+
+We used six failures to compare this layout with adding a textual marker, applying both changes and omitting the archive. The first three alternatives found the intended name in all six cases. After stripping one enclosing fence, the separate messages gave four exact edits, the marker alone five and the combination five. The short standalone input also gave four. We carried the two-message option forward because it leaves the text unchanged and needs no function-name extraction. We then tested the remaining eighteen functions and a second set of 24 functions from Note 3~\cite{copying}. The second set repeats across two lengths and includes six examples each of literal substitution, renaming, insertion and deletion.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{lr rr rr rr}
+\toprule
+& & \multicolumn{2}{c}{Name} & \multicolumn{2}{c}{Exact} & \multicolumn{2}{c}{Unfenced}\\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+Set & Archive & One & Two & One & Two & One & Two\\
+\midrule
+\LayoutRows
+\bottomrule
+\end{tabular}
+\caption{Number of successful edits out of 24 for one or two user messages, six proposals, greedy decoding. The first row includes the six exploratory cases. Archive gives the nominal size band. The request lengths include the task and are logged separately.}
+\label{tab:layout}
+\end{table}
+
+The first comparison used separate passes. In the second set we alternated which layout went first, then reversed the order at the other length. All accuracy counts include the cold requests. To describe warm time we exclude the first two pairs at each length, leaving eleven pairs in each order. The exclusion is a timing analysis chosen after observing the first file load. It does not affect scoring.
+
+Across the two sizes, the additional set gave 9 of 48 exact code matches in one message and 31 of 48 in two, allowing an outer fence to be removed. Raw compliance remained poor. Only one of the 48 two-message outputs met the exact request including formatting. By function, 14 improved across the two lengths, nine tied and one regressed. The warm pairs took 83.96 seconds in one message and 73.72 in two. These replies need not contain the same amount of generated text.
+
+We resampled the additional functions 20,000 times with replacement, keeping both layouts and both lengths for each function together. The middle 95\% of bootstrap differences in unfenced accuracy ranged from $+27.1$ to $+64.6$ percentage points. For the 22 timed functions the interval for the percentage of time saved ran from $-16.6$ to $+32.2$. We see a clearer improvement in returning the requested code than in elapsed time. The intervals describe sensitivity to this set of functions. They do not account for a different background archive, GPU or model.
+
+The client uses this boundary for edits with an attached file. Its optional \texttt{-{}-bare-function} filter waits for a natural stop, removes at most one complete Python or unlabelled Markdown fence and parses the response without executing it. The filter requires a single top-level function with the same name as the input. These structural checks cannot certify that the requested change was made. At 65K on the additional set, 22 of the 24 two-message outputs passed this filter but only 16 matched the reference. The default stream preserves the model's text.
+
+To see whether this boundary helps with simpler requests, we added 14 release tickets to each of four new deployment logs, two near 32K and two near 65K. Each log contained 17 tickets in total. After asking for the first one, we asked for each remaining number with one and two user messages, balancing which went first. Both layouts gave all 64 correct answers. The summed times for the follow-ups were 19.33 and 19.37 seconds. These tasks leave no room to demonstrate an improvement in accuracy. We kept the one-message format for ordinary questions.
+
+\section{Switching files}\label{sec:return}
+
+We alternate between files A and B, each 65,536 tokens on first use, then introduce file C with 32,768 tokens. Each follow-up requests a different ticket. The three inputs together exceed the server's reported capacity of roughly 148,000 tokens. The allocation also has to hold recurrent states, some at positions reached only by previous requests.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{rcl rrrr}
+\toprule
+& & & \multicolumn{2}{c}{Reused tokens} & \multicolumn{2}{c}{First text (s)}\\
+\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Step & File & Ticket & Original & Tuned & Original & Tuned\\
+\midrule
+\RotationRows
+\bottomrule
+\end{tabular}
+\caption{The same order of file requests and suffixes on both servers. The window limit on a single request does not guarantee residency across requests.}
+\label{tab:rotation}
+\end{table}
+
+Both services answered all eight questions correctly. The original service hit on three of five returns and took 136.71 seconds. Tuned hit on only one and took 199.57 seconds. The first two returns took nearly 34 seconds each instead of about a quarter of a second. A cache that holds more snapshots of one file can leave too little space to retain another complete file.
+
+\subsection{Keeping one way back}
+
+We considered two changes to eviction priority after seeing the misses. Both use a shared 256\,MiB BF16 workspace for the contiguous attention calculation in Section~\ref{sec:attention}. A single eligible prefill must have one unpadded query with at least 1,024 positions and a maximum length of at most 65,536. The implementation uses the live sequence length on the device. Other inputs keep the original paged calculation. On five shuffled layouts the workspace reproduced every key and value, preserved the unused region and produced zero relative output error against paged attention. Two layouts advertised a maximum above the live length.
+
+\paragraph{Lowering the priority of new intermediate states.}
+On a cold read we move completed, unreferenced, block-aligned recurrent states into vLLM's lower eviction tier. Within that tier eviction uses first-in, first-out order, denoted FIFO. We leave the final two blocks and the full-attention pages alone. During rotation both 65K files survived the first switch. But with a full pool even the current file can lose its earlier states before older unrelated pages. On the twelve revisions the last four requests each reused zero tokens. The twelve changed questions and their replies took 152.52 seconds, with the same eleven correct answers.
+
+\paragraph{Refreshing the previous file.}
+The second policy, Recent, uses ordinary priority for new intermediate states. When a large request finishes, it remembers the cache keys needed to revisit up to two existing checkpoints near the prompt end and the attention pages through those checkpoints. It retains no model tensors or references that prevent eviction. During the next long prefill the scheduler checks that these keys still resolve. If they do, it refreshes the priority of the unreferenced materialized blocks, deduplicating physical pages. Missing keys prevent the refresh. This gives blocks from the last request a chance to outlast earlier, unrelated entries. The hooks are limited to one service configuration, prompts of 16,384 to 67,584 tokens and prefill steps with at least 1,024 prompt tokens left. The previous request can still be evicted.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{l rrr rr rr}
+\toprule
+& \multicolumn{3}{c}{Deployment logs} & \multicolumn{2}{c}{53 Python files} & \multicolumn{2}{c}{Rotation}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+Service & Read & Edit & Twelve & Restore & All nine & Hits & All eight\\
+\midrule
+\CacheRows
+\bottomrule
+\end{tabular}
+\caption{The first two columns time first visible text at 65K. Twelve gives total time for the successive changes to a separate 65K log. Restore sums three reversals within the nine Python queries. Hits counts returns with a nonzero prefix, out of five. Times are in seconds. An em dash marks an unmeasured condition.}
+\label{tab:policies}
+\end{table}
+
+Recent reused 65,472 tokens on each of the first two switches. Bringing in C left two later returns with no reusable prefix, as on the original service. The eight responses matched the originals. On the revision trace, all twelve changed requests retained some prefix. The last two reused 54,144 tokens each. They returned the same answers as Tuned, including the same wrong ticket. The policy is local to the preceding request. It cannot guarantee residency for an entire working set.
+
+On the original ten requests per size, Recent took 104.81 seconds overall. The waits for first text after a late edit were 1.49, 1.90 and 2.36 seconds. The first reads took 13.69, 22.84 and 33.50 seconds. The 30 replies matched Tuned byte for byte. The complete-server comparison includes both staging and the change to the eviction rule. We do not attribute their combined timing difference to either component alone.
+
+On the three Python snapshots Recent gave the same 27 correct replies as the original in 190.81 seconds, down from 298.68, a reduction of 36.1\%. The individual nine-request totals were 38.57, 61.67 and 90.57 seconds. At the largest size, the waits to see text after changing the late, middle and early defaults were 3.02, 19.61 and 33.06 seconds. All three reversals together took 0.96 seconds including generation. The early edit still required nearly a full prefill. This experiment measures lookup of argument values in a particular order of file versions.
+
+\subsection{When the third file arrives}
+
+The preceding experiment exposed a useful distinction. Each file fits comfortably within one request. Keeping all three available across requests costs more than their input tokens alone suggest. Every file needs attention pages, recurrent states and enough room for the next round of decoding. A priority update can change the order of eviction only while those states remain in the cache.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{lrrrrrr}
+\toprule
+Policy & Hits & Correct & Opens & Returns & All eight & Edits\\
+\midrule
+\ReturnRows
+\bottomrule
+\end{tabular}
+\caption{Three first visits, five returns and a separate series of twelve edits. Hits counts returns with some reusable prefix. Correct counts answers on the eight visits. Times sum complete requests in seconds. Edits excludes the initial load. The indexed services are described later.}
+\label{tab:three}
+\end{table}
+
+We used the two files of 65,536 tokens and the file of 32,768 tokens again to test the limits of the BF16 service. An index of at most three earlier requests records their first complete page and the keys needed to reach an existing checkpoint. Files with the same first page can compete for the same entry. This approximation affects priority alone. A hit still requires vLLM's full key checks.
+
+\paragraph{ReplaySSM.}
+A separate worker used vLLM's ReplaySSM implementation for gated delta layers. The kernel rejected eight reserved draft positions because the target position also counts towards its limit of eight. We reserved the four draft positions used on these requests and set the buffer length to 32. The resulting 768-token pages accommodated the same maximum draft context using the first page and five recent pages. The server reported capacity for 163,840 tokens. Although this equals the length of the three first inputs combined, the last two visits still missed. Page rounding and working storage also consume space.
+
+On the 30 single-file requests this configuration took 100.675 seconds against 100.736 for Indexed. Both passed all 21 graded requests. The other nine writing outputs differed. On the 60 short checks both passed the same 37. These timings compare two workers with different page sizes, slot reservations and state representations. They do not isolate the effect of replay.
+
+\paragraph{A partial path.}
+With the original 294 blocks we attempted to retain a full path to the shorter of two earlier files and a checkpoint up to three fifths of the way through the longer file. At the first read of C, the priority update covered 66 attention pages and three recurrent blocks on A. Returning to A reused 38,016 tokens. First text arrived after 16.77 seconds, compared with 33.51 seconds on Indexed. The return to C still missed. All eight requests took 110.90 seconds. The elapsed interval was 117.85 seconds, including 6.22 seconds waiting for the GPU to cool.
+
+\paragraph{Two complete paths.}
+We increased the GPU memory fraction from 0.88 to 0.91 and used paged attention during prefill, removing the 256\,MiB staging buffer. The pool grew from 294 to 312 physical blocks. At the first read of C, our estimate covered two previous paths of 120 blocks each, 57 pages for C and eleven temporary blocks. The resulting estimate of 308 appeared to fit. In the first four of eight prefill steps the engine refreshed 120 blocks on the older path. In the last four it could no longer refresh that path. The next visit to A required a complete read. The trial took 129.76 seconds, slightly longer than the indexed control.
+
+The estimate omitted part of the recurrent reservation. In this configuration the engine reserves a state slot for each of eight draft positions in each of three recurrent groups, even when the request asks for only four drafts. The 24 draft slots alone exceed the allowance of eleven blocks. Priority cannot reclaim a block still in use. This explains why a count of visible file tokens is insufficient. The trace does not identify the exact eviction that lost the path.
+
+\paragraph{Four draft slots.}
+In a second worker we capped the reservation at the four draft positions actually requested by each lookup. We reduced the maximum sequence count from six to four and kept a single checkpoint on each prior path. Raising the memory fraction to 0.93 brought the pool to 329 blocks. The new allowance for temporary state was twenty blocks, comprising an extra attention page, a shared null block and six slots for each of three recurrent groups. When reading C our estimate was $2(114+3)+57+20=311$. The server refreshed all 117 blocks on the older path in each of eight prefill steps.
+
+The first three reads took 81.47 seconds. The five returns took 0.73 seconds in total, compared with 47.80 for Indexed. All eight answers matched. The separate revision series took 44.09 seconds compared with 42.39 for Indexed. Eleven of the twelve edits gave the correct ticket with either service. The four-slot worker left as little as 354\,MiB of free device memory in this run. It cannot offer the six or seven drafts per request used in other experiments. This comparison changes several quantities together.
+
+\paragraph{Changing one eviction decision.}
+We then held the four-slot BF16 worker fixed and compared two priority rules on six new files. One rule refreshes a path to the immediately previous file. The other first tries to refresh an additional path when the budget permits. It always refreshes the most recent path last. Refreshing a path raises the priority of existing pages without holding them in use. Each policy has its own cache namespace. We required zero reuse on each initial read and checked the flag seen by the worker on the first read of the third file.
+
+We used two sets of three files. The first again comprised two 65,536-token logs and one 32,768-token log. We read them in the order ABCABCABC with the one-path rule first. For the second set, A and C each had 49,152 tokens, B had 65,536, and we used the order ABABCACBC with the two-path rule first. Both sets total 163,840 tokens in their three initial reads. Each visit to a file asks a different question. The primary comparison sums the times for all twelve return visits under each rule.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{llrrrrr}
+\toprule
+Order & Paths & Hits & Correct & Opens & Returns & All visits\\
+\midrule
+\SwitchRows
+\bottomrule
+\end{tabular}
+\caption{Paired file switches within a single process. Times sum complete requests in seconds. A hit requires a nonzero prefix. The denominator of Correct includes the initial reads.}
+\label{tab:switch-control}
+\end{table}
+
+The one-path rule missed on every return in the cycle. In the mixed order it retained four of six. The two-path rule yielded twelve hits in twelve returns. Those requests took 1.63 seconds in aggregate compared with 220.49. The six first reads took 162.25 seconds compared with 161.62. Including replies, total time across the two sequences fell by 57.1\%. Every paired reply was identical and correct. The gain is specific to the sequence of evictions. The eighteen requests form two dependent sequences, and do not yield eighteen independent estimates of a speedup.
+
+\paragraph{Board energy.}
+For the same visits we integrated the GPU board readings over each group of nine, including intervening pauses. The driver reports the preceding second's average on this card~\cite{power}. We placed each reading at the midpoint of that second, interpolated linearly between readings about half a second apart and extended the last reading for the final 0.60 seconds of the mixed one-path interval. The other intervals had complete coverage.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{llrrrrr}
+\toprule
+Order & Paths & Elapsed (s) & Mean (W) & Energy (Wh) & Peak ($^\circ$C) & Fan (\%)\\
+\midrule
+\BoardRows
+\bottomrule
+\end{tabular}
+\caption{Estimates for the GPU board, in execution order. The last two columns give the highest GPU temperature and reported fan setting observed within each interval. Temperature depends on the earlier load. We did not measure sound levels.}
+\label{tab:energy}
+\end{table}
+
+Both policies averaged about 161 W across the two intervals. Finishing sooner reduced estimated board energy from 17.12 to 7.39 Wh. Shifting every sample by half a second in either direction changed each estimate by less than 0.02 Wh. Even adding 5 W to the two-path readings and subtracting 5 W from the one-path readings left a reduction of 54\%. These sensitivity checks apply to this run and omit system power and model startup.
+
+\subsection{What changes when a file is edited?}
+
+A complete path to a file's final checkpoint is useful only while that checkpoint still matches. An edit within the file invalidates every later key for the edited version. If no earlier recurrent state survives, the attention pages alone cannot avoid a fresh read. In a preliminary run on Python source, all three initial reads and all three late edits were misses under the two-path rule. The first reversal also missed. We excluded these seven requests after a CPU temperature cutoff and used the observation to design the following test.
+
+The three Python archives had 32,948, 48,713 and 64,682 input tokens. We opened them in that order, then changed a timeout from 120 to 283 in each and repeated the sequence. A third pass restored the originals. Each question asked for the current value. The archives overlap in source content but have different initial pages. For each comparison the policies shared a four-slot BF16 server with separate cache namespaces. In a first comparison we ran two paths, earlier states, then one path. The last policy completed only eight of nine requests. We kept that run separate, isolated the priority lists as described below and reversed the order on a fresh worker. Running the same edit in overlapping archives limits the comparison.
+
+The additional rule uses the residual block budget. Let $C$ denote pool capacity and $B$ our estimate for two complete paths, the new input and temporary space. If $C\ge B$, the rule refreshes up to $\min(4,\lfloor(C-B)/6\rfloor)$ existing whole-page recurrent checkpoints before each remembered endpoint, starting with the nearest. Two files each require three recurrent blocks for one additional state. Their attention pages already belong to the complete paths. The rule does not inspect the location of the next edit or override a cache lookup.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{lrrrrrrr}
+\toprule
+Policy & Edit hits & Undo hits & Correct & Opens & Edits & Undos & Total\\
+\midrule
+\ProjectRows
+\bottomrule
+\end{tabular}
+\caption{Changing a default across three archives. Hits count nonzero prefix matches. Timings sum whole requests, including the numerical replies, in seconds.}
+\label{tab:projects}
+\end{table}
+
+Neither rule that remembered only file ends reused a token on the six returns. With earlier checkpoints, the three edits and three restorations required 11.32 seconds in total, down from 139.54 with two paths. On the largest archive, first text after the edit moved from 33.16 to 2.92 seconds. All 27 replies were correct. Each set of three replies to the same query was identical. The initial reads took between 69.79 and 70.21 seconds per policy. The experiment measured retrieval of one changing value, with no generated patch or test execution.
+
+We ran one path, two paths with earlier states and then two paths alone. Their elapsed intervals were 255.99, 127.33 and 294.80 seconds. These include 45.52, 45.52 and 84.79 seconds of cooling pauses respectively. The longer pause total in the last interval depends in part on previous activity. We therefore compare policies by the time spent on requests and report elapsed time separately.
+
+\paragraph{Carryover between policies.}
+While testing the spacing rule below, a trace revealed an important limitation of separate cache keys. Every first read still missed, as intended. However, the table of recently visited files still contained files from the previous policy. While reading the first new file, the worker refreshed earlier blocks from that previous namespace. These refreshes could displace intermediate states for the new file. The original paired log trial and the first Python comparison include this effect. For subsequent comparisons we clear both priority lists when the request's cache salt changes. We check for zero prior-path operations on each first read and no two-path operations on each second read. The underlying pool and worker remain shared.
+
+\subsection{Choosing states before the next edit}\label{sec:placement}
+
+The previous experiment repeated one late edit. A policy that saves only the latest states may leave almost the entire file uncovered. Suppose $L$ is the file length rounded up to pages, and the edit location is uniform on $[0,L)$. Let the available states we wish to refresh have positions $0<x_1<\cdots<x_k<L$, with fixed boundaries $x_0=0$ and $x_{k+1}=L$. A gap of length $d$ contains the edit with probability $d/L$, and then requires replaying $d/2$ pages of the unchanged prefix on average. Conditional on retaining the chosen states and using those states alone, the expected replay length is
+\[
+ \mathbb{E}[\text{unchanged pages replayed}]
+ =\frac{1}{2L}\sum_{i=1}^{k+1}(x_i-x_{i-1})^2.
+\]
+For any list of surviving candidates, let $D(j,x)$ be the minimum sum of squared gaps for a path from zero ending at the $j$th selected state at $x$. With $D(0,0)=0$ and unreachable entries infinite, the recurrence is
+\[
+ D(j,x)=\min_{y<x}\{D(j-1,y)+(x-y)^2\}.
+\]
+The final minimum includes the gap to $L$. We evaluated this recurrence for at most four states on each remembered path, using only already cached whole-page recurrent keys. Among $m$ candidates it takes $O(km^2)$ work. We checked every subset of available positions for file lengths through nine pages against exhaustive enumeration. The objective describes an idealized number of replayed pages. It does not predict time per page, account for later evictions or include hits on unselected states.
+
+We used three new triples of logs, each with 32,768, 49,152 and 65,536 tokens on first read. For each triple we made nine visits in order ABCABCABC. First we asked for a ticket in each file. Then we replaced one ordinary line in each with a new ticket and asked for the new number. Finally we asked a different question on each edited file. The first triple was observed in the interrupted attempt that revealed the carryover. The other two triples were new. Positions were stratified by job count, with one early, middle and late replacement per length. These are nine distinct changes. Each policy ran once in each position in the order of execution. The three policies shared a worker within each triple and used independent cache namespaces.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{lrrrrrrr}
+\toprule
+Rule & Edit hits & Next hits & Correct & Opens & Edits & Next & Total\\
+\midrule
+\PlacementRows
+\bottomrule
+\end{tabular}
+\caption{Position of the first changed line. Ends refreshes two complete paths. Tail also refreshes up to four previous states closest to each end. Spread uses the same allowance with the spacing rule. Next denotes another question on the edited file. All times sum complete requests in seconds.}
+\label{tab:placement}
+\end{table}
+
+All 27 matched visits produced identical answers across the three rules. Spread saved 34\% of the time spent on edited files relative to Ends and 20\% relative to Tail. The differences fell to 17\% and 9\% over complete sequences. The improvement over Tail came from four additional hits. The other five edits reused exactly the same number of tokens under both rules.
+
+We also added all time from the start of the first sensor check through completion of the ninth request in each sequence, including the boundary hints. Across the three sets, elapsed time was 563.20 seconds for Ends, 505.56 for Tail and 463.32 for Spread. We estimate 20.25, 18.34 and 16.81\,Wh respectively at the GPU board. Timing differences over these intervals depend on the pauses. On the third set Tail and Spread differed by less than 0.01 seconds in request time and by nearly 33 seconds in elapsed time.
+
+The surviving candidates limited the placement rule. In the third set the large file changed near token 38,332. By the first time we chose its checkpoints, the earliest available one was on page 84, at token 48,384. All three rules reread the file. The recurrence optimizes a conditional expectation. It cannot recover states which the cache has already evicted.
+
+\subsection{Refreshing states before the first switch}
+
+The miss in the third set suggested an earlier intervention. We retained the Spread rule for two completed paths. We additionally refreshed the first completed path during the second file and gave priority to at most four existing states on the active path during prefill. At each check we considered only page boundaries already reached. We reserved the space estimated for earlier paths and their own checkpoints before spending any remaining budget. Both configurations used the same 329-block pool, although the new rule could devote more of it to intermediate states.
+
+We used two new triples of logs. We put the changes at one quarter, one half and three quarters of the eligible lines, in that order for the first set and at three quarters, one quarter and one half for the second. Each worker ran both policies, with Spread first in the first set. We kept the earlier sequence of three opening reads, three edits and three follow-ups.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{lrrrrrrr}
+\toprule
+Rule & Edit hits & Next hits & Correct & Opens & Edits & Next & Total\\
+\midrule
+\DuringRows
+\bottomrule
+\end{tabular}
+\caption{Refresh timing on six new logs. During protects the first completed file earlier and also refreshes states of the active file. Durations in seconds exclude pauses.}
+\label{tab:during}
+\end{table}
+
+Two edits account for the change in reuse. In the largest files the new policy reused 33,984 and 20,160 tokens on edits where Spread had no hit. The corresponding request times fell from 33.85 to 19.42 seconds and from 33.83 to 26.14 seconds. The other 16 visits reused identical numbers of tokens. All answers matched. Including cooling and other gaps the first set took 5.74 seconds longer and the second saved 24.78 seconds. Elapsed times over both sets were 364.45 and 345.41 seconds. This follow-up targets a failure seen in the preceding experiment. Size and visit order remain confounded because the largest file was always the third to open.
+
+\section{How much should the model generate?}
+
+\subsection{Number of proposals}
+
+We compared three and four proposals within each of the 36 writing tasks from Table~\ref{tab:confirm}. In the first pass, four and three preceded three and four for each new instruction, once at each temperature. This gave four proposals the first request on every new suffix. At the smallest length some of those requests reused 32,832 tokens while the next reused 33,344. We repeated the sequence with a fresh cache namespace and reversed the order within each pair. We retain both passes. The 72 comparisons repeat the same 36 tasks.
+
+We separately compared four, six, seven and eight proposals for the two-message Python edits. We rotated the order to balance both positions and immediate predecessors at each size. Each of the 24 functions appears twice per setting, at 32K and 65K. Loading the file precedes the timed questions.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{l rrrrrrrr}
+\toprule
+& & & & & \multicolumn{2}{c}{All replies} & \multicolumn{2}{c}{Matched}\\
+\cmidrule(lr){6-7}\cmidrule(lr){8-9}
+Task & Temp. & Drafts & Cases & Code & Tok/s & Time & Cases & Time\\
+\midrule
+\ChoiceRows
+\bottomrule
+\end{tabular}
+\caption{Proposal count and elapsed time in seconds. Code counts exact function bodies including the signature after removing a possible outer fence. Matched restricts to identical text at every width, also requiring correct code on edits. A dash means there is no such score or comparison.}
+\label{tab:choice}
+\end{table}
+
+At temperature 0.7, three and four proposals produced 153.3 and 153.0 tokens/s. Three took 5.59 fewer seconds on 36 responses but generated 808 fewer tokens. At zero temperature, three gave a slightly higher rate yet took 0.83 seconds longer overall. Across the 72 comparisons just four gave identical text. We left the default at four proposals.
+
+For edits, six proposals took 75.28 seconds, seven took 75.62 and eight took 85.21. Seven yielded one more exact match than six. On the 30 correct replies common to all settings, the total times for six and seven differed by less than a tenth of a second. The file client keeps the existing six proposals for edits.
+
+\subsection{Where the next proposed tokens come from}\label{sec:proposals}
+
+For a one-line change, a large fraction of the desired answer can be found in the question itself. Note~3~\cite{copying} studied a separate engine that proposes continuations from the input. Here we use a single long-context worker. We keep the first MTP pass on each step, so the cache contains the history needed to resume neural drafting. For a marked greedy request, a GPU kernel aligns up to twelve recent tokens with the input and proposes the continuation. The target applies its ordinary block verification. This leaves the Sprint scoring approximation in place.
+
+We gave each method a separate cache namespace and loaded the same Python archive in each. We then edited the same 24 functions at each length, with prompt order and namespace assignments balanced in groups of four. Aggregate time sums all 72 complete requests, including missed edits and the delay before first text. We exclude the initial loads, warmups and sampled control questions. For sensitivity to function selection we resample 24 functions with replacement, retaining all three lengths of each function together, and compute $100(1-\sum t_{\rm source}/\sum t_{\rm neural})$ for each of 20,000 samples.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{lrrrrrrr}
+\toprule
+Cache and rule & MTP & Source & Gain & Interval & Wins & Same & Exact \\
+\midrule
+\DraftRows
+\bottomrule
+\end{tabular}
+\caption{Drafting edits with a loaded archive. Each row compares two series of 72 requests in seconds, with a saving and central bootstrap interval in percent. Wins count faster source requests. Same counts identical text and finish reason. Exact gives function matches in MTP and source order after removing at most one outer code fence.}
+\label{tab:drafts}
+\end{table}
+
+With six proposals in BF16 we observed the same prefix hit lengths and reply text throughout. Each arm generated 21,135 tokens. The number of verification rounds fell from 5,108 to 4,444. Median first text moved from 256 to 262\,ms and pooled streaming throughput rose from 215 to 289 tokens per second. All 48 correct pairs were faster with lookup. Of the 24 errors, 19 would pass a check for a syntactically valid function with the original name. We never execute the suggested code.
+
+\paragraph{A costly miss.}
+For function 06 at 49K both paths generated the same assertion and exhausted the 768-token allowance. MTP took 124 rounds and 2.59 seconds. Lookup took 591 rounds and 9.86 seconds. The lookup method assumes that adjacent tokens already exist together in the input. A long response that violates that assumption is particularly costly.
+
+We used this observation to choose a fallback. Start with seven input proposals. Ignore the first token and scheduling steps with no forward progress. If the last twelve positive advances total at most 24 tokens, ask for six MTP proposals from then on. This decision uses committed token counts already available to the scheduler. On the example above we recorded 14 lookups before a switch, 131 verification rounds in total and 2.68 seconds. The assertion remained wrong. The change in width and the switching rule are jointly tested. The original examples are development data.
+
+With seven proposals and a switch, 12 requests resumed neural drafting. Across all 72 edits the method saved 27.7\% (interval 22.1--32.7\%). For the 48 pairs where both functions matched the reference, total time fell from 70.66 to 50.02 seconds. This subset is a descriptive check conditioned on the model outputs. Our primary estimate includes all 72 pairs.
+
+\paragraph{Which edits account for the difference?}
+The two BF16 launches also permit a descriptive comparison between six fixed proposals and seven with fallback. All 72 source replies, output counts and prefix lengths matched across launches. Time for the neural control differed by just 0.03 seconds. Of the 7.92 seconds saved on the source path, 7.17 came from the single wrong answer above. On the 48 correct edits, the second configuration was faster on 42 but took 50.02 seconds in aggregate compared with 49.48. For function 12 it switched after 29 lookup calls at each length. The output still contained 494 tokens, but took 124 to 126 rounds instead of 100. A difficult passage can be temporary. This observation motivated a separate test of a different way to choose passages.
+
+\paragraph{New functions through the command line.}
+We then selected twelve more functions from the experiment and analysis scripts, none appearing in full in the three attached archives. Each instruction describes a single substitution. Both arms used the packaged client. For each length we first loaded the file in each namespace with a separate small edit. On the subsequent twelve edits each combination of order and namespace appeared three times. We held all three sizes together when resampling the twelve functions. We timed each command from subprocess launch until exit, including file access and the Python interpreter. Supervisor checks and deliberate pauses were timed separately. We compared the returned code with the requested substitution without executing it.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{lrrrrrrr}
+\toprule
+Input & Pairs & MTP & Source & Switched & Wins & Same & Exact \\
+\midrule
+\CommandEditRows
+\bottomrule
+\end{tabular}
+\caption{New Python functions in the terminal. Durations in seconds cover warm commands. Source starts with seven proposals and can switch to six MTP proposals. The final three columns use the conventions of Table~\ref{tab:drafts}.}
+\label{tab:terminal-edits}
+\end{table}
+
+The 36 command pairs saved 24.6\% (interval 17.4--31.4\%). Both methods reused equal numbers of tokens in all pairs, produced 9,929 tokens in total and matched the same 22 reference edits. Those 22 pairs took 30.97 and 20.99 seconds. Seven of the 14 other replies passed the structural filter. On four commands the lookup path switched back to MTP. None of these four replies matched. Median first text as reported inside the client changed from 262.5 to 264\,ms.
+
+Adding the first reads increases the totals to 122.56 and 109.02 seconds. The host supervisor inserted uneven delays in this interleaved schedule. Charging every check and pause to the following command gives 137.38 and 167.38 seconds including initial reads. Since work from the preceding request can cause a delay, these sums cannot estimate the elapsed times of two separate sessions.
+
+\paragraph{Timing one mode throughout a session.}
+We started four fresh workers from the same packaged client. After two short warmup requests each worker opened three files and made twelve edit requests after each opening. Pair 1 used increasing file sizes and ran the MTP control first. Pair 2 reversed the order of methods, files and functions. The elapsed time of each session now includes all checks and pauses after warmup. The twelve functions repeat across pairs. These two schedules assess the contribution of waiting on this host.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{rlrrrrrr}
+\toprule
+Pair & Method & Open & Edits & Checks & Elapsed & Wh & Exact \\
+\midrule
+\EditSessionRows
+\bottomrule
+\end{tabular}
+\caption{Four independent launches in chronological order. Each row includes three initial loads and 36 edits. Times are seconds. Elapsed also covers writing the command log. Energy estimates cover the GPU board. The final column excludes the three opening commands.}
+\label{tab:edit-sessions}
+\end{table}
+
+The two orders gave very similar times for the edit commands. Pooled over the two pairs they consumed 105.74 and 79.67 seconds, a saving of 24.7\%. Total elapsed time fell from 290.40 to 253.86 seconds (12.6\%). The opening commands account for 0.11 seconds of this difference and the checks for 10.35 seconds. Estimated GPU board energy fell from 10.87 to 9.63\,Wh. All 78 command pairs had equal reuse, output text and finish reason. The source method finished 32 and 30 of 36 edit commands sooner. The same 22 edits matched their reference in all four sessions. These repeats address order and the time charged to cooling. They add no independent functions.
+
+\paragraph{Losing a checkpoint without losing any reuse.}
+In a separate BF16 comparison we alternated two cache namespaces for each project. Each namespace opened the file and then cycled through four functions, asking for a copy, an edit and a variant of that edit. After measuring at all three lengths, we repeated the 65K sequence in reverse policy order and swapped the functions between namespaces. The intervention moved the unused attention and recurrent blocks at the requested file boundary to the end of the eviction queue after a hit. Both settings inspected these blocks after the ordinary lookup. Unlike the policy for alternating file attachments below, this one gave no priority to the preceding pages or the other conversation.
+
+At 65K the ordinary policy lost one or more recurrent entries at position 64,576 on 20 of 24 subsequent requests in the first run and 17 of 24 in the repeat. The intervention reduced both counts to zero. Nevertheless, on all 37 occasions the ordinary lookup had already matched 64,640 tokens, 64 beyond the position under inspection. Across the 96 paired commands after opening, all hit lengths and replies matched, including the same 57 exact results. Both arms computed 25,051 new input tokens. Command time was 81.63 and 81.65 seconds. Preserving a particular checkpoint has no value to a request that can resume later.
+
+\paragraph{The first tokens of the reply.}
+Even an apparently fixed part of the answer can be a poor prompt ending. Asking the client to supply a Python function name and the opening parenthesis lost all 22 matches on the twelve development functions across the three lengths. The tokenizer normally merges the parenthesis with part of the argument list. Note~7~\cite{opening} tests that boundary on a separate set of functions. Alternating repeated continuations on the pilot also exposed a failure to retain the shared file.
+
+\subsection{Returning just the changes}
+
+When a function is already present, reproducing it can dominate the answer. We kept the two-message layout and compared the whole-function request to a short description of changes. Both used six proposals, greedy decoding and a 768-token limit. The compact instruction requests a JSON array of literal replacements and identifier renames. A literal replacement changes every exact occurrence. A rename changes Python name tokens, leaving strings and comments untouched. All positions refer to the original function. The trial rejects absent or overlapping changes and checks for one parseable function with the original name. Both methods must reproduce the entire reference after reconstruction. No generated program runs.
+
+Set A repeats the 24 functions used for the proposal experiment. Set B draws 24 other functions from two prior edit collections, with no identical function bodies in A. Each set repeats at two lengths. Neither archive contains a requested answer or instruction verbatim. Neither contains an entire original function from A. Of the originals from B, nine occur in the 32K background and thirteen in the 65K background. This is a feature of editing inside a project that also limits comparisons across sets.
+
+We alternate method order by function and reverse it across lengths. Each duration includes token counting and local processing, charging the full time for rejected attempts. We separately estimate the cost of asking for the whole function when a compact reply fails a mechanical check. This estimate adds the measured paired request, without running a new retry. A plausible but incorrect suggestion does not trigger a retry.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{cl rrrrr rr}
+\toprule
+& & \multicolumn{5}{c}{All 48 attempts} & \multicolumn{2}{c}{Both exact}\\
+\cmidrule(lr){3-7}\cmidrule(lr){8-9}
+Set & Response & Exact & Reject & Wrong & Tokens & Time & Count & Time\\
+\midrule
+\OutputRows
+\bottomrule
+\end{tabular}
+\caption{Whole-function suggestions and reconstructed edits. Reject counts attempts with no suggestion. Wrong counts emitted suggestions that differ from the expected code. Output tokens and seconds include failures. The last columns compare the same correct suggestions. $^*$The retry row is an accounting estimate.}
+\label{tab:outputs}
+\end{table}
+
+The compact format reduced elapsed time by 36.4\% on A and 44.6\% on B. It also lost 17 and 18 exact answers respectively. Most unsuccessful compact responses failed a mechanical check. On B, for example, 36 of 48 were rejected. Of the twelve suggestions that survived, eleven were correct. Looking only at the nine pairs that succeeded under both formats would show the same code delivered in 6.65 seconds instead of 14.29. This comparison omits 39 attempts per method.
+
+Resampling complete functions with both lengths 20,000 times gave central 95\% ranges of 12.1 to 55.4\% for time saved in A and 28.3 to 56.6\% in B. The changes in accuracy were between $-60.4$ and $-8.3$ percentage points in A and between $-54.2$ and $-20.8$ in B. Even charging just the observed whole-function time for each mechanical failure led to larger total costs in both sets. The client still asks for the complete function.
+
+\section{Reusing the text before the GPU sees it}
+\label{sec:tokens}
+
+With a 65K file in the GPU cache, the wait for a new question on Recent was 255\,ms. The server reported only 140\,ms of prefill. The difference includes template rendering, tokenization, request transport, scheduling and the interval until text is visible. The client sends the entire file on every turn. We tested whether repeated tokenization accounted for a material part of this delay.
+
+\paragraph{Where a split is safe.}
+The pinned tokenizer normalizes to NFC, splits the text with a regular expression and applies byte-level merges inside each piece. Consider a line feed immediately followed by a printable ASCII character other than space. NFC cannot compose a character across the line feed. None of this tokenizer's added tokens contains a line break or consumes adjacent whitespace. A run of whitespace or punctuation can end in the line feed, but no alternative of the expression consumes both the line feed and its visible successor. The next match therefore starts at a fresh boundary. The postprocessor adds no tokens. Under these conditions concatenating the two sequences of IDs reproduces the one-pass encoding.
+
+After rendering the complete chat template, the service starts looking for a cut after 8,192 characters and requires one within 12,288 characters when more text remains. It stores at most 96 exact strings and their token IDs in host memory. It falls back to the ordinary tokenizer on a missing boundary, a different backend fingerprint or unsupported template options. The model server still checks the complete token sequence against the GPU prefix cache. The additional text cache is for a private single-user process.
+
+\paragraph{Checks and CPU timing.}
+We compared all IDs in 100 boundary tests, including combining marks, whitespace, control tokens and multilingual text. Four other tests exercised the fallback. With vLLM's formatter, all 8,960,947 positions in 177 rendered inputs agreed. The inputs include repeated prompts and documents. On the three Python bundles the median times to render and tokenize the eight requests after loading were 45.4, 76.0 and 112.4\,ms in full. Reusing text reduced them to 2.8, 3.3 and 4.1\,ms. These CPU measurements exclude the rest of the service.
+
+\paragraph{A paired test on one server.}
+We call Recent with the optional CPU cache Memo. Adding the short-query split in Section~\ref{sec:attention} gives Split. On each server at each size we loaded a new log with 17 labelled tickets and asked eight independent questions, followed by eight questions in one conversation. The history used the correct ticket after each turn so a model error could not change later inputs. We repeated the sequence under a second GPU cache namespace, reversing the text cache setting at each position. Both passes used the text cache for the initial read. All 48 pairs exclude this read and include any extra call to count the suffix.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{ll rrrr rr}
+\toprule
+& & \multicolumn{2}{c}{First text (ms)} & \multicolumn{2}{c}{Total (s)} & \multicolumn{2}{c}{Pairs}\\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+Band & History & Full & Reuse & Full & Reuse & Faster & Equal\\
+\midrule
+\InputRows
+\bottomrule
+\end{tabular}
+\caption{Median wait to first visible text and total time to answer eight questions on Split. Full encodes the complete prompt again. Reuse encodes only text pieces absent from the CPU cache. Faster counts earlier first text with reuse. Equal counts pairs with identical GPU cache hit lengths.}
+\label{tab:input}
+\end{table}
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{l rr rr rrr}
+\toprule
+& \multicolumn{2}{c}{Median (ms)} & \multicolumn{2}{c}{Sum (s)} & \multicolumn{3}{c}{Counts of 48}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-8}
+Change & First & Prefill & First & Total & Correct & Same text & Same hit\\
+\midrule
+\CombinedRows
+\bottomrule
+\end{tabular}
+\caption{The same 48 follow-ups at all three sizes with CPU text reuse, GPU query splitting, both changes or neither. The last two columns compare the reply and GPU prefix length to the first row. All four measurements already include the Recent policy.}
+\label{tab:attribution}
+\end{table}
+
+On each server, reuse on the CPU gave earlier text in all 48 pairs. The GPU hit lengths and all answers agreed. On Split the median paired saving was 76.7\,ms, reaching 98.5\,ms in the 65K band. Relative to the first condition in Table~\ref{tab:attribution}, the two changes together reduced summed time to first text by 26.2\% and total time by 22.5\%. These results concern warm questions. They exclude the cost of reading each file twice.
+
+The GPU change on its own left total time nearly unchanged. To understand this result, we grouped the comparisons by new query length after matching prefixes. With the CPU cache enabled, first text arrived sooner on Split in all 20 pairs with 46--58 new positions and all ten pairs with 78--91 new positions. The median paired savings were 5.2 and 25.6\,ms respectively. The corresponding changes in the server's prefill counter were 3.9 and 22.7\,ms. In the remaining 18 pairs, 332--594 positions remained and the short-query kernel did not apply. The median paired change was below one millisecond. The two GPU configurations ran at different times. The order of CPU settings alternated within each run.
+
+\subsection{Reusing the model's own answer}\label{sec:chat}
+
+The earlier chat comparisons supplied identical ticket numbers in the histories. Real conversations often contain long answers generated on the server. Does the next turn benefit from that work?
+
+The installed Qwen template places a fixed, empty reasoning block after the assistant header when thinking is disabled. When an earlier assistant response precedes a new user message, the template normally omits that block. The sequence can then diverge even before the first word of the earlier answer. We compared the ordinary rendering with a client that keeps the empty block in the history. Neither requests nor stores model reasoning. The alternative changes the prompt, so we check the result as well as the elapsed time.
+
+We opened a new log twice at each length, once in each of two cache namespaces. We then issued eight matched pairs of writing requests per log. They range from a short summary to a design for a searchable archive. We balanced the order and namespace assignments. Each writer used greedy decoding with four proposals and at most 1,536 output tokens. Each follow-up asked for a particular ticket number after the actual visible answer on that branch. We scored the tickets only. The elapsed time to first visible text on the follow-up is the primary outcome.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{lrrrrrrrr}
+\toprule
+& & & & \multicolumn{2}{c}{Computed tokens} & \multicolumn{2}{c}{First (ms)} & \\
+\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+Input & Pairs & Same & More & Usual & Keep & Usual & Keep & Exact \\
+\midrule
+\ChatRows
+\bottomrule
+\end{tabular}
+\caption{A ticket question after a generated answer. Same counts identical preceding answers and stop reasons. More counts longer cache hits with the marker retained. Computed tokens are sums and first-text latencies are medians. Exact gives ticket matches in usual and retained order.}
+\label{tab:chat}
+\end{table}
+
+Retaining the marker gave a longer hit on 19 of 24 follow-ups and a shorter hit on none. All 19 longer hits produced visible text sooner. Overall, the median fell from 632 to 180\,ms and the median paired reduction was 308\,ms. All 48 ticket answers were correct. The preceding writing responses agreed in 19 pairs. For the 14 pairs with both a nonzero hit on each writing request and the same preceding response, the follow-ups took 7.15 and 3.40 seconds. This subset is descriptive since we selected it using the outcomes.
+
+\paragraph{Checking the token boundary.}
+After timing we asked the same server to tokenize the original user message, the visible answer and the next conversation. With ordinary history the common prefix ended four tokens before the end of the original input on every trial. With the marker it extended through the entire re-encoded answer on 23 of 24 trials, and fell three tokens short on the remaining trial. Re-encoding visible text can differ from the sampled IDs, especially next to whitespace and stop tokens. The measured GPU hit is a separate quantity. It grew by 13,696 tokens in total.
+
+\paragraph{The whole cost.}
+The follow-ups took 14.79 and 6.74 seconds. Including the writing requests, these figures rose to 274.03 and 354.79 seconds. We exclude six initial reads totalling 138.83 seconds and pauses between requests. In the two interleaved namespaces, five writing requests on the usual arm and eight on the marker arm had zero prefix reuse. A new read cost about 22 seconds at 49K and 33 seconds at 65K. These misses preceded insertion of the marker for each pair. Cache pressure from earlier requests can carry across arms. Neither the benefit on the second question nor the cost of an unbalanced set of file misses alone estimates the effect on an isolated user's session.
+
+\paragraph{Referring to an earlier answer.}
+Retrieving a ticket from the file might succeed even if the client has mishandled the previous reply. We therefore asked eight additional pairs of coding questions. Builds interrupted three attempts after 15, 11 and one recorded request respectively. We excluded those prefixes and restarted the same configuration. We opened the 65K log once in each namespace before the 48 measured requests. The model chose the names itself. Each first response could run to 1,280 tokens. We asked for the name of the first Python function defined in that reply, then for that function's first parameter. We took both reference identifiers from the original response in that conversation. A missing declaration, a missing parameter or extra text around the identifier counted as a miss. The experiment measures recall of names. We did not execute the generated code or grade its quality.
+
+Each history format produced all 16 requested identifiers correctly. Keeping the marker gave a longer hit and earlier text on all eight questions about the function name. The median fell from 915 to 404\,ms. Asking for the parameter added only a short answer to the history and the median fell from 129 to 87\,ms. Follow-ups totalled 9.61 and 4.07 seconds. The full exchanges took 196.14 and 256.71 seconds, excluding the two initial reads (65.97 seconds). Four versus six of the eight code requests needed a full read. The programs matched in six pairs. Four answers per setting reached the token limit, so correct recall can refer to incomplete code.
+
+\paragraph{One terminal session at a time.}
+We used two new 49K logs in the actual terminal. Each conversation began with a ticket question to load the log. We reset the history once, then alternated four writing tasks with four other ticket questions in the same live conversation. The tasks moved from a short introduction to a Python script, a revision and a user manual. The limit was 1,024 tokens per answer. Both configurations ran on each log. We reversed their order on the second log. These sessions used the ordinary unpartitioned cache and earlier work could still be resident. Later questions depend on every earlier response.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{llrrrrrrr}
+\toprule
+ & & & & \multicolumn{2}{c}{First (ms)} & \multicolumn{2}{c}{Total (s)} &\\
+\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+Log & Turn & Pairs & Same & Usual & Keep & Usual & Keep & Exact\\
+\midrule
+\HistoryRows
+\bottomrule
+\end{tabular}
+\caption{Following the model's own writing. The upper rows are three-turn conversations. The lower rows are the eight-turn terminal sessions after loading the file. Same counts equal answers including stop reason, First gives the median and Total sums the request times excluding pauses between turns. Exact gives both graded counts.}
+\label{tab:history}
+\end{table}
+
+Once open, none of the 32 requests in these four sessions needed to reload the whole file. The ticket answers were identical. Retaining the header brought seven of eight forward and reduced their total request time from 4.55 to 2.10 seconds. The median paired saving to first text was 301.5\,ms. Only one ticket pair followed identical visible histories, so this comparison also captures differences in the preceding writing.
+
+The two eight-turn conversations took 19.71 and 23.29 seconds with ordinary history and 15.03 and 15.28 seconds retaining the header. The second condition generated 4,448 writing tokens versus 5,412 and changed seven of the eight replies. Two ordinary replies reached the output limit. None did with the marker retained. The combined difference of 12.70 seconds cannot be assigned to prompt reuse alone. We omit four opens totalling 45.52 seconds and inter-request checks and pauses of 44.06 and 23.46 seconds during the conversations. Each log's second open was warm.
+
+\subsection{Where does a session lose the file?}
+
+A chat can lose a shared prefix even when the new question arrives immediately after an answer. A full hit needs a continuous sequence of attention pages, an attention block at the last complete 64-token boundary in the file and the state of three recurrent groups there. Falling back to a nearby checkpoint is cheap. Losing a block near the start can force a full prefill.
+
+We ran the same two-namespace schedule under two eviction policies. The experimental policy raises the priority of up to four existing entries after a successful lookup at the boundary. It also remembers enough cache keys to identify a complete path for each of two attachments. After a request finishes, it looks for a checkpoint at the boundary or up to 17 steps of 64 tokens earlier. It moves the existing unused blocks for each intact path to the tail of the free queue, repeating the move during large prefills. Every block remains evictable. Both policies record which entries survive before the lookup results are consumed. The server still checks its own keys and computes its own hit length.
+
+We tested ordinary eviction first at 49K, switched policies, then reversed their order with a different 65K log. Each policy starts with two new namespaces, one per session, and receives the same sixteen writing requests, each followed by one ticket lookup. We interleave both forms of history within each policy. The measured time includes both initial reads. It excludes pauses between requests. The log, order and length change together across the two experiments.
+
+\begin{table}[ht]
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llrrrrrrrr}
+\toprule
+Log & Policy & Pages & Attn & State & Miss & Open & Write & All & Exact\\
+\midrule
+\FilePriorityRows
+\bottomrule
+\end{tabular}
+\caption{Two conversations on one log, in execution order. Pages counts writing requests missing an earlier attention page. Attn and State count incomplete entries at the target boundary. These categories can overlap. Miss counts writing requests with zero reuse. The three time columns give seconds. Exact counts correct answers to the sixteen ticket questions.}
+\label{tab:paths}
+\end{table}
+
+All 13 complete writing misses lacked at least one recurrent entry at the intended checkpoint. In six of the seven 49K cases all 84 preceding attention pages remained. Every 65K miss also lacked an earlier page. Some incomplete checkpoints still permitted shorter matches. Under file priority, every writing request found the target entries and all earlier attention pages intact.
+
+The most revealing statistic at 65K was the sum of waits for writing to begin. It fell from 199.50 to 1.95 seconds, although the median rose from 119 to 124\,ms. Both policies emitted 11,608 writing tokens. Fifteen of sixteen texts and finish reasons agreed. At 49K the sum fell from 159.38 to 1.43 seconds. Only three of sixteen writing replies agreed, with 12,847 versus 12,368 tokens. Including initial reads, checks and cooling, the 49K comparison took 395.39 and 209.92 seconds. At 65K these times were 500.56 and 241.94 seconds in usual and priority order.
+
+Across the two sizes request time fell from 654.21 to 298.68 seconds. The difference in time to first text on writing alone was 355.51 seconds. This measure isolates where users waited, without assuming that the writing itself was of equal quality. The experiment deliberately created repeated pressure on two cache namespaces. It cannot estimate how common such pressure is, or the cost of evicting work belonging to a third session.
+
+The policy is intended for a single private worker. Its two slots are shared across cache groups. An attachment is identified by the cache key for the first 576 tokens of the rendered prompt. Distinct files with an identical first page in the same group can replace one another in the two-slot list. This affects priority only. Full prefix matching still uses the usual cache keys.
+
+\paragraph{Two different attachments.}
+We exposed this policy in the BF16 terminal client as \texttt{--keep-file}. We checked that its GPU modules match those in the preceding comparison byte for byte. Two independent terminal processes now shared an ordinary cache without salts. The files differed. One process opened a 49K log and the other a 65K log. Requests were serial. We started with one ticket lookup per file. Then each process alternated writing with a fresh ticket question, six times. The first four writing turns started after clearing message history but keeping the attachment. The last two continued the fourth exchange. We limited each response to 896 tokens. Block two used another pair of logs with the longer file first. The first worker used ordinary priority then file priority. We repeated the same blocks with these assignments reversed on a fresh worker.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{llrrrrrr}
+\toprule
+Limit & Policy & Calls & Reload & Wait & Client & Elapsed & Tickets\\
+\midrule
+\TwoFileRows
+\bottomrule
+\end{tabular}
+\caption{Two terminal clients sharing one cache. Reload counts complete misses after the initial reads. Wait sums time to first visible text after those reads. Client includes initial reads and all responses. Elapsed also includes checks and cooling within each block. Times are seconds. Tickets includes the opening questions.}
+\label{tab:two-terminals}
+\end{table}
+
+All 52 pairs in the 896-token comparison had identical reply text and finish reasons, including 24 writing replies that all reached the length limit. Each arm gave 28 correct ticket answers. There were no complete misses after opening. On the second writing request about the shorter log in the second block, the usual rule retained all 84 attention pages but lost a recurrent entry. The server reused 48,384 tokens instead of 48,896. The extra 512 positions cost 329\,ms to first text on that request. The other 51 pairs had the same hit lengths. Over all requests the difference was just 0.23 seconds out of 273. Most of the elapsed difference came from unequal cooling pauses.
+
+After observing no complete reload in the initial 26 ordinary requests, we designed a separate, exploratory block. A build interrupted the first attempt after 24 requests. We kept those measurements aside and used a fresh worker for each setting. We used two new logs and the eight writing tasks from the HTTP comparison. Each started after a reset and allowed up to 1,536 tokens. The first worker used ordinary eviction and the second used file priority. The longer test also changes task and reset frequency. It does not isolate the effect of the limit.
+
+On the mixed pair of attachments at the higher limit, all 34 replies and reuse lengths were identical across the two settings. Each arm generated 12,197 writing tokens, with two responses reaching the limit. Total client time differed by three milliseconds. This is negligible for a 153-second sequence. Counting both mixed-size comparisons, all 86 pairs had the same answers and 85 had equal reuse. Neither policy lost a whole file after opening.
+
+The rows with a single star keep the longer schedule but replace the 49K log by another 65K log. We reversed the worker order, keeping file B and the prompts fixed. We chose this extension after the first interrupted run and before obtaining the complete long comparisons. Another build interrupted the first attempt at two 65K files after 30 requests. We excluded it and started again. A change in the data can affect both checkpoint locations and generated answers.
+
+With the second 65K file, four writing requests required full reloads in the ordinary run. Two of these still had all 113 earlier attention pages, and two had lost some. All four lacked the complete set of entries at the boundary. The priority run avoided all four reloads. The sum of waits for writing fell from 133.58 to 1.78 seconds. Both settings spent about 66 seconds on the two initial reads. The remaining 32 requests took 234.02 and 105.31 seconds, a reduction of 55.0\%. Including the two initial reads reduced the saving to 42.9\%. The larger elapsed difference includes 68.22 versus 7.24 seconds of cooling.
+
+The priority method generated 12,647 writing tokens against 12,203 with usual priorities. Ten of sixteen writing replies agreed. Both got all 18 ticket questions right. We have a measured benefit on two distinct files under pressure, together with two workloads on which the ordinary policy already sufficed. These data do not establish a threshold in file size or equivalence of writing quality. The excluded 24 and 30 requests matched the starts of the respective completed runs in text, finish reason, token counts and reuse.
+
+We then chose two fresh 65K files, repeated the prompts and started with ordinary priority (the double star). Usual priority required six complete reloads. The intervention avoided all six. For the seventh writing task about A, all four blocks at the boundary were present under ordinary priority. Only 106 of the 113 preceding attention pages remained. Protecting the final entries alone could not have rescued this lookup. Writing waits summed to 199.18 and 1.79 seconds. Twelve of the sixteen writing replies agreed and all eighteen ticket answers were correct for each policy.
+
+Pooling clocks over the two pairs of 65K attachments, the four initial reads took 132.29 seconds under ordinary priority and 132.43 with the intervention. The other 64 requests took 529.96 and 205.93 seconds. Total client time fell from 662.25 to 338.36 seconds (48.9\%). The priority runs returned 24,896 writing tokens against 24,178 under ordinary priority. Both settings answered all 36 ticket questions correctly. Only 22 of 32 writing replies agreed. We repeated the same eight tasks on four logs. We report totals for these sequences. The turns are dependent.
+
+\section{Where the question begins}
+
+A repeated lookup in the 49K band took longer than in the 65K band on Memo. An independent question at 48,977 tokens reused 48,384. At 65,336 tokens an independent question reused 65,280. The shorter prompt required 593 positions of prefill, over ten times as many as the longer prompt. This discrepancy led us to revisit the file hint from Note~5.
+
+\paragraph{A gap between two grids.}
+Let $L$ be the prompt length and let $h$ be the estimated length of the shared prefix. The match unit $u$ is 64 tokens. A physical attention page holds $B=mu$ tokens, where $m=9$ for BF16 or $18$ for the INT8 layout in the next section. When the ordinary final checkpoint $u\lfloor(L-1)/u\rfloor$ is beyond $h$, the earlier hint requests a state at $B\lfloor h/B\rfloor$. A finer hint requests one at $u\lfloor h/u\rfloor$. If both were reusable and nothing else changed, the number of extra positions skipped by the finer hint would be
+\[
+  u\left(\lfloor h/u\rfloor \bmod m\right) \in \{0,64,\ldots,B-64\}.
+\]
+This conditional difference concerns two candidate positions. Eviction or a missing group can change the actual difference.
+
+\paragraph{Making the same position visible to all layers.}
+Saving a recurrent state alone can leave the full-attention lookup short of the required point. In this vLLM version the attention manager normally registers only the last prompt hash inside a page. An earlier hint on the fine grid failed on nine of twelve first follow-ups in Note~5. We therefore tested an additional step. Before releasing a completed request, the manager checks for all three recurrent groups at the requested position. It checks that the same request owns a materialized attention page whose primary key matches the token sequence through a later point in that page. If both tests pass, the manager asks vLLM to index the earlier prefix on the same page using its existing partial-block operation. The primary key and reference count must remain unchanged. The next lookup still checks the request's own token hashes and uses the normal copy-on-write path for partial hits.
+
+\paragraph{Controlled endings.}
+We compare the page rule, a finer state alone, and the finer state with the matching attention entry. Twelve newly generated logs span the three input sizes. Nine logs put the ordinary final checkpoint twelve tokens before the end of the prompt, inside the question. In BF16 the proposed states cover all nine offsets of the 64-token grid once. We repeat the same prompts on INT8, covering a subset of the possible offsets. In three controls the last checkpoint is 48 tokens before the end and already serves the file. We use every order of the three conditions twice, assign separate GPU cache namespaces, and ask three different ticket questions per condition. Every initial request must reuse zero tokens. The design deliberately overrepresents troublesome endings.
+
+\begin{table}[ht]
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lll r rr rr r}
+\toprule
+& & & & \multicolumn{2}{c}{Follow-up (ms)} & \multicolumn{2}{c}{Total (s)} & \\
+\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+Cache & Ending & Rule & Files & First & Second & Pair & All & Correct\\
+\midrule
+\EndRows
+\bottomrule
+\end{tabular}
+\caption{Median time to first text for the two follow-ups. Pair sums their end-to-end times. All includes the initial read. Correct counts the three answers per file.}
+\label{tab:endings}
+\end{table}
+
+\paragraph{Why the second key matters.}
+On BF16, moving the recurrent state alone preserved the length of all nine first follow-up hits. Adding the matching attention entry moved eight of them forward. The ninth was already at the right position. The residual prefill on the first follow-up ranged from 75 to 587 positions under the page rule and equalled 75 in all nine indexed cases. The 18 follow-ups took 5.51 seconds with the page rule and 2.56 with both entries. Including the nine first reads, the difference amounts to 3.03 seconds out of 215.42. All 108 responses, including controls, were correct.
+
+The INT8 page holds twice as many tokens. Under the page rule the first follow-up needed up to 1,035 positions. The two entries again reduced this to 75 in each targeted case. The 18 follow-ups took 7.79 seconds with the page rule and 2.69 seconds with both entries. At the same lengths the corresponding totals including the first read were 217.58 and 212.48 seconds. All 108 INT8 responses were correct. On the three control files the six follow-ups took between 0.66 and 0.68 seconds in total across the six combinations of rule and cache format.
+
+Section~\ref{sec:copies} describes a faster way to copy a shared page. We call the version with this change Copy, or Copy8 for INT8. Adding the shorter lookup key gives Indexed and Indexed8, respectively.
+
+\paragraph{Revisiting a modified page.}
+For each of three further files we inserted a ticket between the previous whole-page boundary and the shorter indexed prefix. We asked first for an unrelated ticket, then for the changed field, using file versions A, A, B, A, C, B, C, A. The versions differ only in the digits. The first visits to B and C must stop reuse before the modified value. Both formats stopped at their respective physical page boundaries on all six such visits. Each returned the expected ticket on all 24 requests. This regression test covers one serial request order.
+
+\paragraph{Returns to ordinary files.}
+We reran the 48 independent and conversational questions with token reuse and the copy planner of Section~\ref{sec:copies} enabled in both runs. Indexing increased reuse on 16 of 24 independent questions and two of 24 conversational turns. It never reduced reuse. The time to complete the independent questions fell from 7.22 to 3.61 seconds. The corresponding times for the conversational turns were 3.95 and 3.43 seconds. All 48 answers stayed identical and correct. The 65K file already had a suitable checkpoint. Its 16 follow-ups took 2.60 and 2.61 seconds, respectively. The two configurations ran on different workers at different times.
+
+On INT8 the same 48 follow-ups took 11.22 seconds before and 7.38 seconds after indexing. The answers were identical across that comparison as well. An additional checkpoint can displace a useful one. On a separate late edit to a Python file at 49K the prefix hit fell from 46,080 to 44,928 tokens and first text moved from 1.64 to 2.27 seconds. Over all 27 source lookups, total time increased from 188.10 to 188.86 seconds. All answers remained correct.
+
+\paragraph{Finer match intervals.}
+We changed the BF16 match interval from 64 to 32 tokens while retaining physical pages of 576 tokens. All 102 responses to the text encoding workload matched the indexed worker and were correct. With CPU reuse, 37 of the 48 follow-ups recovered 32 additional tokens apiece. Median time to first text for the 24 independent questions dropped from 98.6 to 74.1\,ms. For the 24 conversational turns the median rose from 90.0 to 94.6\,ms. The combined time for all 48 complete replies fell from 7.034 to 6.481 seconds. Without CPU reuse, the same replies took 10.305 and 10.140 seconds. The independent questions repeatedly use the same three file endings.
+
+\ifdefined\OffsetRows
+\paragraph{Varying the endings.}
+To separate the effect of a finer match from a favourable file length, we chose three new logs. We changed a late ticket sixteen times in each. We divided the possible offsets over 64 positions into sixteen intervals of four tokens, drew one offset per interval, and visited them in a fixed random order. The initial input lengths were 32,576, 48,768 and 64,960 tokens. Every edit asked for an unchanged ticket in the middle. The next two questions asked for the new ticket and an older one. We repeated the sequence on fresh workers in the order 64, 16 and 32 tokens per match interval.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{rlrrrrrrr}
+\toprule
+Step & Stage & $n$ & More & Less & $\Delta$ & First & Total & Exact \\
+\midrule
+\OffsetRows
+\bottomrule
+\end{tabular}
+\caption{Varying the end of the file across revisions. More and Less count longer and shorter hits relative to the 64-token worker. $\Delta$ sums the differences in tokens reused. First is the median wait in milliseconds for visible text. Total is the time for all complete requests in seconds.}
+\label{tab:offset}
+\end{table}
+\fi
+
+\section{Reducing the cost of reading the attention cache}
+
+The full-attention layers revisit the prompt during generation. One layer with four key and value heads of width 256 holds $2\cdot4\cdot256\cdot 2=4096$ bytes per token in BF16. At 65,536 positions this is 256\,MiB. A signed eight-bit representation with one floating-point scale per head, token and tensor holds 2,080 bytes per token, or 130\,MiB per layer. Quantization changes the values the model reads. It may affect both the proposed tokens and the target's decisions.
+
+\paragraph{Two layouts with identical quantized values.}
+The native layout places a four-byte scale immediately after each 256-byte key and value. A second layout stores a head's keys, values and two scale arrays in separate regions of the same page. This permits aligned loads, but introduces a larger address offset between key and value. Four checks of the vLLM writer, covering both physical axis orders with and without extra padding, gave identical keys, values and scales before and after a page copy. We timed reads on shuffled pages using the same random inputs, graph method and four context lengths as in Section~\ref{sec:attention}. We paired 576-token BF16 pages to create 1,152-token INT8 pages.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{r rrr rrr r}
+\toprule
+ & \multicolumn{3}{c}{32,768} & \multicolumn{3}{c}{65,536} & Saved\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Query & BF16 & Inline & Separate & BF16 & Inline & Separate & (\%)\\
+\midrule
+\ByteRows
+\bottomrule
+\end{tabular}
+\caption{Microseconds per verification attention operation in one layer. The two INT8 layouts use 32 segments with the same launch for each query width. Saved compares the sums of the three long-input medians for Inline and BF16, including the 49,187-token input omitted here for space.}
+\label{tab:bytes}
+\end{table}
+
+With four query positions the separate layout was faster. With five through nine positions the inline layout was faster at the tested widths. Four proposals require five queries. We kept inline scales and 32 segments. At five queries 64 segments saved slightly more time across the three long contexts, but took 48.0 rather than 33.1 microseconds at 1,536 tokens. Across the long contexts the selected 32-segment launch saved 30.4\% of the one-layer verification time at five queries. Only part of a decoding step consists of those reads.
+
+\paragraph{Testing the complete configuration.}
+The INT8 server gathers and expands one layer of keys and values into a contiguous BF16 workspace for prefill. Its short proposal reads keep the first and three recent pages, as well as the active queries. The recurrent checkpoints follow the wider page grid. The full-server comparison includes these changes, the different cache capacity and the changed rounding. All configurations use the same AWQ checkpoint and four draft proposals on the writing trial.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{l rrr rrr r}
+\toprule
+ & \multicolumn{3}{c}{Streaming (tokens/s)} & & & &\\
+\cmidrule(lr){2-4}
+Service & Greedy & $T=0.7$ & All & Accepted & Tokens & Stops & Time (s)\\
+\midrule
+\WriterRows
+\bottomrule
+\end{tabular}
+\caption{The same 36 engineering writing requests on three files. Accepted gives mean accepted proposals per verification. Stops counts natural completions under a 512-token cap. Time includes waiting for the first text and excludes the initial ticket questions. We do not grade the content of this writing.}
+\label{tab:writing}
+\end{table}
+
+With 33,349, 48,925 and 65,319 initial tokens, INT8 streamed 181.0, 164.2 and 153.9 tokens/s, respectively. The corresponding Split rates were 165.6, 151.7 and 136.4. INT8 streamed faster on 34 of 36 pairs, including all twelve in the largest band. Only two writing replies were identical. The wait for first text increased from a median of 153 to 229\,ms. INT8 also generated 377 more tokens. Its 10.2\% higher pooled rate translated to a 2.0\% reduction in time for this set of replies. At 33,349 initial tokens, elapsed time actually increased from 29.60 to 31.02 seconds. Both services passed the nine ticket checks.
+
+\paragraph{Capacity and switching.}
+The server reported space for 147,644 tokens with BF16 and 239,852 with INT8. The per-request limit remained 131,072 on both. Across the eight visits in Table~\ref{tab:policies}, INT8 kept a reusable prefix on all five returns. Split kept three. On the last two visits, the waits for first text fell from 33.42 and 13.71 seconds to 243 and 208\,ms. The same 27 source lookups took 187.89 seconds on Split and 190.49 on INT8 with identical answers. The extra capacity mattered when the working set exceeded the smaller pool.
+
+\paragraph{An edit with a prescribed answer.}
+We paired each of the 24 additional functions with all three Python snapshots. Each prompt contains the archive and then the function and instruction in a second user message. We used six proposals, greedy decoding and a 768-token output limit in both runs. The scorer used the same answer key for each file. The service first loaded the source under a new cache namespace. We exclude this initial lookup from edit time. The name and syntax check is the same one used in the file client. None of the suggested functions were executed.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{rl rrr rrr}
+\toprule
+Band & Service & Exact & Other & Rejected & Total (s) & Tokens/s & First (ms)\\
+\midrule
+\PrecisionCodeRows
+\bottomrule
+\end{tabular}
+\caption{Results on 24 Python edits per size and service. Exact permits removal of a single enclosing code fence. Other counts responses the filter would emit despite a mismatch. Some may be functionally equivalent. Rejected counts responses the filter would withhold. First is median time to the first streamed text. The optional filter waits for the complete response.}
+\label{tab:checked}
+\end{table}
+
+Across the three repetitions of 24 tasks, 48 Split and 46 INT8 answers matched the prescribed code after removing an enclosing fence. The two extra mismatches were at 32K and 49K. The 65K prompts gave the same exact-match count of 16 out of 24 on both services. On the 46 pairs matched by both services, completion time fell from 72.75 to 69.50 seconds. These repeated tasks provide little evidence about accuracy on new code. Name and syntax checks alone would have passed 19 mismatches on BF16 and 21 on INT8.
+
+\paragraph{Sensitivity to the prefix boundary.}
+On the same 36 writing prompts, Copy and Indexed produced 13,107 and 13,094 tokens in 91.08 and 89.30 seconds. Text changed on 11 of the 18 greedy prompts and 12 of the 18 sampled prompts. The changes were confined to the two shorter inputs. The nine separate factual lookups were all correct. Among the 72 edit tasks, the same 48 exact suggestions passed in both runs. Just one edit reply changed. It reached the length limit in both runs. The 72 requests after the initial reads took 124.16 seconds on Copy and 119.32 on Indexed. Moving a checkpoint can change the size of the next prefill and the numerical path through attention. These timings compare completed requests whose outputs may differ.
+
+On INT8 the index changed ten greedy and twelve sampled writing responses. The number of tokens decreased from 13,484 to 12,774. The pooled rate decreased from 166.0 to 162.3 tokens/s while completion time fell from 87.19 to 81.59 seconds. A higher streaming rate alone cannot identify which run finished earlier. For code edits the exact count stayed at 46, with one new success and one new error. The eight requests over three files took 81.87 seconds on Indexed8, including all initial reads. All five return visits started within 113 milliseconds.
+
+\section{Copying a shared page}\label{sec:copies}
+
+The reported number of reused tokens conceals another cost. A shared prefix can end part way through a physical page. Before appending to that page the worker may need to allocate a private destination and copy the original. A hit that ends exactly at a page boundary can proceed with a fresh page.
+
+\paragraph{A dense page viewed in another order.}
+We inspected vLLM 0.36.0's copy planner in \path{vllm/v1/worker/utils.py}. Given a source and destination block, the planner scans the non-block axes from right to left, collapsing a dense suffix of the logical shape into one contiguous run. It enumerates the remaining offsets on the host. Several layers can contribute runs to the same launch. In units of the widest common word, let $s_i$ be the length of run $i$, $R$ the run count and $D=4096$ the tile length. The launch schedules
+\[
+    R\max_i\lceil s_i/D\rceil\quad\text{programs, of which}\quad
+    \sum_{i=1}^R\lceil s_i/D\rceil
+\]
+touch the payload. Thus even a short dense view can make a fragmented view in the same launch expensive.
+
+Consider a page with axes for $H$ heads, $B$ positions and $d$ channels. If its strides in elements are $(d,Hd,1)$, its dense logical suffix has length $d$ for $H,B>1$. The planner emits $HB$ runs. Presenting the same page to the planner in position, head, channel order makes that suffix $BHd$ elements long. This step changes tensor metadata only.
+
+\paragraph{Scope of the transformation.}
+We keep axis zero fixed. For the remaining axes in order of increasing stride, each extent greater than one must have stride equal to the product of preceding extents. Induction on these axes shows that the visited offsets cover a single interval once each. The block pitch must be at least its length. We require positive strides and extents. Reordering the axes in decreasing stride order now preserves every mapped pair of source and destination bytes and excludes padding between pages. Existing vLLM checks on allocation and block IDs still apply. Other layouts retain the original plan. The worker patch affects only this process.
+
+\paragraph{Independent replay.}
+The first launch on each service supplied the shapes, pitches, element widths and copy count. We replaced the data with random bytes and used disjoint source and destination blocks. An independent implementation assigned each destination view from the corresponding source. The test compared complete buffers including guards and padding. It also compared the sets of address pairs after joining adjacent intervals. The control supplied already ordered views. Each timing covered one host call through GPU completion. The order within each pair was randomized.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{ll r rr rr}
+\toprule
+ & & & \multicolumn{2}{c}{Programs launched} & \multicolumn{2}{c}{Time (ms)}\\
+\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Cache & Layout & MiB & Original & Ordered & Original & Ordered\\
+\midrule
+\GridRows
+\bottomrule
+\end{tabular}
+\caption{Median wall times over 15 paired trials for one copy operation. Live denotes the observed geometry replayed with synthetic data. MiB counts the logical payload for one direction.}
+\label{tab:copygrid}
+\end{table}
+
+The first recorded BF16 copy contained eight recurrent and nine attention views with four block pairs. The original plan specified 82,976 runs. The revised plan specified 68. On INT8 these counts were 165,920 and 68. Both implementations agreed with the independent reference over every byte of storage for both layouts and both controls. Median elapsed time for the observed views dropped from 69.19 to 1.78\,ms on BF16 and from 137.50 to 1.80\,ms on INT8. With the views already ordered, the extra check cost 0.08 and 0.07\,ms per pair at the median. The isolated measurement includes host work. It cannot assign the relative contributions of planning and empty programs.
+
+\paragraph{Matched requests.}
+We repeated the workloads with the copy change on Split and INT8, denoting the results by Copy and Copy8. Within each precision the model, speculative decoding policy, prompt digest, decoding settings and output limit were held fixed. We grouped pairs with the same nonzero prefix hit and at most 128 new positions by whether the reused length was divisible by the physical page length. This classification uses request counters. It does not count individual copy operations.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{ll r rrr rr}
+\toprule
+ & & & \multicolumn{3}{c}{First text (ms)} & Prefill & \\
+\cmidrule(lr){4-6}
+Cache & Page & Pairs & Before & After & Saved & Saved (ms) & Faster\\
+\midrule
+\CopyRows
+\bottomrule
+\end{tabular}
+\caption{First text includes work outside the GPU. Before and After are separate medians. Saved is the median of the paired differences. Faster counts earlier first text. The runs took place at different times on the same host.}
+\label{tab:copyservice}
+\end{table}
+
+All 385 BF16 requests gave the same response text, termination reason, output token count and number of reused tokens as on Split. First text arrived earlier on all 144 short partial-page hits. Across all 385 requests the median paired saving was only 5.1\,ms. The 87 requests with no reuse were slower by a median of 12.0\,ms. The comparison across services thus also detected timing differences outside the expected benefit of the change.
+
+In the 36 writing tasks from Table~\ref{tab:writing}, Split and Copy both streamed 150.5 tokens/s. The wait for first text fell from a median of 153 to 82\,ms. The total fell from 93.08 to 91.08 seconds. For the 27 Python lookups the original, Split and Copy services took 298.68, 187.89 and 187.35 seconds, respectively. Most of the reduction on this workload preceded the change to copying.
+
+The INT8 pair also preserved all 385 replies, token counts, hit lengths and termination reasons. All 150 short partial-page hits started sooner. Median savings on this group were 135.2\,ms per request. On INT8, median first text for the 36 writing requests fell from 229 to 92\,ms. Total time fell from 91.22 to 87.19 seconds. With both services using ordered copies, Copy8 finished 3.89 seconds ahead of Copy. The difference depended on the file. On the 33,349-token log Copy8 took 30.22 seconds and Copy took 29.22. On the largest log these totals were 30.31 and 32.16 seconds. The two services used different cache precision and generated different text.
+
+\paragraph{Randomizing the planner within a worker.}
+The preceding comparison can include changes in other work running on the host. To separate these effects we added a switch to two experiment builds. A memory-mapped word selected the planner before each request. The worker counted the views, runs and bytes using the same instrumentation in both conditions. Neither the switch nor the counters are included in the client builds.
+
+We generated a new log for each size. One prompt ended 32 tokens past a multiple of 1,152. We inserted 64 padding tokens before the question to form a second prompt. When each prompt is repeated, the expected unprocessed suffix is 32 tokens in both conditions. In the first case a hit ends on a whole page in both layouts. In the second case it ends 64 tokens inside a page. We repeated the same ticket question and used greedy decoding throughout. The first request on each path at each length was excluded as warmup.
+
+For each file and length we ran twelve pairs of requests. The two possible orders occurred six times each in a random sequence. We also shuffled the order of lengths within a round. Table~\ref{tab:within} reports all the timed pairs, including the cost of instrumentation in both arms. The six prompts per precision measure timing on controlled shapes. Repetitions on these prompts provide no estimate of accuracy on new tasks.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{ll r rrr rr}
+\toprule
+ & & & \multicolumn{3}{c}{First text (ms)} & Prefill & \\
+\cmidrule(lr){4-6}
+Cache & Page & Pairs & Before & After & Saved & Saved (ms) & Faster\\
+\midrule
+\WithinRows
+\bottomrule
+\end{tabular}
+\caption{Randomized pairs in a single worker per precision. Columns follow Table~\ref{tab:copyservice}. Each row pools three lengths.}
+\label{tab:within}
+\end{table}
+
+Every paired request in this experiment reused the same number of tokens and produced the correct ticket. All 72 pairs with a partial hit gave earlier text in memory order. The worker recorded exactly 82,976 and 165,920 runs for the original BF16 and INT8 partial hits and 68 with either revised planner. For all 72 pairs ending on a full page, the worker recorded zero runs. Median paired differences on the latter group were below 0.1\,ms for prefill and below 0.3\,ms for first text. The measured effect tracks the presence of a copy.
+
+\paragraph{Controlling reuse during transcription.}
+The same distinction can change a ranking by proposal count. In the INT8 sweep one 123-token transcription streamed at 384.6 tokens/s with seven proposals versus 286.2 with four. The four-proposal request ran later, reused 192 more tokens and finished in 475\,ms compared with 546\,ms for seven. We therefore tested a fixed output at equal prefix reuse.
+
+After each worker trial we fixed the planner to memory order and supplied the transcription instruction with the same two paragraphs. We warmed both proposal counts, then measured six pairs per file with three in each order. The order was randomized within this constraint. All 36 pairs reused the same number of tokens and copied the passage exactly. Seven proposals finished sooner in every pair. Median paired savings over four proposals were 103, 118 and 133\,ms across the three sizes with BF16, and 94, 103 and 115\,ms with INT8. These trials repeatedly transcribe one passage. They do not estimate performance on new prose.
+
+\section{What appears in a terminal}\label{sec:terminal}
+
+A question typed into a client includes a few costs absent from an instrumented request. We installed the two file clients in the serving user's account, started each with an empty cache and waited for model warmup. On each server we loaded three synthetic logs in increasing order of size. The first question asked for a ticket near the end. The second used chat history to ask for a different ticket. We then cleared history and repeated the first question, changed the ticket, reloaded the document and finally undid the change. The model gave the expected ticket on all 30 requests.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{llrrrrr}
+\toprule
+Cache & Input & First (s) & Chat (ms) & Reset (ms) & Edit (s) & Undo (ms)\\
+\midrule
+\TerminalRows
+\bottomrule
+\end{tabular}
+\caption{Time to first reported token in the installed client. The first question used one fewer token than the nominal input size. Chat added 32 tokens to that first count. The first visible text arrived at the same millisecond resolution on all these short answers.}
+\label{tab:terminal}
+\end{table}
+
+The clock starts with prompt submission and includes client setup and counting the question tokens. It excludes launching the client, reading the file and typing. The first reads shared no tokens. Both clients reused 62,208 of the 65,535 input tokens on the last edit. At 32K the BF16 client reused 29,952 tokens and the INT8 client reused 28,800, a difference of one INT8 page. The extra capacity of that cache did not yield an earlier reply to this edit. Each cell in Table~\ref{tab:terminal} represents one observation.
+
+\paragraph{Three files from the command line.}
+We next ran the four-proposal BF16 client on three synthetic deployment logs. A site identifier in the first page distinguishes each log. The prompts contained 32,774, 49,158 and 65,542 tokens. A new command opened each file, asked for a ticket and exited. We changed the tickets near the ends, visited the files in the same order, then restored them and repeated the questions. We used the same nine prompts on two separately started, warmed servers. Neither server had seen the three files before the exercise.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{lrrrrrrrr}
+\toprule
+Rule & Correct & Hits & Opens & Returns & Commands & Checks & Total & Wh\\
+\midrule
+\TerminalRotationRows
+\bottomrule
+\end{tabular}
+\caption{Three-file terminal exercise in execution order. Hits counts the six returns. Opens and Returns give seconds from submission in the client to the end of the reply. Commands includes both plus interpreter startup and file handling. Total adds the checks and cooling pauses before each command. The last column estimates GPU board energy between the first and last power samples.}
+\label{tab:terminal-rotations}
+\end{table}
+
+Both runs gave all nine correct ticket numbers. The six returns took 141.02 seconds with Ends and 11.13 seconds with Tail. The difference in total command time was nearly 130 seconds. With Tail, first text on the largest file took 33.75 seconds to appear on the first visit, 2.39 seconds after the edit and 2.38 seconds after restoring the original. These are single observations for specific lookups. A full file read still dominated the opening visit. The board samples span almost all of the exercise, including cooling pauses, and exclude server startup.
+
+On a subsequent launch we repeated the terminal exercise with the During variant from Table~\ref{tab:during}. All nine tickets were correct. All six returns reused a prefix and together took 21.50 seconds. Commands plus checks took 113.10 seconds. This variant protects a wider range of edit positions. Here every edit was late and Tail was faster. We keep this separate launch outside the paired comparison in Table~\ref{tab:terminal-rotations}.
+
+\section{Measurement and limits}
+
+\paragraph{Hardware and inference.}
+All requests ran on an RTX 3060 with 12\,GiB and a host with 16\,GiB of RAM. The checkpoint was cyankiwi's Qwen3.5-4B AWQ 4-bit conversion~\cite{checkpoint}. The same vLLM 0.36.0 installation ran one request at a time with thinking disabled, GPU-resident weights and a BF16 attention cache except in the explicitly marked INT8 comparison. The two client packages add an interactive front end to the measured configurations. Focus uses Indexed and Focus8 uses Indexed8. The server had no swap allowance. GPU samples at roughly half-second intervals measure device use, including the preallocated pool. They can miss short peaks. The host also serves build jobs. Host load, prior compilations, the order of trials and clock changes can affect small differences.
+
+\paragraph{Interrupted requests.}
+In a first Indexed8 code-edit run the host CPU crossed our experimental stop threshold of $90\,^\circ$C. The control process stopped the server after three file loads and 60 edit attempts. The last sample showed $93.25\,^\circ$C on the higher CPU sensor and $76.06\,^\circ$C on the GPU. We retain the completed requests with the label \texttt{interrupted}. Of the 60 attempts, 38 matched the reference code after removal of an enclosing fence. After the host cooled, we repeated the entire edit sequence with an identical package on a new server. The first 63 texts and cache-hit lengths all matched the interrupted run. Only the uninterrupted sequence enters the paired comparisons.
+
+Two attempts at a separate rotation ended at the same CPU cutoff after six replies each. Both recorded $90.50\,^\circ$C on the higher CPU sensor. The GPU showed $72.66\,^\circ$C and $71.47\,^\circ$C respectively. All six replies and prefix lengths agreed across those attempts. The companion data retain them under \texttt{truncated} and \texttt{retry}. Neither partial sequence enters the results for switching files. The trigger identifies the sensor that crossed the threshold. It cannot isolate heat from inference and heat from other work on the machine.
+
+We later ran the installed client in a terminal under a foreground supervisor. During an initial attempt with the INT8 client we held the third input while the host was busy. The supervisor stopped the server between requests with a CPU reading of $90.00\,^\circ$C and a GPU reading of $53.09\,^\circ$C. We retained the ten complete replies as a separate partial run. We excluded them from the terminal timings. Later research runs could wait for lower host temperature before submitting a request. Such pauses do not enter the sums of request times.
+
+The first four-slot worker completed the eight visits with five return hits and eight correct answers in 82.70 seconds. It then completed the initial read and eight of the twelve edits before a pause. During that pause the CPU reached $91.75\,^{\circ}$C and the GPU read $43.12\,^{\circ}$C. We retain these observations separately and omit that worker from Table~\ref{tab:three}. All seventeen completed replies and reused prefix lengths matched those of the subsequent complete trial.
+
+We excluded a further eleven replies because the server interpreted a Boolean extension parameter as an integer, leaving the same policy active on both sides of a comparison. We checked the correction on four smaller requests. We stopped the next attempt after two replies when a separate one-second monitor caught a CPU chiplet reading of $90.50\,^\circ$C during an inter-request pause. The highest CPU reading in the combined log for that worker was $89.75\,^\circ$C. We added CPU and drive checks between GPU samples for subsequent trials.
+
+After completing the comparison in Table~\ref{tab:switch-control}, the server answered seven requests on the Python archives before a pause. The CPU reached $90.50\,^\circ$C and the GPU was at $47.34\,^\circ$C. We retain these seven replies as \texttt{unfinished}. Starting with the separate three-policy comparison, the timing harness delayed the next request if it observed any active Actions worker. It could still receive a build during a request. We recorded the higher of the available CPU sensors. The combined logs cover selected intervals and can miss short excursions.
+
+In the first three-policy comparison, the client paused before the ninth request of the last policy. We stopped that server voluntarily after the CPU reached $88.75\,^\circ$C on the combined monitor. The GPU read $47.06\,^\circ$C at this point. The two complete arms took 209.92 seconds with two paths and 81.47 with the earlier states, including 139.91 and 11.40 seconds on the six returns. All nine paired replies matched and were correct. The archive retains all 26 requests from this worker as \texttt{interleaved}. For later experiments the supervisor used lower cutoffs of $84\,^\circ$C on the CPU and $80\,^\circ$C on the GPU.
+
+A later launch stopped before the first priming request. In the next comparison of checkpoint positions we stopped after twenty replies at a CPU reading of $84.50\,^\circ$C between GPU samples. The last combined sample showed $46.44\,^\circ$C on the GPU. The held request had not been submitted. We preserve this trial as \texttt{aborted} and omit it from the spacing measurements.
+
+On a new launch with the priority lists isolated by namespace, we obtained six responses from the first control before the host became busy. The client held its seventh request. At the cutoff the combined log recorded $84.50\,^\circ$C on the CPU and $52.09\,^\circ$C on the GPU. We excluded this partial block from the comparison of checkpoint positions.
+
+For subsequent launches we made the supervisor stop our server on detection of an active build worker. It did so after three opening reads on the second set of position trials, with a final combined reading of $52.84\,^\circ$C on the GPU and $60\,^\circ$C on the CPU. These three responses are excluded from Table~\ref{tab:placement}.
+
+The same supervisor stopped the first launch of the function-opening pilot during graph capture, before any trial command. The last sample showed $50.03\,^\circ$C on the GPU and $65.25\,^\circ$C on the CPU.
+
+\paragraph{Pauses between requests.}
+Two later starts of the partial-path worker ended before the first return. One reached readiness and the other completed two opening reads. Neither enters the rotation comparison. From these attempts on, the supervisor used cutoffs of $84\,^\circ$C on the host CPU and $80\,^\circ$C on the GPU. The drive threshold remained $70\,^\circ$C. If the GPU measured at least $67\,^\circ$C between requests we also waited for a reading of $52\,^\circ$C or less. In the completed partial-path trial, the rotation and the revision series together took 213.99 seconds elapsed. Of this time, 187.40 seconds went to requests and 22.78 to cooling pauses. The balance includes other checks, setup between requests and reporting. All elapsed intervals exclude startup.
+
+\paragraph{Startup.}
+Across \TrialStarts{} recorded launches the API reported startup times ranging from \APITimeMin{} to \APITimeMax{} seconds and generation warmup from \WarmTimeMin{} to \WarmTimeMax{} seconds. These runs followed different workloads on a shared host. The request timings assume the server has already completed both steps.
+
+\paragraph{Verification.}
+The Sprint scorer estimates the full output vocabulary and recomputes the leading 64 scores from the original weights~\cite{scoring}. All proposals were subject to block verification against that scorer. It is approximate. Neither a fully verified proposal nor a matching answer on a small test establishes equivalence to unmodified Qwen. A short audit from Note 5, repeated with two seeds, gave 37 correct answers in 60 attempts on the original service, Copy and Copy8. The pass and fail sets matched. Compared with the original, five replies changed on Copy and two on Copy8. The audit uses only 30 distinct questions.
+
+\paragraph{Timing.}
+We started with an already loaded server and two untimed priming requests. We measured the loopback HTTP request through completion, excluding file input, fixture construction, counter queries and model startup. When the client first counted the changing question, we added the elapsed time for this call to both first-visible-text and end-to-end time. Server prefill comes from a separate counter. First visible text can follow the first generated token. Let $C_{ij}$ be the cumulative token count and $t_{ij}$ the arrival time in seconds at chunk $j$ of request $i$, with $m_i$ the last chunk. Pooled streaming speed is
+\[
+  v = \frac{\sum_i(C_{i m_i}-C_{i1})}{\sum_i(t_{i m_i}-t_{i1})}.
+\]
+A group of several tokens can arrive together. This rate excludes the first group, all time until it arrives, and any time after the last token. The end-to-end totals include those costs. No requests overlap.
+
+\paragraph{Scope.}
+The runs are exploratory, on one hardware and model combination. We chose settings using the first three lengths and the sequence of edits. A single measurement at a particular position is evidence of what happened at that position. We do not infer a population mean from the ratios of individual waits. The writing comparison uses new prompts but the same generator for background logs. We did not evaluate the usefulness of open-ended answers or execute model output. Text checks require a natural stop and equality after trimming surrounding whitespace. The short audit also accepts equivalent parsed JSON in its structured cases. A semantically equivalent implementation can fail that test.
+
+\paragraph{Reproduction.}
+The companion directory \texttt{midrange/} contains the source layouts, deterministic tasks, attention and cache changes, request traces, telemetry and offline explorer. The replay reconstructs the prompts, checks the timing and token counts against the server counters, and builds the tables. The client can reread a document from disk with \texttt{:reload}. It clears previous turns if the contents have changed so that the new question cannot see a stale answer in the conversation.
+
+\paragraph{Acknowledgment.}
+Codex assisted with implementation, experiments, analysis and writing.
+
+\begin{thebibliography}{9}
+\raggedright
+\bibitem{power}
+NVIDIA. \emph{NVIDIA System Management Interface}, GPU Power Readings. \url{https://docs.nvidia.com/deploy/nvidia-smi/index.html}.
+\bibitem{previous}
+ch55secake. \emph{When can the second question skip the file?} Local Inference Notes, no.~5, 2026.
+\bibitem{marconi}
+Rui Pan et al. \emph{Marconi: Prefix Caching for the Era of Hybrid LLMs}. \href{https://arxiv.org/abs/2411.19379}{arXiv:2411.19379}, 2024.
+\bibitem{histate}
+Zaifeng Pan et al. \emph{HiState: Hierarchical Prefix Cache Management for Hybrid LLM Serving in Agentic Workloads}. \href{https://arxiv.org/abs/2610.41508}{arXiv:2610.41508}, 2026.
+\bibitem{windowed}
+Alagappan Valliappan. \emph{Windowed-MTP: Removing the Full-Context Draft-KV Tax at Million-Token Context}. \href{https://arxiv.org/abs/2607.21535}{arXiv:2607.21535}, 2026.
+\bibitem{streaming}
+Guangxuan Xiao et al. \emph{Efficient Streaming Language Models with Attention Sinks}. \href{https://arxiv.org/abs/2309.17453}{arXiv:2309.17453}, 2023.
+\bibitem{checkpoint}
+cyankiwi. \href{https://huggingface.co/cyankiwi/Qwen3.5-4B-AWQ-4bit}{\emph{Qwen3.5-4B-AWQ-4bit}}. Hugging Face model repository, 2026.
+\bibitem{opening}
+ch55secake. \emph{Where should a Python completion start?} Local Inference Notes, no.~7, 2026.
+\bibitem{scoring}
+ch55secake. \emph{Two costs of vocabulary scoring in speculative decoding}. Local Inference Notes, no.~4, 2026.
+\bibitem{copying}
+ch55secake. \emph{Copying or predicting the next block in a code edit}. Local Inference Notes, no.~3, 2026.
+\bibitem{vllm}
+vLLM contributors. \href{https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/config/cache.py}{\emph{Cache configuration}} and \href{https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/v1/core/single_type_kv_cache_manager.py}{\emph{Mamba cache manager}}, version 0.36.0.
+\end{thebibliography}
+\end{document}

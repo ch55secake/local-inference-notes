@@ -1,0 +1,458 @@
+{
+  "reference": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 4.32 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 9.70 s, 10-second average 2.2%.",
+    "API startup 50.15 s, generation warmup 0.95 s."
+  ],
+  "dense": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 4.70 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 27.48 s, 10-second average 17.3%.",
+    "API startup 96.52 s, generation warmup 1.03 s."
+  ],
+  "draft": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 4.47 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 18.97 s, 10-second average 4.0%.",
+    "API startup 75.05 s, generation warmup 1.03 s."
+  ],
+  "tail": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 4.27 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 26.54 s, 10-second average 29.2%.",
+    "API startup 84.72 s, generation warmup 6.67 s."
+  ],
+  "full": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 4.38 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 16.94 s, 10-second average 29.1%.",
+    "API startup 66.34 s, generation warmup 1.07 s."
+  ],
+  "split": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.85 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 18.36 s, 10-second average 6.2%.",
+    "API startup 67.32 s, generation warmup 0.91 s."
+  ],
+  "seven": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 4.08 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 9.40 s, 10-second average 3.0%.",
+    "API startup 55.78 s, generation warmup 0.88 s."
+  ],
+  "retained": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.71 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 3.67 s, 10-second average 1.6%.",
+    "API startup 38.22 s, generation warmup 0.87 s."
+  ],
+  "aligned": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.98 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 14.97 s, 10-second average 28.1%.",
+    "API startup 53.66 s, generation warmup 3.66 s."
+  ],
+  "reference-validation": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.93 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 10.28 s, 10-second average 1.6%.",
+    "API startup 52.26 s, generation warmup 0.94 s."
+  ],
+  "packed": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 4.44 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 23.35 s, 10-second average 6.9%.",
+    "API startup 98.89 s, generation warmup 1.10 s."
+  ],
+  "recent": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 4.63 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 28.13 s, 10-second average 35.1%.",
+    "API startup 113.63 s, generation warmup 1.15 s."
+  ],
+  "fallback": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 4.08 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 6.48 s, 10-second average 1.3%.",
+    "API startup 52.26 s, generation warmup 1.02 s."
+  ],
+  "memo": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 4.54 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 23.83 s, 10-second average 27.2%.",
+    "API startup 107.34 s, generation warmup 1.04 s."
+  ],
+  "followup": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.87 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 11.60 s, 10-second average 1.6%.",
+    "API startup 52.25 s, generation warmup 0.87 s."
+  ],
+  "int8": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 4.32 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 20.02 s, 10-second average 12.8%.",
+    "API startup 76.80 s, generation warmup 1.07 s."
+  ],
+  "copies": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 4.90 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 29.25 s, 10-second average 13.3%.",
+    "API startup 82.78 s, generation warmup 1.04 s."
+  ],
+  "copies8": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 4.46 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 20.31 s, 10-second average 12.7%.",
+    "API startup 72.95 s, generation warmup 1.09 s."
+  ],
+  "within": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 4.27 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 4.51 s, 10-second average 2.1%.",
+    "API startup 49.45 s, generation warmup 1.04 s."
+  ],
+  "within8": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 4.10 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 23.13 s, 10-second average 3.6%.",
+    "API startup 68.76 s, generation warmup 0.96 s."
+  ],
+  "edge": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.76 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 7.36 s, 10-second average 1.6%.",
+    "API startup 48.75 s, generation warmup 0.92 s."
+  ],
+  "edge8": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 4.48 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 22.41 s, 10-second average 5.0%.",
+    "API startup 78.57 s, generation warmup 1.04 s."
+  ],
+  "edge8-retest": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 4.50 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 28.22 s, 10-second average 12.3%.",
+    "API startup 116.55 s, generation warmup 1.29 s."
+  ],
+  "history-interrupted": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 4.03 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 4.04 s, 10-second average 0.6%.",
+    "API startup 47.34 s, generation warmup 0.90 s."
+  ],
+  "resident": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.98 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 12.52 s, 10-second average 17.1%.",
+    "API startup 53.66 s, generation warmup 1.06 s."
+  ],
+  "history-retry": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 4.08 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 29.62 s, 10-second average 20.9%.",
+    "API startup 79.25 s, generation warmup 1.93 s."
+  ],
+  "trio-held": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 4.45 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 22.00 s, 10-second average 44.2%.",
+    "API startup 69.45 s, generation warmup 7.18 s."
+  ],
+  "trio": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 4.32 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 7.23 s, 10-second average 6.3%.",
+    "API startup 51.90 s, generation warmup 1.04 s."
+  ],
+  "trio-verify": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.84 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 12.94 s, 10-second average 2.2%.",
+    "API startup 56.11 s, generation warmup 0.88 s."
+  ],
+  "anchors": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.64 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 3.02 s, 10-second average 1.3%.",
+    "API startup 36.82 s, generation warmup 0.88 s."
+  ],
+  "spread-unprimed": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.66 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 4.90 s, 10-second average 2.5%.",
+    "API startup 37.87 s, generation warmup 1.03 s."
+  ],
+  "spread-old": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.65 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 1.59 s, 10-second average 0.6%.",
+    "API startup 36.47 s, generation warmup 0.88 s."
+  ],
+  "history-unprimed": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.72 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 4.85 s, 10-second average 2.5%.",
+    "API startup 38.58 s, generation warmup 0.92 s."
+  ],
+  "history-opening": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.72 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 1.31 s, 10-second average 0.4%.",
+    "API startup 37.87 s, generation warmup 0.87 s."
+  ],
+  "history": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.73 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 4.21 s, 10-second average 1.2%.",
+    "API startup 41.02 s, generation warmup 0.87 s."
+  ],
+  "anchors-reverse": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.65 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 2.89 s, 10-second average 1.1%.",
+    "API startup 36.82 s, generation warmup 0.88 s."
+  ],
+  "spread-cut": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.64 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 3.00 s, 10-second average 1.3%.",
+    "API startup 36.82 s, generation warmup 0.87 s."
+  ],
+  "projects": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.64 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 4.63 s, 10-second average 3.3%.",
+    "API startup 36.47 s, generation warmup 0.87 s."
+  ],
+  "projects-ends": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.64 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 2.88 s, 10-second average 1.4%.",
+    "API startup 36.47 s, generation warmup 0.87 s."
+  ],
+  "spread0": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.66 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 3.19 s, 10-second average 1.8%.",
+    "API startup 36.48 s, generation warmup 0.87 s."
+  ],
+  "spread1-build": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.66 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 2.91 s, 10-second average 1.4%.",
+    "API startup 36.46 s, generation warmup 0.87 s."
+  ],
+  "spread1": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.66 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 3.61 s, 10-second average 1.8%.",
+    "API startup 36.47 s, generation warmup 0.87 s."
+  ],
+  "spread2": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.66 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 4.48 s, 10-second average 2.7%.",
+    "API startup 36.46 s, generation warmup 0.87 s."
+  ],
+  "during0": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.65 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 6.26 s, 10-second average 4.8%.",
+    "API startup 36.47 s, generation warmup 0.88 s."
+  ],
+  "during1": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.65 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 4.38 s, 10-second average 3.1%.",
+    "API startup 36.48 s, generation warmup 0.87 s."
+  ],
+  "grain": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.73 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 3.05 s, 10-second average 1.4%.",
+    "API startup 38.22 s, generation warmup 0.87 s."
+  ],
+  "replay": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.68 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 0.05 s, 10-second average 0.0%.",
+    "API startup 46.64 s, generation warmup 1.59 s."
+  ],
+  "span": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.73 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 4.82 s, 10-second average 2.6%.",
+    "API startup 38.22 s, generation warmup 0.87 s."
+  ],
+  "backoff": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.73 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 3.01 s, 10-second average 1.1%.",
+    "API startup 38.23 s, generation warmup 0.88 s."
+  ],
+  "focus-edit": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.73 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 6.47 s, 10-second average 4.4%.",
+    "API startup 38.22 s, generation warmup 0.88 s."
+  ],
+  "projects-during": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.66 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 1.49 s, 10-second average 0.5%.",
+    "API startup 36.82 s, generation warmup 0.88 s."
+  ],
+  "session0-neural": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.74 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 2.56 s, 10-second average 1.0%.",
+    "API startup 37.87 s, generation warmup 0.87 s."
+  ],
+  "session0-source": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.73 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 5.00 s, 10-second average 2.6%.",
+    "API startup 37.87 s, generation warmup 0.87 s."
+  ],
+  "session1-source": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.73 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 4.61 s, 10-second average 2.4%.",
+    "API startup 37.88 s, generation warmup 0.87 s."
+  ],
+  "session1-neural": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.73 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 2.92 s, 10-second average 1.2%.",
+    "API startup 38.22 s, generation warmup 0.87 s."
+  ],
+  "begin-pilot": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.74 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 4.28 s, 10-second average 2.5%.",
+    "API startup 38.22 s, generation warmup 0.88 s."
+  ],
+  "begin-fresh": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.72 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 4.70 s, 10-second average 2.6%.",
+    "API startup 38.23 s, generation warmup 0.87 s."
+  ],
+  "name-fresh": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.73 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 1.49 s, 10-second average 0.5%.",
+    "API startup 37.87 s, generation warmup 0.87 s."
+  ],
+  "focus-name": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.74 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 3.22 s, 10-second average 1.5%.",
+    "API startup 38.22 s, generation warmup 0.88 s."
+  ],
+  "turns": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.74 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 7.72 s, 10-second average 6.5%.",
+    "API startup 38.57 s, generation warmup 0.88 s."
+  ],
+  "dialogue-build": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.74 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 2.32 s, 10-second average 0.9%.",
+    "API startup 38.22 s, generation warmup 0.88 s."
+  ],
+  "dialogue-build2": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.89 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 5.38 s, 10-second average 3.3%.",
+    "API startup 39.97 s, generation warmup 0.87 s."
+  ],
+  "dialogue": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.80 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 14.20 s, 10-second average 7.8%.",
+    "API startup 57.87 s, generation warmup 0.88 s."
+  ],
+  "roots": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 3.96 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 8.78 s, 10-second average 11.7%.",
+    "API startup 52.60 s, generation warmup 0.88 s."
+  ],
+  "focus-pair": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 4.13 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 3.74 s, 10-second average 2.0%.",
+    "API startup 46.66 s, generation warmup 0.99 s."
+  ],
+  "pair-reverse": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 4.42 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 13.54 s, 10-second average 7.5%.",
+    "API startup 58.73 s, generation warmup 0.98 s."
+  ],
+  "long-pair0": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 4.08 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 7.61 s, 10-second average 5.0%.",
+    "API startup 38.93 s, generation warmup 0.87 s."
+  ],
+  "long-pair1": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 4.15 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 5.69 s, 10-second average 3.0%.",
+    "API startup 43.13 s, generation warmup 0.97 s."
+  ],
+  "pair-large1-build": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 4.19 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 6.49 s, 10-second average 1.8%.",
+    "API startup 47.69 s, generation warmup 0.88 s."
+  ],
+  "pair-large1": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 4.23 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 2.23 s, 10-second average 1.8%.",
+    "API startup 41.73 s, generation warmup 0.97 s."
+  ],
+  "pair-large0": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 4.16 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 4.70 s, 10-second average 2.3%.",
+    "API startup 38.93 s, generation warmup 0.96 s."
+  ],
+  "protect": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 4.17 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 9.46 s, 10-second average 8.8%.",
+    "API startup 49.09 s, generation warmup 0.88 s."
+  ],
+  "pair-confirm0": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 4.22 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 13.48 s, 10-second average 2.6%.",
+    "API startup 54.37 s, generation warmup 0.96 s."
+  ],
+  "pair-confirm1": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 4.19 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 9.66 s, 10-second average 3.4%.",
+    "API startup 49.10 s, generation warmup 0.96 s."
+  ],
+  "name-cache": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 4.19 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 7.37 s, 10-second average 3.8%.",
+    "API startup 43.13 s, generation warmup 0.96 s."
+  ],
+  "span13": [
+    "Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.",
+    "Host RAM 4.23 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).",
+    "Server scope I/O stalls since launch 3.54 s, 10-second average 1.8%.",
+    "API startup 45.24 s, generation warmup 0.93 s."
+  ]
+}

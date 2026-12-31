@@ -1,0 +1,178 @@
+"""New instructions for checking function openings, frozen before the first pilot."""
+
+import edit_cases
+
+CASES = (
+    (
+        "backoff",
+        "choose",
+        "Reset the window on advances above 14 instead of above 8.",
+        "advance > 8",
+        "advance > 14",
+    ),
+    (
+        "board",
+        "samples",
+        "Raise the maximum allowed power reading to 325 watts.",
+        "watts <= 250",
+        "watts <= 325",
+    ),
+    (
+        "cache_layout",
+        "unpack",
+        "Replace the error message for unexpected storage with Unsupported cache storage.",
+        "Unexpected storage for Qwen per-token INT8 cache",
+        "Unsupported cache storage",
+    ),
+    (
+        "check_client",
+        "edit",
+        "Change the success printout to Function matched.",
+        "The complete edited function matched.",
+        "Function matched.",
+    ),
+    (
+        "choice",
+        "edits",
+        "Double the output limit for the initial load from 24 to 48.",
+        "751, 24, 0",
+        "751, 48, 0",
+    ),
+    (
+        "copy_toggle",
+        "control",
+        "Use ValueError instead of RuntimeError for the private control check.",
+        'RuntimeError("Expected a private copy-test control")',
+        'ValueError("Expected a private copy-test control")',
+    ),
+    (
+        "elapsed",
+        "read_checks",
+        "Return a tuple of the checks after warmup using tuple().",
+        "return checks[2:]",
+        "return tuple(checks[2:])",
+    ),
+    (
+        "end_trial",
+        "design",
+        "Use 24 extra tokens instead of 12 for the active case.",
+        "12 if active else 48",
+        "24 if active else 48",
+    ),
+    (
+        "followup",
+        "eligible",
+        "Increase the minimum permitted sequence length to 24576 tokens.",
+        "16384 <= m.max_seq_len",
+        "24576 <= m.max_seq_len",
+    ),
+    (
+        "fragments",
+        "names",
+        "Replace the invalid identifier error text with Expected two identifiers.",
+        "Both names must be Python identifiers.",
+        "Expected two identifiers.",
+    ),
+    (
+        "input_trial",
+        "schedule",
+        "Classify the first six questions after the load as single instead of the first eight.",
+        'if i <= 8 else "chat"',
+        'if i <= 6 else "chat"',
+    ),
+    (
+        "offset_trial",
+        "fit",
+        "Increase the exclusive upper bound for padding from 128 to 160.",
+        "padding < 128",
+        "padding < 160",
+    ),
+    (
+        "output_trial",
+        "plan",
+        "Use seed 909 for the load request.",
+        "answer, 751",
+        "answer, 909",
+    ),
+    (
+        "page_copy",
+        "order",
+        "Require at least four dimensions instead of three.",
+        "len(shape) < 3",
+        "len(shape) < 4",
+    ),
+    (
+        "pages",
+        "recent",
+        "Permit up to 14 query positions instead of nine.",
+        "q <= 9",
+        "q <= 14",
+    ),
+    (
+        "paired",
+        "resample",
+        "Give the keyword-only percentage parameter a default of True.",
+        "percentage=False",
+        "percentage=True",
+    ),
+    (
+        "project_trial",
+        "schedule",
+        "Reverse the default policies so one comes first.",
+        'policies=("two", "one")',
+        'policies=("one", "two")',
+    ),
+    (
+        "recall",
+        "archive",
+        "Replace the positions- prefix of the random seed with records-.",
+        "positions-{trial}",
+        "records-{trial}",
+    ),
+    (
+        "recent",
+        "promote",
+        "Use the error text Free block count changed when refreshing the previous file.",
+        "Refreshing the previous file changed free blocks",
+        "Free block count changed",
+    ),
+    (
+        "refresh",
+        "refresh",
+        "Raise AssertionError when the reference count changes, keeping the message.",
+        'RuntimeError("Cache reference count changed during refresh")',
+        'AssertionError("Cache reference count changed during refresh")',
+    ),
+    (
+        "shift_trial",
+        "schedule",
+        "Replace the last query label harbour with cedar.",
+        '"harbour"',
+        '"cedar"',
+    ),
+    (
+        "source_trials",
+        "cases",
+        "Change only the label restore to undo.",
+        '"restore"',
+        '"undo"',
+    ),
+    (
+        "target",
+        "function_only",
+        "Use the message Incomplete function. when the finish reason is not stop.",
+        "The suggestion was incomplete.",
+        "Incomplete function.",
+    ),
+    (
+        "within",
+        "design",
+        "Pass size + 1 instead of size in the sum used to seed the random generator. Append + 1 to the existing expression.",
+        "TRIAL + size",
+        "TRIAL + size + 1",
+    ),
+)
+
+
+def cases():
+    return list(edit_cases.cases(CASES))

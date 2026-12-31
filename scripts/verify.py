@@ -13,6 +13,8 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 from zipfile import ZipFile
 
+from export_kit import overview
+
 ROOT = Path(__file__).resolve().parents[1]
 SKIP = {".git", ".venv", "__pycache__", ".ruff_cache", ".pytest_cache"}
 BLOCKED = {
@@ -433,6 +435,237 @@ def build_checks(tmp):
         )
         assert z.testzip() is None
     print("Long-context timings, paired trials and client match.", flush=True)
+    run("-m", "unittest", "test_midrange", folder=ROOT / "midrange")
+    focus = tmp / "midrange"
+    print(run("midrange/results.py", "--out", focus).strip(), flush=True)
+    if {p.name for p in focus.glob("*.csv")} != {
+        p.name for p in (ROOT / "midrange").glob("*.csv")
+    }:
+        raise ValueError("The midrange summary inventory changed")
+    for summary in focus.glob("*.csv"):
+        same(summary, ROOT / "midrange" / summary.name)
+    run("midrange/view.py", "--out", focus / "explorer.html")
+    same(focus / "explorer.html", ROOT / "midrange/explorer.html")
+    archive, repeated = focus / "focus.zip", focus / "again.zip"
+    print(run("scripts/export_long.py", archive, "--focus").strip(), flush=True)
+    run("scripts/export_long.py", repeated, "--focus")
+    same(archive, repeated)
+    with ZipFile(archive) as z:
+        assert b"--max-model-len 131072" in z.read("focus/serve.sh")
+        assert b"--prefix-cache-retention-interval None" in z.read(
+            "focus/swift/launch.sh"
+        )
+        assert (
+            z.read("focus/temperatures.py")
+            == (ROOT / "midrange/temperatures.py").read_bytes()
+        )
+        assert b":reload" in z.read("focus/ask9.py")
+        assert b"dt = time.perf_counter() - entered" in z.read("focus/ask9.py")
+        assert b"elapsed = time.perf_counter() - entered" in z.read("focus/ask9.py")
+        assert b"--bare-function" in z.read("focus/ask9.py")
+        assert b"--no-text-cache" in z.read("focus/ask9.py")
+        assert b'["rake_cache_text"] = True' in z.read("focus/ask9.py")
+        assert b'prompt, "separate"' in z.read("focus/ask9.py")
+        assert z.read("focus/target.py") == (ROOT / "midrange/target.py").read_bytes()
+        assert (
+            z.read("focus/try_file.py") == (ROOT / "midrange/try_file.py").read_bytes()
+        )
+        for band in (32768, 49152, 65536):
+            assert f"focus/samples/{band}.json" in z.namelist()
+        for name in (
+            "recent",
+            "staged",
+            "refresh",
+            "midpoint",
+            "pages",
+            "wide",
+            "text_blocks",
+            "followup",
+            "page_copy",
+            "file_end",
+        ):
+            assert (
+                z.read(f"focus/swift/rake_swift/{name}.py")
+                == (ROOT / f"midrange/{name}.py").read_bytes()
+            )
+        assert "focus/swift/rake_swift/admission.py" not in z.namelist()
+        assert all(not key.endswith("copy_toggle.py") for key in z.namelist())
+        assert z.testzip() is None
+    archive, repeated = focus / "focus8.zip", focus / "again8.zip"
+    print(run("scripts/export_long.py", archive, "--focus8").strip(), flush=True)
+    run("scripts/export_long.py", repeated, "--focus8")
+    same(archive, repeated)
+    with ZipFile(archive) as z:
+        assert b"--max-model-len 131072" in z.read("focus8/serve.sh")
+        assert b"int8_per_token_head" in z.read("focus8/swift/launch.sh")
+        assert (
+            z.read("focus8/swift/rake_swift/page_copy.py")
+            == (ROOT / "midrange/page_copy.py").read_bytes()
+        )
+        assert (
+            z.read("focus8/temperatures.py")
+            == (ROOT / "midrange/temperatures.py").read_bytes()
+        )
+        assert b":reload" in z.read("focus8/ask9.py")
+        assert b"dt = time.perf_counter() - entered" in z.read("focus8/ask9.py")
+        assert b"elapsed = time.perf_counter() - entered" in z.read("focus8/ask9.py")
+        assert (
+            z.read("focus8/try_file.py") == (ROOT / "midrange/try_file.py").read_bytes()
+        )
+        for band in (32768, 49152, 65536):
+            assert f"focus8/samples/{band}.json" in z.namelist()
+        assert all(not key.endswith("copy_toggle.py") for key in z.namelist())
+        assert b"~/qwen35/focus8" in z.read("focus8/README.md")
+        assert b"The attention cache is INT8" in z.read("focus8/README.md")
+        assert z.read("focus8/swift/rake_swift/file_end.py") == (
+            ROOT / "midrange/file_end.py"
+        ).read_bytes().replace(b"576", b"1152")
+        assert b"The attention cache is BF16" not in z.read("focus8/README.md")
+        assert (
+            z.read("focus8/swift/rake_swift/mixed.py")
+            == (ROOT / "midrange/byte_attention.py").read_bytes()
+        )
+        assert z.testzip() is None
+    archive, repeated = focus / "projects.zip", focus / "projects-again.zip"
+    print(run("scripts/export_long.py", archive, "--projects").strip(), flush=True)
+    run("scripts/export_long.py", repeated, "--projects")
+    same(archive, repeated)
+    with ZipFile(archive) as z:
+        assert b'"num_speculative_tokens":4' in z.read("projects/swift/launch.sh")
+        assert b"rake_anchors" in z.read("projects/ask9.py")
+        assert b"CPU_LIMIT = 84" in z.read("projects/temperatures.py")
+        assert b"RAKE_YIELD_TO_BUILD" in z.read("projects/temperatures.py")
+        assert b"0.93" in z.read("projects/swift/launch.sh")
+        for module in ("anchors", "placement", "scope"):
+            assert (
+                z.read(f"projects/swift/rake_swift/{module}.py")
+                == (ROOT / f"midrange/{module}.py").read_bytes()
+            )
+        assert (
+            z.read("projects/try_projects.py")
+            == (ROOT / "midrange/try_projects.py").read_bytes()
+        )
+        assert z.testzip() is None
+    archive, repeated = (
+        focus / "projects-during.zip",
+        focus / "projects-during-again.zip",
+    )
+    print(
+        run("scripts/export_long.py", archive, "--projects-during").strip(), flush=True
+    )
+    run("scripts/export_long.py", repeated, "--projects-during")
+    same(archive, repeated)
+    with ZipFile(archive) as z:
+        base = "projects-during/"
+        assert b'"during"' in z.read(base + "ask9.py")
+        assert b'"during"' in z.read(base + "try_projects.py")
+        assert b"--checkpoints during" in z.read(base + "README.md")
+        assert b"~/qwen35/projects-during" in z.read(base + "README.md")
+        assert (
+            z.read(base + "swift/rake_swift/active_states.py")
+            == (ROOT / "midrange/active_states.py").read_bytes()
+        )
+        assert z.testzip() is None
+    archive, repeated = focus / "focus-edit.zip", focus / "edit-again.zip"
+    print(run("scripts/export_long.py", archive, "--focus-edit").strip(), flush=True)
+    run("scripts/export_long.py", repeated, "--focus-edit")
+    same(archive, repeated)
+    with ZipFile(archive) as z:
+        base = "focus-edit/"
+        assert b"--source-drafts" in z.read(base + "ask9.py")
+        assert b'body["cache_salt"]' in z.read(base + "ask9.py")
+        assert b"RAKE_YIELD_TO_BUILD" in z.read(base + "temperatures.py")
+        assert b"~/qwen35/focus-edit" in z.read(base + "README.md")
+        assert (
+            z.read(base + "try_edit.py") == (ROOT / "midrange/try_edit.py").read_bytes()
+        )
+        assert (
+            z.read(base + "swift/rake_swift/backoff.py")
+            == (ROOT / "midrange/backoff.py").read_bytes()
+        )
+        assert b"active.neural += 1" in z.read(
+            base + "swift/rake_swift/source_proposals.py"
+        )
+        assert len(json.loads(z.read(base + "samples/changes.json"))) == 12
+        for n in (32768, 49152, 65536):
+            assert z.read(f"{base}samples/project-{n}.txt").startswith(
+                b"Python source snapshot "
+            )
+        assert z.testzip() is None
+    archive, repeated = focus / "focus-pair.zip", focus / "pair-again.zip"
+    print(run("scripts/export_long.py", archive, "--focus-pair").strip(), flush=True)
+    run("scripts/export_long.py", repeated, "--focus-pair")
+    same(archive, repeated)
+    with ZipFile(archive) as z:
+        base = "focus-pair/"
+        digest = hashlib.sha256(z.read(base + "SHA256SUMS")).hexdigest()
+        assert (
+            digest == "7f3299b62cf1dd80274b986cd9d67a8d6d845a6cf3adc5772079e88dc9013fc9"
+        )
+        assert (
+            z.read(base + "README.md") == (ROOT / "midrange/TWO-CHATS.md").read_bytes()
+        )
+        assert b"--keep-file" in z.read(base + "ask9.py")
+        assert b'data["active_files"]=True' in z.read(base + "serve.sh")
+        for part in ("active_files.py", "protect_file.py"):
+            assert (
+                z.read(base + "swift/rake_swift/" + part)
+                == (ROOT / "midrange" / part).read_bytes()
+            )
+        assert z.testzip() is None
+    archive, repeated = focus / "focus-name.zip", focus / "name-again.zip"
+    print(run("scripts/export_long.py", archive, "--focus-name").strip(), flush=True)
+    run("scripts/export_long.py", repeated, "--focus-name")
+    same(archive, repeated)
+    with ZipFile(archive) as z:
+        base = "focus-name/"
+        digest = hashlib.sha256(z.read(base + "SHA256SUMS")).hexdigest()
+        assert (
+            digest == "b0dad240e8b1fdc9bfac0a8c927569ff1c6b229df3d4e92ad9e0e9f80c926707"
+        )
+        assert (
+            z.read(base + "README.md") == (ROOT / "midrange/START-NAME.md").read_bytes()
+        )
+        assert b"--begin-function" in z.read(base + "ask_name.py")
+        assert b"--begin-function" not in z.read(base + "ask9.py")
+        assert (
+            z.read(base + "swift/rake_swift/name_prefill.py")
+            == (ROOT / "midrange/name_prefill.py").read_bytes()
+        )
+        assert z.testzip() is None
+    guide = overview(ROOT, "1234567890abcdef")
+    assert "1234567890</span>" in guide and "{{" not in guide
+    payload = json.loads(guide.split("const measures=", 1)[1].splitlines()[0])
+    assert payload["files"]["focus"]["65536"][3] == ["Late edit", 2255, 65535, 62208]
+    assert payload["files"]["focus8"]["32768"][1][-3] == 104
+    assert set(payload) == {
+        "files",
+        "project",
+        "edit",
+        "chat",
+        "name",
+        "file49",
+        "file65",
+        "mixed",
+        "bothLarge",
+    }
+    assert payload["mixed"] == [[97.122, 192.765], [97.167, 194.841]]
+    assert [[round(t, 3) for t in clock] for clock in payload["bothLarge"]] == [
+        [529.959, 792.313],
+        [205.926, 388.091],
+    ]
+    for k in ("file49", "file65", "bothLarge"):
+        for regime in range(2):
+            assert 0 < payload[k][1][regime] < payload[k][0][regime]
+        assert all(a < b for a, b in payload[k])
+    assert payload["chat"]["pairs"] == 24
+    assert payload["name"]["begun_exact"] == 43
+    assert payload["project"][1][0] < payload["project"][0][0]
+    assert payload["edit"][1][0] < payload["edit"][0][0]
+    print(
+        "Midrange measurements, viewer, kit overview and file clients match.",
+        flush=True,
+    )
     run("lookup/transfer.py")
     run("explorer/blocks.py")
     run("lookup/simulations.py", "--out", tmp)
@@ -462,6 +695,8 @@ def build_checks(tmp):
         ("copying", "03-source-proposals"),
         ("projections", "04-scoring-costs"),
         ("windows", "05-long-context"),
+        ("revisions", "06-changing-files"),
+        ("starts", "07-python-completions"),
     ]:
         tex = script + ".tex"
         run(f"paper/{script}.py", "--out", tmp / tex)

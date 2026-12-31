@@ -1,0 +1,4 @@
+Qwen3.5-4B on sprint4. Context 131,072 tokens including replies. Prefix caching on.
+Host RAM 4.48 GiB including file cache, soft limit 8 GiB, swap disabled (0.0 MiB used).
+Server scope I/O stalls since launch 11.66 s, 10-second average 9.7%.
+API startup 57.86 s, generation warmup 1.00 s.

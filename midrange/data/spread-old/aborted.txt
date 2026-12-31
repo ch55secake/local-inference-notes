@@ -1,0 +1,2 @@
+shift-0-spread-3 hold 2026-12-31T05:59:20
+2026-12-31T05:59:43 CPU at 84.5°C reached the 84°C test cutoff

@@ -1,0 +1,4 @@
+size,tokens,cases,same_ids,first_whole_ms,first_cached_ms,later_whole_ms,later_cached_ms,hits,misses
+32768,32948,9,9,74.088,42.569,45.448,2.815,107,5
+49152,48713,9,9,71.126,64.843,76.029,3.296,155,5
+65536,64682,9,9,124.132,103.55,112.407,4.055,203,5

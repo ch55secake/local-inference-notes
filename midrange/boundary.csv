@@ -1,0 +1,10 @@
+profile,suite,size,layout,cases,min_input,max_input,name,exact,without_fence,emitted,capped,seconds,generation_s,first_ms,stream_tps
+aligned,follow,65536,separate,18,64828,65058,17,0,9,17,1,34.671,25.834,495.79,196.253
+aligned,pilot,65536,both,6,64918,65158,6,0,5,6,0,10.588,7.429,503.17,224.989
+aligned,pilot,65536,marked,6,64914,65154,6,0,5,6,0,43.883,7.343,549.49,224.611
+aligned,pilot,65536,separate,6,64884,65124,6,0,4,6,0,10.453,7.421,473.24,224.422
+aligned,pilot,65536,solo,6,245,485,6,4,4,6,0,5.455,4.684,117.51,350.216
+aligned,second,32768,plain,24,33063,33639,13,0,5,12,0,52.688,31.128,309.01,204.637
+aligned,second,32768,separate,24,33067,33643,23,1,15,23,0,36.034,28.17,309.35,234.804
+aligned,second,65536,plain,24,64797,65373,7,0,4,6,2,50.984,37.827,518.08,156.707
+aligned,second,65536,separate,24,64801,65377,22,0,16,22,0,79.753,33.303,523.12,198.731

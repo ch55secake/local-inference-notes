@@ -1,0 +1,3 @@
+profile,api_s,warmup_s,samples,max_gap_s,peak_gpu,peak_cpu,peak_disk,peak_fan,peak_power
+focus,57.86,1.00,115,2.0,69.34,68.0,38.85,53.0,165.66
+focus8,38.22,0.91,101,2.0,68.59,83.75,37.85,50.0,164.29

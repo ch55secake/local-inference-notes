@@ -1,0 +1,15 @@
+sampled_at,gpu_c,cpu_max_c,nvme_c,fan_pct,board_w,software_thermal_slowdown,hardware_thermal_slowdown
+2026-12-31T18:30:51,37.94,43.0,38.85,0.0,14.9,Not Active,Not Active
+2026-12-31T18:30:52,37.66,44.75,38.85,0.0,14.92,Not Active,Not Active
+2026-12-31T18:30:53,37.97,45.0,38.85,0.0,14.89,Not Active,Not Active
+2026-12-31T18:30:55,37.75,44.375,38.85,0.0,14.85,Not Active,Not Active
+2026-12-31T18:30:56,37.75,44.0,38.85,0.0,14.88,Not Active,Not Active
+2026-12-31T18:30:58,37.84,44.5,38.85,0.0,14.86,Not Active,Not Active
+2026-12-31T18:30:59,37.66,55.25,38.85,0.0,14.87,Not Active,Not Active
+2026-12-31T18:31:01,37.91,48.375,38.85,0.0,14.88,Not Active,Not Active
+2026-12-31T18:31:02,37.59,47.75,37.85,0.0,14.91,Not Active,Not Active
+2026-12-31T18:31:03,37.75,54.75,37.85,0.0,14.92,Not Active,Not Active
+2026-12-31T18:31:05,37.66,66.75,37.85,0.0,14.93,Not Active,Not Active
+2026-12-31T18:31:06,37.69,55.5,37.85,0.0,14.97,Not Active,Not Active
+2026-12-31T18:31:08,37.78,55.0,37.85,0.0,15.01,Not Active,Not Active
+2026-12-31T18:31:09,37.66,56.125,37.85,0.0,14.98,Not Active,Not Active

@@ -1,0 +1,10 @@
+case,file,pages,prefix,previous,decisions,initial_candidates,final_candidates,initial_before,final_before,chosen_before,reused
+shift-0-spread-4,A,57,6669,shift-0-spread-3,17,16,4,5760,5760,5760,5760
+shift-0-spread-5,B,86,26966,shift-0-spread-4,8,4,4,20160,20160,20160,20160
+shift-0-spread-6,C,114,57184,shift-0-spread-5,8,4,4,56448,56448,56448,56448
+shift-1-spread-4,A,57,21986,shift-1-spread-3,17,16,4,21888,17856,17856,17856
+shift-1-spread-5,B,86,41140,shift-1-spread-4,4,4,4,40320,40320,40320,40320
+shift-1-spread-6,C,114,8002,shift-1-spread-5,3,4,4,0,0,0,0
+shift-2-spread-4,A,57,26679,shift-2-spread-3,17,16,4,25920,25920,25920,25920
+shift-2-spread-5,B,86,4881,shift-2-spread-4,3,4,4,0,0,0,0
+shift-2-spread-6,C,114,38332,shift-2-spread-5,13,4,4,0,0,0,0

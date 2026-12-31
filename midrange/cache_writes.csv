@@ -1,0 +1,5 @@
+order,padding,writes,copy
+HND,0,4,True
+HND,16384,4,True
+NHD,0,4,True
+NHD,16384,4,True

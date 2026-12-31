@@ -1,0 +1,6 @@
+selection,pairs,earlier,more_reuse,median_saved_ms,normal_first_ms,normal_correct,normal_write_s,normal_total_s,retain_first_ms,retain_correct,retain_write_s,retain_total_s
+same_answer,19,18,16,321.2,609.4965,19,186.581288,11.46398,179.8335,19,242.175131,5.199382
+same_answer_warm,14,13,11,250.99,405.83425,14,59.504735,7.146429,171.4734,14,59.529314,3.397995
+different_answer,5,4,3,294.77,655.3918,5,72.663705,3.324323,268.7251,5,105.872249,1.544753
+longer_hit,19,19,19,395.65,699.9486,19,251.846492,13.594975,180.8622,19,318.580802,5.563468
+no_longer_hit,5,3,0,0.29,183.6326,5,7.398501,1.193328,168.1569,5,29.466578,1.180667

@@ -13,13 +13,64 @@ sys.path.insert(0, str(ROOT / "context"))
 import build
 
 
-def export(destination, extended=False):
+def export(
+    destination,
+    extended=False,
+    *,
+    focus=False,
+    focus8=False,
+    projects=False,
+    projects_during=False,
+    focus_edit=False,
+    focus_name=False,
+    focus_pair=False,
+):
     if destination.is_symlink() or destination.exists():
         raise FileExistsError("Choose a new destination")
     with tempfile.TemporaryDirectory() as tmp:
+        if (
+            sum(
+                (
+                    extended,
+                    focus,
+                    focus8,
+                    projects,
+                    projects_during,
+                    focus_edit,
+                    focus_name,
+                    focus_pair,
+                )
+            )
+            > 1
+        ):
+            raise ValueError("Choose one service")
         base = "extended" if extended else "long"
+        if focus_pair:
+            base = "focus-pair"
+        elif focus_name:
+            base = "focus-name"
+        elif focus_edit:
+            base = "focus-edit"
+        elif projects or projects_during:
+            base = "projects-during" if projects_during else "projects"
+        elif focus or focus8:
+            base = "focus8" if focus8 else "focus"
         src = Path(tmp) / base
-        build.build(src, **build.PROFILES["expanded" if extended else "aligned"])
+        if (
+            focus
+            or focus8
+            or projects
+            or projects_during
+            or focus_edit
+            or focus_name
+            or focus_pair
+        ):
+            sys.path.insert(0, str(ROOT / "midrange"))
+            import profile_builder
+
+            profile_builder.assemble(src, **profile_builder.PROFILES[base])
+        else:
+            build.build(src, **build.PROFILES["expanded" if extended else "aligned"])
         declared = (src / "SHA256SUMS").read_text().splitlines()
         files = {}
         for row in declared:
@@ -59,10 +110,56 @@ if __name__ == "__main__":
     os.umask(0o077)
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("destination", type=Path)
-    p.add_argument(
+    group = p.add_mutually_exclusive_group()
+    group.add_argument(
+        "--focus",
+        action="store_true",
+        help="Build the 32K to 65K chat and file client.",
+    )
+    group.add_argument(
+        "--focus8",
+        action="store_true",
+        help="Build the file client with the optional INT8 cache.",
+    )
+    group.add_argument(
         "--extended",
         action="store_true",
         help="Build the optional 262,144-token INT8 service.",
     )
+    group.add_argument(
+        "--projects",
+        action="store_true",
+        help="Build the four-draft BF16 worker for switching between changed files.",
+    )
+    group.add_argument(
+        "--projects-during",
+        action="store_true",
+        help="Build the experimental Projects client with checkpoints during prefill.",
+    )
+    group.add_argument(
+        "--focus-edit",
+        action="store_true",
+        help="Build the optional BF16 client for verified drafts from the input.",
+    )
+    group.add_argument(
+        "--focus-name",
+        action="store_true",
+        help="Build the BF16 client with optional function-name continuations.",
+    )
+    group.add_argument(
+        "--focus-pair",
+        action="store_true",
+        help="Build the BF16 client for two alternating files.",
+    )
     args = p.parse_args()
-    export(args.destination, args.extended)
+    export(
+        args.destination,
+        args.extended,
+        focus=args.focus,
+        focus8=args.focus8,
+        projects=args.projects,
+        projects_during=args.projects_during,
+        focus_edit=args.focus_edit,
+        focus_name=args.focus_name,
+        focus_pair=args.focus_pair,
+    )

@@ -1,0 +1,5 @@
+profile,suite,metric,functions,sizes,replicates,seed,observed,p025,p975
+recent,examples,code_gain_percentage_points,24,2,20000,31274,-35.417,-60.417,-8.333
+recent,examples,time_saved_pct,24,2,20000,31274,36.354,12.075,55.386
+recent,transfer,code_gain_percentage_points,24,2,20000,31274,-37.5,-54.167,-20.833
+recent,transfer,time_saved_pct,24,2,20000,31274,44.624,28.278,56.629

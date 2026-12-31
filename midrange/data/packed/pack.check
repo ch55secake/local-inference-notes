@@ -1,0 +1,5 @@
+{"maximum": 65536, "length": 65536, "query": 4032, "relative": 0.0, "copy": true, "untouched": true}
+{"maximum": 32768, "length": 32768, "query": 2304, "relative": 0.0, "copy": true, "untouched": true}
+{"maximum": 65536, "length": 48925, "query": 4032, "relative": 0.0, "copy": true, "untouched": true}
+{"maximum": 4032, "length": 4032, "query": 4032, "relative": 0.0, "copy": true, "untouched": true}
+{"maximum": 65427, "length": 65421, "query": 1024, "relative": 0.0, "copy": true, "untouched": true}

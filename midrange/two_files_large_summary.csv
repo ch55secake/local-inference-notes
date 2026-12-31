@@ -1,0 +1,3 @@
+block,policy,replica,requests,opens,reloads,reset_misses,tickets,correct,reset_first_ms,warm_first_s,writing_tokens,capped,opens_s,warm_s,total_s,cool_s,elapsed_s
+all,usual,0,34,2,4,4,18,18,117.0,145.108,12203,2,66.272,234.023,300.295,68.222,369.963
+all,priority,1,34,2,0,0,18,18,111.0,12.314,12647,2,66.049,105.312,171.361,7.244,180.253
