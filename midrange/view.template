@@ -543,12 +543,14 @@ function compareDrafts(){
  const gain=a?Math.abs(100*(1-b/a)).toFixed(1)+'%':''
  const wins=rows.filter(r=>r.neural_total_ms>r.source_total_ms).length
  const label=b<a?'Less time with source':b>a?'More time with source':'Same time'
- const stats='<table><thead><tr><th>'+rows.length+' pairs</th><th>Neural</th><th>Source</th></tr></thead><tbody><tr><td>Exact edits</td><td>'+sum('neural_correct')+'</td><td>'+sum('source_correct')+'</td></tr><tr><td>Tokens returned</td><td>'+num(sum('neural_tokens'))+'</td><td>'+num(sum('source_tokens'))+'</td></tr></tbody></table>'
+ const reloads=mode=>rows.filter(r=>r[mode+'_reused']===0).length
+ const stats='<table><thead><tr><th>'+rows.length+' pairs</th><th>Neural</th><th>Source</th></tr></thead><tbody><tr><td>Exact edits</td><td>'+sum('neural_correct')+'</td><td>'+sum('source_correct')+'</td></tr><tr><td>Tokens returned</td><td>'+num(sum('neural_tokens'))+'</td><td>'+num(sum('source_tokens'))+'</td></tr><tr><td>Full reloads</td><td>'+reloads('neural')+'</td><td>'+reloads('source')+'</td></tr></tbody></table>'
  $('#draft-cost').innerHTML=rows.length?'<div class="panel"><div><div class="eyebrow">'+label+'</div><div class="number">'+gain+'</div><div>Faster on '+wins+' of '+rows.length+' edits</div></div><div class="pair">'+bars(a,b,'Neural','Source')+'</div></div>'+stats:'No pairs match this filter.'
  const fixed=key==='span'||key==='span8'
  const approach=key.startsWith('hint')?'Weak source matches use the first neural guess to choose a passage. The initial width is '+key.slice(4)+' tokens. The same fallback and verifier apply.':fixed?'Both paths propose six tokens.':'The source path starts at '+(key==='span13'?'thirteen':'seven')+' proposals and can switch to six neural proposals if too few tokens are accepted. The control uses six neural proposals.'
+ const capacity=key==='span13'?' With this wider worker both methods can lose a whole file at 65K. Those reloads count in the total.':''
  const cost=key==='terminal'?' These 12 new functions use total command time, including Python startup and reading the file.':' These 24 functions use request time, including the question length check.'
- $('#draft-method').textContent=approach+cost+' Matching replies and finish reasons on '+sum('same_reply')+' of '+rows.length+' pairs. Both paths reused the same number of tokens on '+sum('same_reuse')+'.'
+ $('#draft-method').textContent=approach+cost+capacity+' Matching replies and finish reasons on '+sum('same_reply')+' of '+rows.length+' pairs. Both paths reused the same number of tokens on '+sum('same_reuse')+'.'
  showDraft()
 }
 draftRun.addEventListener('change',compareDrafts)

@@ -222,6 +222,13 @@ def check(browser, file, capture):
                 "(items)=>items.map(o=>o.value)"
             )
             assert "span" in runs
+            if "span13" in runs:
+                page.locator("#draft-arm").select_option("span13")
+                page.locator("#draft-band").select_option("65536")
+                page.locator("#draft-filter").select_option("all")
+                assert page.locator("#draft-cost table tr").last.locator(
+                    "td"
+                ).all_text_contents() == ["Full reloads", "8", "6"]
             for run in runs:
                 page.locator("#draft-arm").select_option(run)
                 page.locator("#draft-filter").select_option("all")

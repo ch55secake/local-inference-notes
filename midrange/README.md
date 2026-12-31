@@ -338,6 +338,21 @@ The [full comparison](proposal_pairs.csv) switched on 12 of 72 edits. All 72 rep
 
 **One mistake drives most of the extra saving.** The fixed six and seven with fallback settings produced identical replies and prefix lengths across [all 72 source pairs](draft_changes.csv). Of the 7.92 seconds saved between launches, `06-encode` at 49K accounts for 7.17. On the 48 correct edits, the second setting won 42 times but took 50.02 seconds overall versus 49.48. In particular, `12-mapped` switched at all three lengths and took 124 to 126 verification rounds to return the same 494 tokens that took 100 rounds using six proposals. The neural controls differed by 0.03 seconds over all 72 edits. Both source settings saved time compared with their own neural controls.
 
+#### What happens with thirteen proposals?
+
+We increased the worker’s maximum from eight to thirteen. It could start each edit with thirteen tokens copied from the prompt, still switching to six neural proposals after a sustained run of short advances. We kept a six-token neural control on that worker. Both settings had less memory available to keep files. The [reported capacity](data/cache_size.json) fell from 147,644 to 139,145 tokens. This is an estimate, and the attention code changed too.
+
+At 32K and 49K, [48 edit pairs](proposal_pairs.csv) took 77.20 seconds with the neural control and 50.19 seconds with the wider source method. Both produced 32 exact edits with matching cache hit lengths. One correct edit was lost, one gained and a third reply changed while remaining wrong.
+
+At 65K, the wider worker streamed quickly once it got going. It also had to read the entire file again fourteen times. Each full reload delayed first text by about 33 seconds. All 24 paired replies still matched on that worker. Three pairs needed a reload on both methods.
+
+| Worker at 65K | Neural reloads | Source reloads | Source rounds | Neural seconds | Source seconds |
+|---|---:|---:|---:|---:|---:|
+| Seven with fallback | 0 | 0 | 1,207 | 41.59 | 30.97 |
+| Thirteen with fallback | 8 | 6 | 899 | 301.55 | 223.81 |
+
+**The wider source setting took over seven times as long at 65K despite doing fewer verification rounds.** Across the whole 72-edit experiment the thirteen-token method took 274.00 seconds versus 378.75 for its own control. The corresponding resampling interval for the saving spans a 25.6% slowdown to a 61.7% improvement. The worker, memory reservation and kernels changed together between launches. We kept seven with fallback for the file editor. [Check every full reload](explorer.html#drafts) · [Request and round totals](proposal_summary.csv)
+
 #### Does that carry over to new edits in the terminal?
 
 Yes for the timed commands in this test. We held out twelve other functions from our analysis and driver code. For each, we specified a substitution and used the same command with and without `--source-drafts`. Both methods read an attached archive populated in a separate cache namespace. We balanced command order and the assignment of the two cache groups. All 36 pairs reused identical numbers of prompt tokens and produced the same replies and finish reasons. [Task definitions](edit_cases.py) · [All commands](terminal_edits.csv) · [Timing summary](terminal_edit_summary.csv) · [Try the example](SOURCE-EDITS.md)

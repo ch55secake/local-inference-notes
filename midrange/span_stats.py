@@ -120,6 +120,14 @@ def summary(arm, rows, pairs):
             "gain": sum(r["source_correct"] > r["neural_correct"] for r in data),
             "loss": sum(r["source_correct"] < r["neural_correct"] for r in data),
         }
+        stable = [
+            p
+            for p in data
+            if p["same_reply"]
+            and p["same_reuse"]
+            and p["neural_tokens"] == p["source_tokens"]
+        ]
+        out["same_reply_and_reuse"] = len(stable)
         sums = []
         for mode in ("neural", "source"):
             group = [
@@ -132,6 +140,13 @@ def summary(arm, rows, pairs):
             seconds = sum(r[mode + "_total_ms"] for r in data) / 1000
             fields = {
                 "code": sum(r[mode + "_correct"] for r in data),
+                "reloads": sum(r[mode + "_reused"] == 0 for r in data),
+                "first_total_s": round(
+                    sum(r[mode + "_first_ms"] for r in data) / 1000, 4
+                ),
+                "matched_s": round(
+                    sum(r[mode + "_total_ms"] for r in stable) / 1000, 4
+                ),
                 "emitted_wrong": sum(
                     r[mode + "_emitted"] and not r[mode + "_correct"] for r in data
                 ),
