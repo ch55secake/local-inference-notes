@@ -512,6 +512,8 @@ def assemble(
     backoff=False,
     longer=False,
     use_hint=False,
+    fast_edit=False,
+    output_rows=False,
     revisits=False,
     resident=False,
     trio=False,
@@ -968,16 +970,26 @@ def assemble(
                 """                        print("Source proposals", item.width, item.calls, flush=True)
                         print("Fallback counts", item.calls, item.neural, flush=True)""",
             )
+        if fast_edit and not (
+            client and longer and use_hint and expose_pair and not int8
+        ):
+            raise ValueError(
+                "The combined edit client needs the two-path BF16 worker and both proposal rules"
+            )
         if longer:
-            if not backoff or client or int8:
-                raise ValueError(
-                    "The long proposal experiment needs a BF16 research worker"
-                )
+            if not backoff or (client and not fast_edit):
+                raise ValueError("Longer groups need a research worker with fallback")
             import longer as extra
 
-            extra.configure(root)
+            extra.configure(root, int8=int8)
+        if output_rows:
+            if not int8 or not memo:
+                raise ValueError("Output comparison requires the indexed INT8 worker")
+            import output_rows as output_setup
+
+            output_setup.configure(root)
         if use_hint:
-            if not backoff or client or int8:
+            if not backoff or (client and not fast_edit) or int8:
                 raise ValueError(
                     "The MTP hint requires an isolated BF16 backoff worker"
                 )
@@ -1030,6 +1042,10 @@ def assemble(
                 if not active_files:
                     raise ValueError("Pair chat requires active files")
                 pair_client(root)
+            if fast_edit:
+                import fast_client
+
+                fast_client.prepare(root)
             if isolated:
                 project_client(root)
                 if during:
@@ -1079,6 +1095,7 @@ PROFILES["edge8"] = {**PROFILES["copies8"], "file_end": True}
 PROFILES["replay"] = {**PROFILES["edge"], "replay_ssm": True, "pages": 5}
 PROFILES["replay-eight"] = {**PROFILES["replay"], "replay_ssm": "eight"}
 PROFILES["grain"] = {**PROFILES["edge"], "fine_match": True}
+PROFILES["output8"] = {**PROFILES["edge8"], "output_rows": True}
 PROFILES["offset64"] = dict(PROFILES["edge"])
 PROFILES["turns"] = dict(PROFILES["edge"])
 PROFILES["dialogue"] = dict(PROFILES["edge"])
@@ -1098,10 +1115,23 @@ PROFILES["span8"] = {**PROFILES["edge8"], "source_proposals": True}
 PROFILES["backoff"] = {**PROFILES["span"], "backoff": True}
 PROFILES["backoff8"] = {**PROFILES["span8"], "backoff": True}
 PROFILES["span13"] = {**PROFILES["backoff"], "longer": True}
+PROFILES["byte13"] = {**PROFILES["backoff8"], "longer": True}
 PROFILES["hint7"] = {**PROFILES["backoff"], "use_hint": True}
+PROFILES["steady13"] = {
+    **PROFILES["span13"],
+    "protect_file": True,
+    "active_files": True,
+}
 PROFILES["protect"] = {**PROFILES["backoff"], "protect_file": True, "client": True}
 PROFILES["roots"] = {**PROFILES["protect"], "active_files": True}
 PROFILES["focus-pair"] = {**PROFILES["roots"], "expose_pair": True}
+PROFILES["focus-fast"] = {
+    **PROFILES["steady13"],
+    "use_hint": True,
+    "expose_pair": True,
+    "fast_edit": True,
+    "client": True,
+}
 for client, measured in CLIENTS.items():
     PROFILES[client] = {**PROFILES[measured], "client": True}
 PROFILES["focus-edit"] = {**PROFILES["backoff"], "client": True}

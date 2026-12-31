@@ -3,9 +3,11 @@
 import csv
 import itertools
 import json
+import math
 import re
 import sys
 from datetime import datetime
+from hashlib import sha256
 from pathlib import Path
 from statistics import median
 
@@ -196,6 +198,92 @@ def supervision():
     return sorted(details, key=lambda d: d["from_utc"])
 
 
+def host_holds(path):
+    if not path.is_file():
+        return []
+    waits = []
+    lines = path.read_text().splitlines()
+    for a, b in zip(lines[::2], lines[1::2], strict=True):
+        case, held, begin = a.split()
+        request, submitted, finish, number = b.split()
+        length = float(number)
+        elapsed = (
+            datetime.fromisoformat(finish) - datetime.fromisoformat(begin)
+        ).total_seconds()
+        require(
+            (case, held, submitted) == (request, "hold", "submit")
+            and 0 < length < 190
+            and abs(elapsed - length) <= 1.05,
+            (path, case),
+        )
+        waits.append(length)
+    return waits
+
+
+def job_limits(path, begin, end):
+    """Recorded seconds per CI worker. Parallel intervals may overlap."""
+    if not path.is_file():
+        return []
+    with path.open() as stream:
+        records = list(csv.DictReader(stream))
+    require(records, path)
+    durations = []
+    for row in records:
+        start = datetime.fromisoformat(row["start_utc"])
+        stop = datetime.fromisoformat(row["end_utc"])
+        require(
+            datetime.fromisoformat(begin) <= start < stop <= datetime.fromisoformat(end)
+            and row["original_us"] == row["restored_us"] == "max"
+            and 0 < int(row["quota_us"]) <= 2 * int(row["period_us"]),
+            row,
+        )
+        durations.append(int((stop - start).total_seconds()))
+    return durations
+
+
+def shared_launch(path):
+    """Time-align the two samples. Counts do not measure a job's CPU use."""
+    with path.open() as stream, path.with_name("watch.csv").open() as host:
+        rows = list(csv.DictReader(stream))
+        sensors = list(csv.DictReader(host))
+    require(len(rows) == len(sensors) > 1, path)
+    active = []
+    free = []
+    loads = []
+    for sample, reading in zip(rows, sensors, strict=True):
+        count = int(sample["workers"])
+        memory = int(sample["available_kib"])
+        load = float(sample["load1"])
+        require(
+            sample["sampled_at"] == reading["sampled_at"]
+            and count >= 0
+            and memory > 0
+            and math.isfinite(load)
+            and load >= 0
+            and 0 < float(reading["gpu_c"]) < 80,
+            path,
+        )
+        active.append(count)
+        free.append(memory)
+        loads.append(load)
+    holds = host_holds(path.with_name("host-waits.txt"))
+    limits = job_limits(
+        path.with_name("quotas.csv"), rows[0]["sampled_at"], rows[-1]["sampled_at"]
+    )
+    return {
+        "launch": path.parent.name,
+        "samples": len(active),
+        "with_runner": sum(n > 0 for n in active),
+        "max_runners": max(active),
+        "min_available_mib": min(free) // 1024,
+        "peak_load1": round(max(loads), 2),
+        "host_pauses": len(holds),
+        "host_pauses_s": round(sum(holds), 3),
+        "ci_limits": len(limits),
+        "ci_worker_seconds_limited": sum(limits),
+    }
+
+
 def gpu_file(p):
     with p.open() as f:
         records = list(csv.reader(f))[1:]
@@ -344,14 +432,32 @@ def components():
         }
 
 
-def launches(short=False, cache=False):
+def wide_source(folder):
+    script = (HERE / "wide_trial.py").read_bytes()
+    hashes = json.loads((HERE / "snapshots/manifests.json").read_text())
+    require(
+        (folder / "source.check").read_text().splitlines()
+        == [
+            f"{sha256(script).hexdigest()}  ../probe/wide_trial.py",
+            f"{hashes['steady13']}  ../steady13/SHA256SUMS",
+        ],
+        folder,
+    )
+
+
+def launches(short=False, cache=False, wider=False):
     """One fixed launch per width, compared to the existing BF16 path."""
     path = DATA / ("recent/short.check" if short else "wide/launch.check")
     if cache:
         path = DATA / "wide/cache.check"
+    if wider:
+        path = DATA / "widetile/tiles.check"
+        wide_source(path.parent)
     items = list(map(json.loads, path.read_text().splitlines()))
     sizes = (1536, 32768, 49187, 65536)
     widths = (16, 32, 42, 63, 64, 65, 88, 128) if short else (3, 4, 5, 7, 8, 9)
+    if wider:
+        widths = (8, 10, 12, 14)
     require(
         [(r["size"], r["query"]) for r in items]
         == [(n, q) for n in sizes for q in widths],
@@ -370,6 +476,29 @@ def launches(short=False, cache=False):
                 q,
             )
             require(not (targets & set(item["unavailable"])), q)
+            if wider:
+                possible = {
+                    f"{fmt}-{tile}-{s}"
+                    for fmt in ("bf16", "int8")
+                    for tile in (
+                        "32-32-4-2",
+                        "32-64-4-2",
+                        "64-32-4-2",
+                        "64-32-8-2",
+                        "64-64-4-2",
+                        "64-64-4-1",
+                    )
+                    for s in (16, 32, 64)
+                }
+                require(
+                    targets | set(item["unavailable"]) == possible | {"present"}
+                    and item["errors"]["present"] == {"relative": 0.0, "max_abs": 0.0}
+                    and all(
+                        any(k.startswith(fmt + "-") for k in targets)
+                        for fmt in ("bf16", "int8")
+                    ),
+                    q,
+                )
             if cache:
                 names = {
                     key.removeprefix("inline-")
@@ -543,11 +672,15 @@ def tables(directory, csv_file):
         csv_file(directory / "dense_attention.csv", prefill_variants(trial))
     csv_file(directory / "capacity.csv", capacities())
     csv_file(directory / "supervision.csv", supervision())
+    if shared := sorted(DATA.glob("*/shared.csv")):
+        csv_file(directory / "shared_host.csv", [shared_launch(p) for p in shared])
     csv_file(directory / "gpu.csv", (gpu_file(p) for p in sorted(DATA.glob("*/*.gpu"))))
     csv_file(directory / "kernels.csv", kernels())
     csv_file(directory / "components.csv", components())
     if (DATA / "wide/launch.check").is_file():
         csv_file(directory / "launches.csv", launches())
+    if (DATA / "widetile/tiles.check").is_file():
+        csv_file(directory / "wide_queries.csv", launches(wider=True))
     if (DATA / "wide/cache.check").is_file():
         csv_file(directory / "cache_reads.csv", launches(cache=True))
     if (DATA / "wide/write.check").is_file():

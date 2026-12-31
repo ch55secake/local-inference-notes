@@ -16,7 +16,7 @@ Use [Focus](CHAT.md) for a changing document. Start it once, then keep the same 
 
 These are measurements on one loaded server. The first four timing columns end at the first visible text. Writing and transcription rates measure one stream after its first output group. All three lengths used four drafts per verification. The 30 requests took **100.74 seconds** combined, down from 179.69 seconds on the original service. All 21 retrieval and transcription checks passed. Of the nine writing replies, 8 changed. The timing files label this configuration `edge`. [Per-request timings](requests.csv) · [Profile comparisons](runs.csv)
 
-**Starting from a stopped server costs extra.** Across 76 recorded launches of the different configurations the API took 36 to 117 seconds to start, followed by 0.87 to 7.18 seconds of generation warmup. The host also runs build jobs. These samples do not isolate the effect of any single configuration on startup. [Readiness reports](data/starts.json)
+**Starting from a stopped server costs extra.** Across 81 recorded launches of the different configurations the API took 36 to 117 seconds to start, followed by 0.87 to 7.18 seconds of generation warmup. The host also runs build jobs. These samples do not isolate the effect of any single configuration on startup. [Readiness reports](data/starts.json)
 
 ### In the terminal
 
@@ -338,6 +338,19 @@ The [full comparison](proposal_pairs.csv) switched on 12 of 72 edits. All 72 rep
 
 **One mistake drives most of the extra saving.** The fixed six and seven with fallback settings produced identical replies and prefix lengths across [all 72 source pairs](draft_changes.csv). Of the 7.92 seconds saved between launches, `06-encode` at 49K accounts for 7.17. On the 48 correct edits, the second setting won 42 times but took 50.02 seconds overall versus 49.48. In particular, `12-mapped` switched at all three lengths and took 124 to 126 verification rounds to return the same 494 tokens that took 100 rounds using six proposals. The neural controls differed by 0.03 seconds over all 72 edits. Both source settings saved time compared with their own neural controls.
 
+#### Can a token we already computed help?
+
+The neural drafter runs once per group to keep its cache current. Its first prediction was being discarded. We used that prediction to choose between weak matches in the prompt. Strong matches still win on their own. This change adds no model call. The greedy target still checks each proposed token.
+
+Across the same 72 edits, **verification rounds fell from 3,786 to 3,712**. There were fewer rounds on 69 edits and the same number on three. Rounds accepting no proposal fell from 873 to 725. Every reply, finish reason, output token count and prefix length matched between the two source runs. The 48 exact edits alone took 50.02 versus 49.19 seconds.
+
+| Seven proposals with fallback | MTP seconds | Source seconds | Source rounds | Exact per method |
+|---|---:|---:|---:|---:|
+| Original | 118.61 | 85.71 | 3,786 | 48/72 |
+| First prediction on weak matches | 118.62 | **84.46** | 3,712 | 48/72 |
+
+The additional saving over the previous source run is **1.46%**. These are separate launches. The two neural control totals differed by 0.02 seconds. Both source runs switched to neural drafting on twelve edits. Including six initial loads, warmup questions, both methods, sampled checks and the intervals between measured requests, the new 162-request run took 399 seconds. [Inspect paired replies](explorer.html#drafts) · [Compare rounds](draft_changes.csv) · [Read the rule](weak_match.py)
+
 #### What happens with thirteen proposals?
 
 We increased the worker’s maximum from eight to thirteen. It could start each edit with thirteen tokens copied from the prompt, still switching to six neural proposals after a sustained run of short advances. We kept a six-token neural control on that worker. Both settings had less memory available to keep files. The [reported capacity](data/cache_size.json) fell from 147,644 to 139,145 tokens. This is an estimate, and the attention code changed too.
@@ -353,6 +366,21 @@ At 65K, the wider worker streamed quickly once it got going. It also had to read
 
 **The wider source setting took over seven times as long at 65K despite doing fewer verification rounds.** Across the whole 72-edit experiment the thirteen-token method took 274.00 seconds versus 378.75 for its own control. The corresponding resampling interval for the saving spans a 25.6% slowdown to a 61.7% improvement. The worker, memory reservation and kernels changed together between launches. We kept seven with fallback for the file editor. [Check every full reload](explorer.html#drafts) · [Request and round totals](proposal_summary.csv)
 
+#### Keeping both paths while checking thirteen proposals
+
+**Refreshing two cached file paths removed every reload in the repeat.** The GPU held the same 139,145-token estimated pool. Before the change, the first missing page on a return could make the entire attachment unreadable from cache. We refreshed the existing attention pages leading to each file boundary along with the recurrent state at that boundary. The pages stayed eligible for eviction. Both methods used this rule.
+
+| Archive | Warm pairs | MTP | Source | Same reply | Exact MTP | Exact source |
+|---:|---:|---:|---:|---:|---:|---:|
+| 32K | 24 | 33.71 s | 22.02 s | 23 | 16 | 15 |
+| 49K | 24 | 43.52 s | 28.19 s | 22 | 16 | 17 |
+| 65K | 24 | 41.67 s | 28.89 s | 24 | 16 | 16 |
+| All | 72 | **118.90 s** | **79.10 s** | 69 | 48 | 48 |
+
+At 65K each of the 48 edit requests reused 64,576 tokens. The worker [refreshed 232 blocks](draft_files.csv) after each. In the previous wider run eight neural requests and six source requests reloaded. All 144 replies and output lengths matched their respective earlier runs. Comparing source and neural within the repeat gives **33.5% less time** (26.3–39.4% resampling functions). Only the 65K band preserved every answer between methods. Median first text stayed near 325 ms there.
+
+The comparison with the seven-token fallback is smaller. On [69 source replies with matching text, token count and reuse](draft_changes.csv) across the two launches, time fell from 81.51 to 74.79 seconds. On the 47 matching correct replies it fell from 49.15 to 44.57 seconds. Those are selected subsets. The whole 162-request wider run, including six first reads, warmup questions, sampled controls and cooling intervals, took 487 seconds. The earlier wider run took 1,134. Cooling accounted for 135 and 293 seconds respectively. [View the comparison](explorer.html#drafts) · [Inspect elapsed time](elapsed.csv) · [Use the optional client](FAST.md)
+
 #### Does that carry over to new edits in the terminal?
 
 Yes for the timed commands in this test. We held out twelve other functions from our analysis and driver code. For each, we specified a substitution and used the same command with and without `--source-drafts`. Both methods read an attached archive populated in a separate cache namespace. We balanced command order and the assignment of the two cache groups. All 36 pairs reused identical numbers of prompt tokens and produced the same replies and finish reasons. [Task definitions](edit_cases.py) · [All commands](terminal_edits.csv) · [Timing summary](terminal_edit_summary.csv) · [Try the example](SOURCE-EDITS.md)
@@ -367,6 +395,29 @@ Yes for the timed commands in this test. We held out twelve other functions from
 The clock runs from Python process launch to exit, including reading the file. Total command time fell by **24.6%** (17.4 to 31.4% when resampling the twelve functions). Median first text reported by the client hardly moved, from 263 to 264 ms. Both methods generated 9,929 tokens. The 22 correct pairs took 30.97 and 20.99 seconds. Among the other 14, seven would have passed a structural filter on each path. The worker switched to neural drafting on four edits, all wrong.
 
 The first three file reads took another 69.76 and 69.22 seconds. With those loads, command time fell from 122.56 to 109.02 seconds. The benchmark also checked for other workloads and waited for the machine to cool **before** some commands. These pauses follow work done by either method. Charging them to whichever method happened to go next gives 137.38 and 167.38 seconds including loads. A single interleaved trial cannot tell us how much time someone running one method throughout would save.
+
+#### How fast is the two-file editor in a terminal?
+
+[Focus Fast](FAST.md) reserves thirteen proposals, refreshes both file paths and offers a choice of lookup rules. We repeated the twelve terminal tasks at three sizes on this worker. With `--source-drafts --drafts 13`, the same 22 edits were exactly right as with neural drafting, and the command finished sooner in 31 of the 36 pairs.
+
+| File | Twelve neural commands | Twelve with 13 proposals | Same reply | Same reuse | Exact per method |
+|---|---:|---:|---:|---:|---:|
+| 32K | 14.48 s | 9.49 s | 12 | 12 | 7 |
+| 49K | 18.81 s | 12.50 s | 11 | 12 | 8 |
+| 65K | 20.28 s | 15.26 s | 12 | 4 | 7 |
+| All | **53.57 s** | **37.25 s** | 35 | 28 | 22 |
+
+This saved **30.5%** of warm command time. The central 95% interval from resampling the twelve functions was 20.7–39.5%. Median time to first text changed little, from 272.5 to 270.5 ms. On the 22 jointly correct commands, time fell from 31.46 to 18.86 seconds. Seven wrong edits still passed the name and syntax checks per method.
+
+The one changed reply at 49K contained invented constants under both settings. At 65K, five source requests reused 64 fewer tokens than the control and three reused 64 more. No warm command reloaded the whole file. Restricting the comparison to 27 pairs with the same reply, finish reason, output count and prefix hit leaves **39.31 versus 26.97 seconds**. This is a descriptive subset of the full comparison.
+
+Loading all three archives took 69.73 and 69.44 seconds, bringing per-method totals to 123.31 and 106.69 seconds. Running both methods took 352.15 seconds including 52.73 seconds of cooling, 67.04 seconds of waits for a busy CPU and other checks. CI jobs ran throughout. We temporarily limited two jobs, then verified their previous limits were restored. We cannot assign shared pauses fairly to either method.
+
+**With the default seven proposals** the 36 warm commands fell from 53.48 to 39.82 seconds, a saving of 25.6% (18.9–31.9%). All 36 replies and finish reasons were identical to the neural control. Exact matches were the same 22. The first three opens added 70.83 and 73.90 seconds. Both methods together took 322.71 seconds including checks and pauses. This run overlapped CI too. It spent 21.01 seconds waiting for the host CPU.
+
+[Directly comparing the two launches](terminal_widths.csv), 35 source commands had identical replies, finish reasons, output lengths and prefix hits. Thirteen proposals won 29 of these, taking 34.57 seconds versus 37.42 with seven. The neural controls matched on all 36 and differed by 0.09 seconds in total. The two source settings change both the match ranking and the width. Concurrent jobs and waits also differed. Neither setting guarantees identical answers on other inputs.
+
+[All command pairs](fast_terminal.csv) · [Timing and exactness](fast_terminal_summary.csv) · [Opens and checks](fast_terminal_totals.csv) · [Concurrent jobs](shared_host.csv)
 
 #### How much time did four complete sessions take?
 

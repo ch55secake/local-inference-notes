@@ -48,6 +48,7 @@ focus8.zip             Optional INT8 cache for switching between large files
 focus-pair.zip         Optional BF16 worker for two alternating file chats
 focus-edit.zip         Optional prompt lookup with a neural fallback for edits
 focus-name.zip         Optional function-name continuations for the edit client
+focus-fast.zip         Two active file paths and a choice of 7 or 13 source proposals
 projects.zip           Experimental four-draft BF16 client for three files
 projects-during.zip    Optional version with checkpoints during file reads
 long.zip               Original 131,072-token service with a BF16 cache
@@ -198,7 +199,64 @@ def overview(tree, revision):
             raise ValueError(f"Incomplete comparison of two terminals in {stem}")
         return [[float(row["warm_s"]), float(row["elapsed_s"])] for row in rows]
 
+    drafts = {}
+    for r in read("proposal_summary"):
+        if r["profile"] not in {"backoff", "hint7", "span13", "steady13"}:
+            continue
+        item = {
+            k: float(r[k])
+            for k in (
+                "pairs",
+                "same_reply",
+                "neural_seconds",
+                "source_seconds",
+                "neural_reloads",
+                "source_reloads",
+                "neural_code",
+                "source_code",
+            )
+        }
+        if item["pairs"] != (72 if r["size"] == "all" else 24):
+            raise ValueError("Incomplete warm edit trial")
+        drafts.setdefault(r["size"], {})[r["profile"]] = item
+    if set(drafts) != {"32768", "49152", "65536", "all"} or any(
+        len(items) != 4 for items in drafts.values()
+    ):
+        raise ValueError("Incomplete draft comparison")
+    commands = {}
+    for row in read("fast_terminal_summary"):
+        band, width = row["size"], row["width"]
+        if row["profile"] != {"7": "fast7", "13": "focus-fast"}[width]:
+            raise ValueError("Unexpected terminal comparison")
+        observation = {
+            k: float(row[k])
+            for k in (
+                "pairs",
+                "same_reply",
+                "same_reuse",
+                "wins",
+                "neural_command_s",
+                "source_command_s",
+                "neural_first_ms",
+                "source_first_ms",
+                "neural_load_s",
+                "source_load_s",
+                "neural_correct",
+                "source_correct",
+            )
+        }
+        if observation["pairs"] != (
+            36 if band == "all" else 12
+        ) or width in commands.get(band, {}):
+            raise ValueError("Incomplete terminal comparison")
+        commands.setdefault(band, {})[width] = observation
+    if set(commands) != set(drafts) or any(
+        set(c) != {"7", "13"} for c in commands.values()
+    ):
+        raise ValueError("Missing terminal width")
     data = {
+        "commands": commands,
+        "drafts": drafts,
         "mixed": terminal_pair("two_files_long", 0),
         "bothLarge": [
             [x + y for x, y in zip(a, b, strict=True)]
@@ -295,6 +353,7 @@ def export(dest, linux=False):
             ["export_long.py", package / "focus.zip", "--focus"],
             ["export_long.py", package / "focus8.zip", "--focus8"],
             ["export_long.py", package / "focus-edit.zip", "--focus-edit"],
+            ["export_long.py", package / "focus-fast.zip", "--focus-fast"],
             ["export_long.py", package / "focus-name.zip", "--focus-name"],
             ["export_long.py", package / "focus-pair.zip", "--focus-pair"],
             ["export_long.py", package / "projects.zip", "--projects"],

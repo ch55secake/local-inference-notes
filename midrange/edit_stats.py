@@ -9,9 +9,11 @@ import begin_trial
 import board
 import edit_cases
 import edit_session
+import elapsed
 import name_trial
 import paired
 import source_trials
+import span_stats
 import target
 import try_edit
 from report import require
@@ -39,7 +41,7 @@ def designs(examples, session, panel=None):
     require(next(planned, None) is None, "session length")
 
 
-def read(folder, session=None, *, panel=None):
+def read(folder, session=None, *, panel=None, proposal_width=7):
     if session and panel:
         raise ValueError("Choose one trial design")
     examples = (
@@ -105,7 +107,7 @@ def read(folder, session=None, *, panel=None):
                 width, count = map(int, next(routes).split())
                 lookups, neural = map(int, next(switched).split())
                 require(
-                    width == 7
+                    width == proposal_width
                     and count == lookups
                     and count > 0
                     and neural >= 0
@@ -224,7 +226,143 @@ def summary(pairs):
         yield out
 
 
+FAST = (("fast7", 7), ("focus-fast", 13))
+
+
+def fast_read(folder, width):
+    """Check the terminal's two-sided priority and the actual proposals used."""
+    manifests = folder.parents[1] / "snapshots/manifests.json"
+    expected = json.loads(manifests.read_text())["focus-fast"]
+    require(
+        (folder / "manifest.txt").read_text().strip() == expected + "  SHA256SUMS",
+        folder,
+    )
+    rows = list(read(folder, proposal_width=width))
+    requests = [
+        {
+            **r,
+            "input_tokens": r["input"],
+            "keep_file": 1,
+            "phase": "load" if r["case"] == "load" else "edit",
+        }
+        for r in rows
+    ]
+    receipts = span_stats.active_files(folder.name, folder, requests)
+    gates = elapsed.read_checks(folder / "client-gaps.txt", require)
+    for r, receipt, gate in zip(rows, receipts, gates, strict=True):
+        require(
+            gate.case == f"{r['size']}-{r['slot']}-{r['case']}-{r['mode']}"
+            and gate.seconds <= r["checks_s"] + 0.001,
+            gate.case,
+        )
+        yield {
+            **r,
+            "active_files": receipt["active"],
+            "file_boundary": receipt["boundary"],
+        }
+
+
+def fast_timings(folder, rows):
+    """Count six opening commands and all checks, including any CI holds."""
+    gates = elapsed.read_checks(folder / "client-gaps.txt", require)
+    command = sum(r["command_s"] for r in rows)
+    waits = sum(r["checks_s"] for r in rows)
+    cooling = sum(g.seconds for g in gates if g.waits)
+    total = command + waits
+    for i, (r, g) in enumerate(zip(rows, gates, strict=True)):
+        if i:
+            previous = rows[i - 1]
+            require(
+                g.start - gates[i - 1].start
+                >= previous["command_s"] + previous["checks_s"] - 0.002,
+                r["case"],
+            )
+    require(
+        abs(
+            gates[-1].start
+            + rows[-1]["checks_s"]
+            + rows[-1]["command_s"]
+            - gates[0].start
+            - total
+        )
+        < 2,
+        folder,
+    )
+    return {
+        "profile": folder.name,
+        "commands": len(rows),
+        "edit_s": round(sum(r["command_s"] for r in rows if r["case"] != "load"), 4),
+        "load_s": round(sum(r["command_s"] for r in rows if r["case"] == "load"), 4),
+        "cooling_s": round(cooling, 4),
+        "other_checks_s": round(waits - cooling, 4),
+        "commands_and_checks_s": round(total, 4),
+    }
+
+
+def width_changes(a, b):
+    """Only compare times on identical input, cache hits, output and stop."""
+    for x, y in zip(a, b, strict=True):
+        require(
+            all(
+                x[k] == y[k]
+                for k in (
+                    "size",
+                    "case",
+                    "turn",
+                    "slot",
+                    "mode",
+                    "project_sha256",
+                    "source_sha256",
+                    "instruction",
+                    "group",
+                    "input",
+                )
+            ),
+            x["case"],
+        )
+        if x["case"] == "load":
+            continue
+        same = x["reply"] == y["reply"] and x["finish"] == y["finish"]
+        yield {
+            "size": x["size"],
+            "function": x["case"],
+            "mode": x["mode"],
+            "same_reply": int(same),
+            "matched": int(
+                same and x["output"] == y["output"] and x["reused"] == y["reused"]
+            ),
+            **{
+                f"{key}_{width}": r[key]
+                for key in ("correct", "output", "reused", "command_s", "first_text_ms")
+                for width, r in ((7, x), (13, y))
+            },
+        }
+
+
 def tables(root, directory, csv_file):
+    trials = []
+    summaries = []
+    timings = []
+    widths = {}
+    for name, width in FAST:
+        folder = root / name
+        if not (folder / "client.jsonl").is_file():
+            continue
+        widths[width] = list(fast_read(folder, width))
+        timings.append(fast_timings(folder, widths[width]))
+        paired_rows = list(compare(widths[width]))
+        trials.extend({"profile": name, "width": width, **r} for r in paired_rows)
+        summaries.extend(
+            {"profile": name, "width": width, **r} for r in summary(paired_rows)
+        )
+    if trials:
+        csv_file(directory / "fast_terminal.csv", trials)
+        csv_file(directory / "fast_terminal_totals.csv", timings)
+        if len(widths) == 2:
+            csv_file(
+                directory / "terminal_widths.csv", width_changes(widths[7], widths[13])
+            )
+        csv_file(directory / "fast_terminal_summary.csv", summaries)
     folder = root / "focus-edit"
     if (folder / "client.jsonl").is_file():
         pairs = list(compare(list(read(folder))))

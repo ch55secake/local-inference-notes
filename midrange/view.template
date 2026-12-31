@@ -179,6 +179,7 @@ section,details{scroll-margin-top:20px}
 <p class="sub" id="draft-method"></p>
 <div class="picker"><label for="draft-case">Function</label><select id="draft-case"></select></div>
 <div id="draft-table" aria-live="polite"></div>
+<details id="draft-difference"><summary>Compare the requested code with the replies</summary><div id="draft-text"></div></details>
 <p class="sub">Exact means the reply matched the requested function after removing at most one outer Python or plain Markdown fence. First text is timed from submission. All requests run one at a time on the same GPU. The Sprint scorer approximates the output scores.</p>
 </section>
 <details id="edit-sessions"><summary>Do the savings survive three file reads?</summary>
@@ -519,11 +520,27 @@ function showFile(){
 $('#source').addEventListener('change',showFile)
 const draftRun=$('#draft-arm'),draftFilter=$('#draft-filter'),draftCase=$('#draft-case'),draftBand=$('#draft-band')
 const draftId=p=>p.size+'-'+p.function
-const runNames={span:'BF16 · fixed',backoff:'BF16 · 7 with fallback',hint7:'BF16 · 7 with MTP hint',span13:'BF16 · 13 with fallback',span8:'INT8 · fixed',backoff8:'INT8 · fallback',terminal:'New terminal edits'}
+const runNames={span:'BF16 · fixed',backoff:'BF16 · 7 with fallback',hint7:'BF16 · 7 with MTP hint',span13:'BF16 · 13 with fallback',steady13:'BF16 · 13 with two active files',span8:'INT8 · fixed',backoff8:'INT8 · fallback',byte13:'INT8 · 13 with fallback',terminal:'Focus Edit · terminal',terminal7:'Focus Fast · terminal · 7',terminal13:'Focus Fast · terminal · 13'}
 for(const key in data.drafts)draftRun.add(new Option(runNames[key],key))
 function showDraft(){
  const row=(data.drafts[draftRun.value]||[]).find(p=>draftId(p)===draftCase.value)
+ const samples=$('#draft-text')
+ samples.replaceChildren()
+ $('#draft-difference').hidden=!row
  if(!row){$('#draft-table').replaceChildren();return}
+ function hunk(label,value){
+  const title=document.createElement('p')
+  title.textContent=label
+  samples.append(title)
+  if(value)samples.append(sourceHunk(value))
+ }
+ if(row.requested)hunk('Requested edit · '+row.instruction,row.requested)
+ const modes=row.same_reply?['source']:['neural','source']
+ for(const m of modes){
+  const which=row.same_reply?'Both replies':m==='neural'?'Neural draft':'Source draft'
+  const label=row[m+'_correct']?'Exact match':row[m+'_diff']?'Difference from the reference':'No line difference'
+  hunk(which+' · '+label+' · finish '+row[m+'_finish'],row[m+'_diff'])
+ }
  const table=[['Reused tokens','reused',num],['First text','first_ms',wait],['Reply length','tokens',num],['Total time','total_ms',wait],['Exact','correct',v=>v?'Yes':'No']]
  if(row.source_rounds!==undefined)table.splice(4,0,['Verification rounds','rounds',num],['No draft accepted','empty_rounds',num])
  const cells=table.map(([label,key,fmt])=>'<tr><td>'+label+'</td><td>'+fmt(row['neural_'+key])+'</td><td>'+fmt(row['source_'+key])+'</td></tr>').join('')
@@ -547,9 +564,9 @@ function compareDrafts(){
  const stats='<table><thead><tr><th>'+rows.length+' pairs</th><th>Neural</th><th>Source</th></tr></thead><tbody><tr><td>Exact edits</td><td>'+sum('neural_correct')+'</td><td>'+sum('source_correct')+'</td></tr><tr><td>Tokens returned</td><td>'+num(sum('neural_tokens'))+'</td><td>'+num(sum('source_tokens'))+'</td></tr><tr><td>Full reloads</td><td>'+reloads('neural')+'</td><td>'+reloads('source')+'</td></tr></tbody></table>'
  $('#draft-cost').innerHTML=rows.length?'<div class="panel"><div><div class="eyebrow">'+label+'</div><div class="number">'+gain+'</div><div>Faster on '+wins+' of '+rows.length+' edits</div></div><div class="pair">'+bars(a,b,'Neural','Source')+'</div></div>'+stats:'No pairs match this filter.'
  const fixed=key==='span'||key==='span8'
- const approach=key.startsWith('hint')?'Weak source matches use the first neural guess to choose a passage. The initial width is '+key.slice(4)+' tokens. The same fallback and verifier apply.':fixed?'Both paths propose six tokens.':'The source path starts at '+(key==='span13'?'thirteen':'seven')+' proposals and can switch to six neural proposals if too few tokens are accepted. The control uses six neural proposals.'
- const capacity=key==='span13'?' With this wider worker both methods can lose a whole file at 65K. Those reloads count in the total.':''
- const cost=key==='terminal'?' These 12 new functions use total command time, including Python startup and reading the file.':' These 24 functions use request time, including the question length check.'
+ const approach=key.startsWith('hint')?'Weak source matches use the first neural guess to choose a passage. The initial width is '+key.slice(4)+' tokens. The same fallback and verifier apply.':fixed?'Both paths propose six tokens.':'The source path starts at '+(key.endsWith('13')?'thirteen':'seven')+' proposals and can switch to six neural proposals if too few tokens are accepted. The control uses six neural proposals.'
+ const capacity=key==='terminal7'?' Weak matches use the first MTP prediction. Both methods favour the last two attachments.':key==='steady13'||key==='terminal13'?' Both methods move the last two file paths to the back of the eviction queue after each request.':key==='span13'?' With this wider worker both methods can lose a whole file at 65K. Those reloads count in the total.':''
+ const cost=key.startsWith('terminal')?' These 12 new functions use total command time, including Python startup and reading the file.':' These 24 functions use request time, including the question length check.'
  $('#draft-method').textContent=approach+cost+capacity+' Matching replies and finish reasons on '+sum('same_reply')+' of '+rows.length+' pairs. Both paths reused the same number of tokens on '+sum('same_reuse')+'.'
  showDraft()
 }
@@ -870,7 +887,13 @@ revealExperiment()
 document.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>display(b.dataset.size)))
 picker.addEventListener('change',()=>choose(Number(picker.value)))
 display(65536)
-if(location.hash==="#drafts"){draftBand.value="0";compareDrafts()}
+if(location.hash==="#drafts"){
+ const params=new URLSearchParams(location.search)
+ const arm=params.get('run'), band=params.get('band')
+ if(Object.hasOwn(data.drafts,arm))draftRun.value=arm
+ draftBand.value=['32768','49152','65536'].includes(band)?band:'0'
+ compareDrafts()
+}
 choose(data.changes.reduce((idx,r,i,a)=>r.old>a[idx].old?i:idx,0))
 </script>
 </body>

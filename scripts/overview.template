@@ -23,11 +23,22 @@ article{padding:22px 0;border-top:1px solid var(--rule)}.pct{display:block;font-
 ol{display:grid;grid-template-columns:1fr 1fr;gap:0 30px;padding:0;list-style:none;margin:0}li a{display:flex;align-items:baseline;gap:15px;border-top:1px solid var(--rule);padding:15px 0;text-decoration:none}li a:hover{text-decoration:underline}.num{color:var(--faint)}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#eef0ea;border-left:3px solid var(--sea);padding:15px 17px;font:14px/1.7 var(--mono)}.downloads{margin:15px 0 22px}.downloads a{font-size:15px;font-weight:500}
 @media(max-width:760px){.intro .tag{font-size:11px;letter-spacing:.045em}.lab,.grid,ol{grid-template-columns:minmax(0,1fr)}.grid{gap:0}.subhead{margin-bottom:12px}.intro{margin-top:27px}.controls{margin-top:19px}.lab .value{margin:8px 0}section{margin-top:27px}.steps{padding:13px 10px;gap:2px}.steps button{grid-template-columns:96px 1fr 65px;font-size:13px;padding:8px 6px}.line{font-size:14px}.key{font-size:13px}header{padding:16px 0}h2{font-size:30px}.options button{padding:7px 11px}}
+#keep-root select,#cli select{font:inherit;color:var(--ink);background:var(--paper);padding:6px 10px;border:1px solid var(--rule);border-radius:4px}
+#keep-root select:focus-visible,#cli select:focus-visible,#cli input:focus-visible{outline:3px solid #bb5418;outline-offset:3px}
+#keep-root .line{display:grid;grid-template-columns:min(43%,145px) minmax(0,1fr) 74px;gap:9px;align-items:center}.draft-bar{min-width:10px;height:10px;background:var(--tint);display:block;flex:1}.draft-bar i{display:block;height:100%;background:var(--green)}
+#keep-root .line b{min-width:74px;text-align:right}
+#cli .controls{margin:15px 0;gap:12px 20px}#cli label{display:inline-flex;gap:9px;align-items:center}
+#cli input{width:18px;height:18px;accent-color:var(--green)}
+#cli .line{align-items:center;gap:6px;flex-wrap:wrap}
+#cli .line b{font-variant-numeric:tabular-nums}
+#cli .timetrack{height:12px;background:var(--tint);display:flex;flex-basis:100%}
+#cli .timetrack i{background:var(--green)}#cli .timetrack span{background:#daa076}
+#cli .subhead{margin-bottom:10px}#cli figcaption{margin-top:10px}
 </style>
 </head>
 <body>
 <main>
-<header><strong>Local Inference Notes</strong><nav><a href="focus.html">File experiments</a><a href="#tools">Clients</a><a href="#papers">Papers</a><a href="local-inference-notes.zip">Source ZIP</a></nav></header>
+<header><strong>Local Inference Notes</strong><nav><a href="#cli">Edit speed</a><a href="focus.html">File experiments</a><a href="#tools">Clients</a><a href="#papers">Papers</a><a href="local-inference-notes.zip">Source ZIP</a></nav></header>
 <div class="intro">
 <div class="tag">RTX 3060 · 12 GiB &nbsp; / &nbsp; <span style="white-space:nowrap">Qwen3.5-4B AWQ · vLLM</span></div>
 <h1>How long until the first word?</h1>
@@ -55,6 +66,22 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#eef0ea;border-left:3
 </div>
 <p class="sub">Bars show time to first visible text on a running model, scaled to the first read. Each step ran once per size and client. All 30 ticket answers matched. The green strip shows the share of input tokens reused.</p>
 <div class="row"><a href="focus.html#terminal">Inspect the terminal runs →</a><a href="focus.html#precision">Compare writing speed →</a><a href="window.html">Explore longer inputs →</a></div>
+<section id="cli">
+<div class="subhead"><h2>How fast can it edit a function?</h2><a href="focus-fast.zip">Download Focus Fast →</a></div>
+<p>Start a new terminal command for each edit. Qwen can predict the next passage or copy one from the input for verification. Compare both methods on twelve functions at each file size.</p>
+<div class="controls">
+<label for="cli-band">File size<select id="cli-band"><option value="32768">32K</option><option value="49152">49K</option><option value="65536">65K</option><option value="all" selected>All sizes</option></select></label>
+<label for="cli-width">Source proposals<select id="cli-width"><option value="7">7 with neural hint</option><option value="13" selected>13</option></select></label>
+<label for="cli-load"><input type="checkbox" id="cli-load">Include first file reads</label>
+</div>
+<div class="grid" aria-live="polite">
+<article><div id="cli-times"></div><p class="sub" id="cli-caption"></p></article>
+<article><div class="tag">Saving with source proposals</div><span class="pct" id="cli-gain"></span>
+<p id="cli-answers"></p><p class="sub" id="cli-first"></p></article>
+</div>
+<p class="sub">Both modes keep two recent file paths. Times include Python startup and file access. The model was loaded. Hardware checks, pauses for CI and cooling are excluded. Each width ran on a fresh server. Compare the two methods within each run.</p>
+<a id="cli-detail" href="focus.html?run=terminal13#drafts">Compare individual edits →</a>
+</section>
 <section>
 <div class="subhead"><h2>Where does the time go?</h2><div class="options" role="group" aria-label="Include the initial file reads and waits"><button data-full="0">After opening</button><button data-full="1">Whole session</button></div></div>
 <div class="grid">
@@ -84,6 +111,22 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#eef0ea;border-left:3
 <a href="focus.html#two-files">Compare two different files →</a></article>
 </div>
 <p class="sub">The terminal tests used two different files, with replies limited to 1,536 tokens. The final two cards use separate cache entries for one log. Answer quality was checked on ticket questions only.</p></section>
+<section id="keep-root">
+<div class="subhead"><h2>Can a wider draft finish sooner?</h2>
+<label for="draft-band">Project size &nbsp;<select id="draft-band">
+<option value="32768">32K</option><option value="49152">49K</option><option value="65536" selected>65K</option><option value="all">All sizes</option></select></label></div>
+<p>One stream edits Python functions with two copies of the same project in cache. A wider draft leaves less room for files. Refreshing the pages that lead to each file’s last checkpoint helps keep both copies available.</p>
+<div class="grid" aria-live="polite">
+<article><div class="tag">Time spent on source edits</div><h3 id="draft-reloads"></h3>
+<div id="draft-bars"></div>
+<p class="sub" id="draft-body"></p><a href="focus.html?run=steady13#drafts">Inspect the paired requests →</a></article>
+<article><div class="tag">Thirteen proposals with file priority</div>
+<span class="pct" id="draft-delta"></span><h3>Compared with neural drafting</h3>
+<p id="draft-compare"></p><p class="sub" id="draft-exact"></p>
+<a href="focus-fast.zip">Download Focus Fast →</a></article>
+</div>
+<p class="sub">Times include any reloads after opening the files. The first reads, cooling pauses and server startup are excluded. Each size repeats the same 24 functions. The initial seven-token and thirteen-token settings used different workers.</p>
+</section>
 <section id="answers"><h2>What changes when we change the prompt?</h2>
 <p>Both experiments use BF16. The first measures the wait for a follow-up question. The second checks the code that comes back.</p>
 <div class="grid">
@@ -101,7 +144,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#eef0ea;border-left:3
 <p>Use a prepared Linux host with the matching checkpoint and vLLM environment. Extract into a fresh directory under <code>~/qwen35</code>. Keep the server terminal open and run the exercise in another shell.</p>
 <pre id="try"></pre>
 <p>To try the chat experiment, put <a href="ask_history.py" download>ask_history.py</a> beside <code>focus/ask9.py</code> and use <code>--chat --retain-header</code>. It keeps Qwen’s fixed empty assistant header and can change later answers. <a href="focus.html#dialogue">See the three-turn conversations</a>.</p>
-<div class="downloads"><a href="focus.zip">Focus</a><a href="focus8.zip">Focus8</a><a href="focus-edit.zip">Focus Edit</a><a href="focus-name.zip">Focus Name</a><a href="focus-pair.zip">Focus Pair</a><a href="projects.zip">Projects</a><a href="copy-repro.zip">Page copy test</a><a href="README.txt">All tools and checksums</a></div>
+<div class="downloads"><a href="focus.zip">Focus</a><a href="focus8.zip">Focus8</a><a href="focus-fast.zip">Focus Fast</a><a href="focus-edit.zip">Focus Edit</a><a href="focus-name.zip">Focus Name</a><a href="focus-pair.zip">Focus Pair</a><a href="projects.zip">Projects</a><a href="copy-repro.zip">Page copy test</a><a href="README.txt">All tools and checksums</a></div>
 <p class="sub">These packages contain no model weights. The runs used a single stream and normal block verification with Sprint’s approximate output scoring. Review any code before you run it.</p></section>
 <section id="papers"><h2>Papers and evidence</h2>
 <ol>
@@ -141,6 +184,46 @@ function answerCards(){
  $('name-count').textContent=e.begun_exact+' / '+e.pairs
  $('name-explanation').textContent='Qwen matched '+e.free_exact+' edits when it started the reply itself. Supplying “def name” raised that to '+e.begun_exact+'. The filter also let through '+e.begun_wrong_emitted+' misses, up from '+e.free_wrong_emitted+'.'
 }
+function commandCards(){
+ const band=$('cli-band').value,r=measures.commands[band][$('cli-width').value]
+ $('cli-detail').href='focus.html?run=terminal'+$('cli-width').value+'&band='+band+'#drafts'
+ const load=$('cli-load').checked
+ const totals=['neural','source'].map(k=>r[k+'_command_s']+(load?r[k+'_load_s']:0))
+ const max=Math.max(...totals)
+ $('cli-times').replaceChildren(...['neural','source'].map((k,i)=>{
+  const line=document.createElement('div'),title=document.createElement('span'),time=document.createElement('b')
+  const track=document.createElement('span'),edits=document.createElement('i'),opens=document.createElement('span')
+  line.className='line';title.textContent=i?'Source drafts':'Neural drafts';time.textContent=totals[i].toFixed(2)+' s'
+  track.className='timetrack';track.setAttribute('aria-hidden','true')
+  edits.style.width=100*r[k+'_command_s']/max+'%';opens.style.width=load?100*r[k+'_load_s']/max+'%':'0%'
+  track.append(opens,edits);line.append(title,time,track);return line
+ }))
+ $('cli-caption').textContent=r.pairs+' edit commands per method in green.'+(load?' The orange segment covers '+(band==='all'?'three file opens':'one file open')+' per method.':' First reads are excluded.')
+ const saved=100*(1-totals[1]/totals[0])
+ $('cli-gain').textContent=Math.abs(saved).toFixed(1)+(saved>=0?'% less time':'% more time')
+ $('cli-answers').textContent='The two modes returned identical text and stop reasons on '+r.same_reply+' of '+r.pairs+' edits. Neural drafts matched '+r.neural_correct+' reference edits and source drafts matched '+r.source_correct+'.'
+ $('cli-first').textContent='Median first text on edits went from '+r.neural_first_ms+' to '+r.source_first_ms+' ms. The two methods reused the same number of input tokens on '+r.same_reuse+' of '+r.pairs+' pairs.'
+}
+for(const id of ['cli-band','cli-width','cli-load'])$(id).addEventListener('change',commandCards)
+commandCards()
+function draftCards(){
+ const rows=measures.drafts[$('draft-band').value],before=rows.span13,after=rows.steady13
+ const labels={backoff:'Seven',hint7:'Seven with hint',span13:'Thirteen',steady13:'Thirteen with priority'}
+ const max=Math.max(...Object.values(rows).map(r=>r.source_seconds))
+ $('draft-reloads').textContent=before.source_reloads===0?'No source reloads':before.source_reloads+' source reloads → '+after.source_reloads
+ $('draft-bars').replaceChildren(...Object.keys(labels).map(k=>{
+   const div=document.createElement('div'),time=document.createElement('b'),line=document.createElement('span'),bar=document.createElement('i')
+   div.className='line';line.className='draft-bar';bar.style.width=100*rows[k].source_seconds/max+'%'
+   time.textContent=rows[k].source_seconds.toFixed(2)+' s';line.append(bar);div.append(labels[k],line,time);return div
+ }))
+ $('draft-body').textContent='With thirteen proposals, total reloads across both methods fell from '+(before.neural_reloads+before.source_reloads)+' to '+(after.neural_reloads+after.source_reloads)+'. Both launches had the same cache capacity.'
+ if(!before.neural_reloads&&!before.source_reloads)$('draft-body').textContent='Both paths kept their files at this size. The last two rows have the same cache capacity.'
+ $('draft-delta').textContent=(100*(1-after.source_seconds/after.neural_seconds)).toFixed(1)+'% less time'
+ $('draft-compare').textContent='The same worker took '+after.neural_seconds.toFixed(2)+' seconds with neural drafting and '+after.source_seconds.toFixed(2)+' seconds with source drafting. The two methods returned identical text and stop reasons on '+after.same_reply+' of '+after.pairs+' pairs.'
+ $('draft-exact').textContent='Of '+after.pairs+' edits, '+after.neural_code+' matched the requested code with neural drafting and '+after.source_code+' with source drafting. Review every suggestion.'
+}
+$('draft-band').addEventListener('change',draftCards)
+draftCards()
 answerCards()
 function show(){
  for(const b of document.querySelectorAll('button')){

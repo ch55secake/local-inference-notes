@@ -1,0 +1,7 @@
+launch,samples,with_runner,max_runners,min_available_mib,peak_load1,host_pauses,host_pauses_s,ci_limits,ci_worker_seconds_limited
+backoff8,486,339,4,6807,4.36,8,188.104,3,720
+fast7,290,290,2,5060,6.75,1,21.013,0,0
+focus-fast,313,313,2,5610,5.93,2,67.044,4,372
+hint7,379,0,0,10200,1.32,0,0,0,0
+steady13,376,0,0,10199,1.24,0,0,0,0
+widetile,49,0,0,13147,1.0,0,0,0,0

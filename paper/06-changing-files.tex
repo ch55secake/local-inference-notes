@@ -38,7 +38,7 @@
 \begin{document}
 \maketitle
 \begin{abstract}
-One changed number near the end of a 65,536-token log made our original Qwen3.5-4B service read the whole file again. On a 12\,GiB RTX 3060, the wait for the first visible text was 35.28 seconds. Saving intermediate recurrent states in vLLM reduced it to 3.69 seconds. After changes to checkpoint placement, attention and eviction priority, the wait was 2.28 seconds. Reading a new log still took 33.55 seconds. When alternating two 65K files in separate terminals, giving existing paths higher eviction priority prevented ten reloads over two comparisons. Request time fell from 662 to 338 seconds. All ticket answers were correct but ten of 32 longer replies changed. Pairing a 49K file with a 65K one gave negligible savings. Separately, changing how vLLM enumerates cache copies preserved all 385 replies in a BF16 comparison. Median time to first text on 144 short requests sharing a partial page fell from 153 to 88 milliseconds. In a separate experiment, placing an attached Python project and a code edit in consecutive user messages added four tokens. Exact code matches rose from 9 to 31 in 48 paired trials after allowing removal of a Markdown fence. On 36 new edits, proposing continuations from the input with a switch to neural drafting reduced total terminal command time from 52.80 to 39.79 seconds with the archive loaded. Both methods returned the same text and matched 22 references. All measurements use a single active request and normal block verification.
+One changed number near the end of a 65,536-token log made our original Qwen3.5-4B service read the whole file again. On a 12\,GiB RTX 3060, the wait for the first visible text was 35.28 seconds. Saving intermediate recurrent states in vLLM reduced it to 3.69 seconds. After changes to checkpoint placement, attention and eviction priority, the wait was 2.28 seconds. Reading a new log still took 33.55 seconds. When alternating two 65K files in separate terminals, giving existing paths higher eviction priority prevented ten reloads over two comparisons. Request time fell from 662 to 338 seconds. All ticket answers were correct but ten of 32 longer replies changed. Pairing a 49K file with a 65K one gave negligible savings. Separately, changing how vLLM enumerates cache copies preserved all 385 replies in a BF16 comparison. Median time to first text on 144 short requests sharing a partial page fell from 153 to 88 milliseconds. In a separate experiment, placing an attached Python project and a code edit in consecutive user messages added four tokens. Exact code matches rose from 9 to 31 in 48 paired trials after allowing removal of a Markdown fence. On 36 new edits, proposing continuations from the input with a switch to neural drafting reduced total terminal command time from 52.80 to 39.79 seconds with the archive loaded. Both methods returned the same text and matched 22 references. With two file paths retained and up to thirteen proposals, warm commands took 53.57 and 37.25 seconds. One reply changed, with the same 22 edits correct on both paths. All measurements use a single active request and normal block verification.
 \end{abstract}
 
 \section{A one-number change}
@@ -555,6 +555,18 @@ At 65K the comparison changed substantially. All 24 replies matched between meth
 
 A wider group therefore reduced verification rounds on the same 65K source edits from 1,207 to 899 while increasing total time more than sevenfold. The two launches used different workers. We cannot isolate the influence of reservation size, eviction order or changed kernels. Even the within-worker interval for the wider method includes a slowdown (Table~\ref{tab:drafts}). For this workload we retained the seven-proposal client.
 
+\paragraph{Holding both input paths in the wider worker.}
+We repeated the thirteen-proposal experiment, refreshing the existing cache paths to the two file boundaries as described in the file priority experiment below. The reported cache pool was unchanged at 139,145 tokens. In the 65K band all 48 edit requests now reused 64,576 input tokens. We recorded two surviving paths and 232 refreshed blocks at each release. The 14 full reloads disappeared. The control took 41.67\,s and the source route 28.89\,s for 24 requests each. Comparing each route with itself across the two launches, all 144 replies and output lengths matched.
+
+Across all sizes the control took 118.90\,s and the source route 79.10\,s. These include the individual suffix length calls. The 33.5\% saving in Table~\ref{tab:drafts} compares routes on the same worker. The source route lost one correct answer at 32K and gained one at 49K. A third reply changed while remaining incorrect. On the 69 source edits whose reply, length and hit matched the original seven-proposal run, time fell from 81.51 to 74.79\,s. For the 47 correct pairs in that subset the figures were 49.15 and 44.57\,s.
+
+Counting the whole sequence from its first request check to its last response, the wider comparison fell from 1,134 to 487\,s. Each sequence included six fresh file loads and both drafting routes. The cooling pauses alone occupied 293 and 135\,s respectively. We observed no active build worker at the sample times in the repeat. These observations describe serial requests to two cache namespaces on the same machine.
+
+\paragraph{Using the first MTP prediction.}
+On a second seven-proposal worker we kept the first proposed token from the MTP pass needed to advance its cache. Source scores are even integers. For scores below 14, the score for matching the two most recent tokens, we removed candidates that disagreed with this prediction and added one point to candidates that agreed. This preserves the ordering among strong matches and keeps every strong match above all weaker ones. When no passage qualified we used the prediction by itself before padding. The target verified the entire group in the usual way.
+
+In this run the control took 118.62\,s and lookup took 84.46\,s. The difference from the earlier source run was 1.46\%. All 72 source replies, token counts, finish reasons and prefix hits matched across launches. The number of verified rounds dropped on 69 edits and stayed constant on three. The total fell from 3,786 to 3,712 and the number accepting zero proposals from 873 to 725. On the 48 exact edits, time fell from 50.02 to 49.19\,s. This small difference is descriptive. The input functions were reused, and a resample over functions would omit launch-to-launch effects.
+
 \paragraph{New functions through the command line.}
 We then selected twelve more functions from the experiment and analysis scripts, none appearing in full in the three attached archives. Each instruction describes a single substitution. Both arms used the packaged client. For each length we first loaded the file in each namespace with a separate small edit. On the subsequent twelve edits each combination of order and namespace appeared three times. We held all three sizes together when resampling the twelve functions. We timed each command from subprocess launch until exit, including file access and the Python interpreter. Supervisor checks and deliberate pauses were timed separately. We compared the returned code with the requested substitution without executing it.
 
@@ -574,6 +586,68 @@ Input & Pairs & MTP & Source & Switched & Wins & Same & Exact \\
 The 36 command pairs saved 24.6\% (interval 17.4--31.4\%). Both methods reused equal numbers of tokens in all pairs, produced 9,929 tokens in total and matched the same 22 reference edits. Those 22 pairs took 30.97 and 20.99 seconds. Seven of the 14 other replies passed the structural filter. On four commands the lookup path switched back to MTP. None of these four replies matched. Median first text as reported inside the client changed from 262.5 to 264\,ms.
 
 Adding the first reads increases the totals to 122.56 and 109.02 seconds. The host supervisor inserted uneven delays in this interleaved schedule. Charging every check and pause to the following command gives 137.38 and 167.38 seconds including initial reads. Since work from the preceding request can cause a delay, these sums cannot estimate the elapsed times of two separate sessions.
+
+\ifdefined\FastCommandRows
+\paragraph{A choice of two proposal widths in one client.}
+We ran the same twelve terminal tasks at all three lengths on a worker
+that reserves thirteen proposals and refreshes the paths to the last
+two file boundaries. The control always uses six MTP proposals. The
+seven-token lookup uses the neural hint on weak matches. With thirteen
+it uses the original ranking. Both widths may revert to six MTP
+proposals. Each comparison starts a fresh server from the same package.
+The two launches test complete policies. They do not isolate width from
+the ranking rule, scheduling or background load.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{rrrrrrrr}
+\toprule
+Width & MTP & Source & Saved & Interval & Same & Exact & Total \\
+\midrule
+\FastCommandRows
+\bottomrule
+\end{tabular}
+\caption{Two-path terminal client. The left timings cover 36 warm
+commands per method in seconds. Percentage savings and central 95\%
+intervals use resampling by function. Same counts identical text and
+stop reasons. Exact counts reference matches in control and source
+order. Total seconds include both methods, six file opens and all
+checks and pauses on a loaded server.}
+\label{tab:fast-commands}
+\end{table}
+
+The thirteen-token comparison saved 30.5\% of warm command time.
+On the 22 pairs matching the reference, the sums were 31.46 and
+18.86\,s. Seven wrong suggestions on each path would still pass the
+syntax and name check. The sole difference in reply text concerned
+a function at 49K. Both completions introduced constants that were
+absent from the reference. At 65K all twelve replies matched.
+There were five source requests reusing 64 fewer tokens and three
+reusing 64 more than the control. No warm command lost the whole file.
+Requiring equal text, finish reason, output length and prefix hit in
+addition to the same prompt leaves 27 pairs. The sums on this
+descriptive subset fell from 39.31 to 26.97\,s.
+
+Median wait for first text changed from 272.5 to 270.5\,ms. The first
+three reads took another 69.73 and 69.44\,s respectively. Including
+those reads reduces the saving to 13.5\%. The full interleaved run
+included 52.73\,s of GPU cooling and 67.04\,s waiting for the host
+CPU. Two concurrent build jobs received temporary CPU quotas during
+part of the run. We verified restoration afterwards. The timing
+interval in Table~\ref{tab:fast-commands} captures variation across
+functions, without modelling changes in other workloads.
+
+At seven proposals, all 36 pairs matched in text and finish reason.
+Restricting this run to the 28 pairs with the same prefix hit reduced
+the two command totals to 41.75 and 31.33\,s. The complete schedule
+spent 21.01\,s waiting for the CPU and 60.99\,s cooling the GPU.
+Across launches, 35 source commands matched in reply, output length,
+stop reason and hit length. Thirteen proposals were faster in 29 of
+these and reduced their total from 37.42 to 34.57\,s. All 36 neural
+controls matched on the same criteria. Their totals differed by
+0.09\,s. These are repeated measurements of twelve functions, and
+each policy also faced a different host load.
+\fi
 
 \paragraph{Timing one mode throughout a session.}
 We started four fresh workers from the same packaged client. After two short warmup requests each worker opened three files and made twelve edit requests after each opening. Pair 1 used increasing file sizes and ran the MTP control first. Pair 2 reversed the order of methods, files and functions. The elapsed time of each session now includes all checks and pauses after warmup. The twelve functions repeat across pairs. These two schedules assess the contribution of waiting on this host.

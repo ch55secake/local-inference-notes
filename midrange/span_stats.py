@@ -15,7 +15,11 @@ from workload import SIZES
 
 
 def proposal_width(arm):
-    return {"backoff": 7, "backoff8": 7, "hint7": 7, "span13": 13}.get(arm, 6)
+    if arm in ("backoff", "backoff8", "hint7"):
+        return 7
+    if arm in ("span13", "steady13", "byte13"):
+        return 13
+    return 6
 
 
 def validate(rows, *, backoff=False):
@@ -278,7 +282,12 @@ def matched_rounds(groups, total, exact):
         ("span", "backoff"),
         ("backoff", "span13"),
         ("backoff", "hint7"),
+        ("span13", "steady13"),
+        ("backoff", "steady13"),
         ("span8", "backoff8"),
+        ("backoff", "backoff8"),
+        ("backoff8", "byte13"),
+        ("steady13", "byte13"),
     ):
 
         def edits(arm):
@@ -333,12 +342,67 @@ def matched_rounds(groups, total, exact):
             yield record
 
 
+def active_files(arm, folder, rows):
+    """Match each refresh receipt with its prefix lookup and API result."""
+    before = (folder / "states.check").read_text().splitlines()
+    after = (folder / "paths.check").read_text().splitlines()
+    for r, start, end in zip(rows, before, after, strict=True):
+        flag, n, point, hit, mask, pages, intact, moved = map(int, start.split())
+        size, mark, found, alive, refreshed = map(int, end.split())
+        require(
+            r.get("keep_file") == flag == 1
+            and size == n == r["input_tokens"]
+            and hit == r["reused"]
+            and mark == point
+            and (
+                point == (n - r["tail_tokens"]) // 64 * 64
+                if "tail_tokens" in r
+                else (
+                    arm in ("fast7", "focus-fast")
+                    and n - 2048 < point < n
+                    and point % 64 == 0
+                )
+            )
+            and pages == (point - 1) // 576
+            and 0 <= intact <= pages
+            and mask in range(4)
+            and 0 <= moved <= 4
+            and (not moved or (hit >= point and mask == 3 and intact == pages))
+            and (not found or (0 <= mark - found < 1152 and found % 64 == 0))
+            and 0 <= alive <= 2
+            and 0 <= refreshed <= 2 * (4 + 68608 // 576)
+            and bool(alive) == bool(refreshed),
+            r["case"],
+        )
+        yield {
+            "profile": arm,
+            "case": r["case"],
+            "size": r["size"],
+            "file": r["slot"],
+            "phase": r["phase"],
+            "mode": r["mode"],
+            "hit": hit,
+            "boundary": point,
+            "mask": mask,
+            "prior_pages": pages,
+            "intact": intact,
+            "boundary_blocks_moved": moved,
+            "found": found,
+            "active": alive,
+            "path_blocks_moved": refreshed,
+        }
+
+
 def tables(groups, root, directory, csv_file, first, total, exact, emitted):
-    cases, estimates, transitions = [], [], []
+    cases, estimates, transitions, audits = [], [], [], []
     for (arm, stem), rows in sorted(groups.items()):
         if stem not in ("proposals", "fallback"):
             continue
         receipts(root / arm / "routes.check", rows)
+        if arm == "steady13":
+            audits.extend(active_files(arm, root / arm, rows))
+        else:
+            require(all("keep_file" not in row for row in rows), arm)
         if stem == "fallback":
             transitions.extend(switches(arm, root / arm, rows))
         pairs = list(compare(arm, rows, first, total, exact, emitted))
@@ -346,6 +410,8 @@ def tables(groups, root, directory, csv_file, first, total, exact, emitted):
         estimates.extend(summary(arm, rows, pairs))
     if matched := list(matched_rounds(groups, total, exact)):
         csv_file(directory / "draft_changes.csv", matched)
+    if audits:
+        csv_file(directory / "draft_files.csv", audits)
     if transitions:
         csv_file(directory / "fallback.csv", transitions)
     if cases:

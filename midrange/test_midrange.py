@@ -44,6 +44,7 @@ import file_end
 import fragments
 import frame_stats
 import frame_trial
+import gpu_stats
 import history_trial
 import input_trial
 import midpoint
@@ -1243,6 +1244,45 @@ class Reload(unittest.TestCase):
 
 
 class SourceProposals(unittest.TestCase):
+    def test_two_paths_match_before_and_after_each_edit(self):
+        args = capture.arguments("fallback", "steady13")
+        self.assertEqual(
+            (args[0].name, args[1]), ("span_trial.py", ["--thirteen", "--keep-file"])
+        )
+        item = {
+            "case": "edit",
+            "size": 65536,
+            "slot": 1,
+            "phase": "edit",
+            "mode": "source",
+            "keep_file": 1,
+            "input_tokens": 64772,
+            "reused": 64576,
+            "tail_tokens": 180,
+        }
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "states.check").write_text("1 64772 64576 64576 3 112 112 4\n")
+            log = root / "paths.check"
+
+            def audit():
+                return list(span_stats.active_files("steady13", root, [item]))
+
+            log.write_text("64772 64576 64576 2 232\n")
+            self.assertEqual(audit()[0]["active"], 2)
+            for line in [
+                "64771 64576 64576 2 232",
+                "64772 64576 65728 2 232",
+                "64772 64576 64576 0 232",
+                "64772 64576 64576 3 232",
+            ]:
+                log.write_text(line + "\n")
+                with self.assertRaises(ValueError):
+                    audit()
+            log.write_text("")
+            with self.assertRaises(ValueError):
+                audit()
+
     def test_mtp_hint_ranking(self):
         for points in range(0, 39, 2):
             ordinary = weak_match.rank_score(points, 26, 37, 64)
@@ -1303,6 +1343,38 @@ class SourceProposals(unittest.TestCase):
                     self.assertEqual(a[0], b[0])
                     self.assertNotEqual(a[2], b[2])
                     self.assertNotEqual(a[3], b[3])
+
+    def test_width_comparison_keeps_matched_pairs_separate(self):
+        point = {
+            "size": 65536,
+            "case": "unseen_change",
+            "turn": 0,
+            "slot": 0,
+            "mode": "source",
+            "project_sha256": "project",
+            "source_sha256": "snippet",
+            "instruction": "Use the new option",
+            "group": "editor",
+            "input": 65502,
+            "reply": "def f(): return 1",
+            "finish": "stop",
+            "output": 6,
+            "correct": 1,
+            "reused": 65152,
+            "command_s": 0.71,
+            "first_text_ms": 104,
+        }
+
+        def compare(**changes):
+            return next(edit_stats.width_changes([point], [{**point, **changes}]))
+
+        self.assertEqual(compare(command_s=0.55)["matched"], 1)
+        self.assertEqual(compare(output=5)["matched"], 0)
+        self.assertEqual(compare(reused=65088)["matched"], 0)
+        self.assertEqual(compare(finish="length")["same_reply"], 0)
+        self.assertEqual(compare(reply="x")["matched"], 0)
+        with self.assertRaises(ValueError):
+            compare(input=65499)
 
     def test_session_schedule(self):
         cases = list(edit_cases.cases())
@@ -2344,6 +2416,64 @@ class TextCache(unittest.TestCase):
 
 @patch.dict(quiet.os.environ, {"RAKE_WAIT_FOR_BUILD": "0", "RAKE_COOL_GAPS": "0"})
 class Thermals(unittest.TestCase):
+    def test_host_waits(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "host-waits.txt"
+            self.assertEqual(gpu_stats.host_holds(path), [])
+            pair = "a hold 2026-12-31T21:23:29\na submit 2026-12-31T21:24:13 44.021\n"
+            path.write_text(pair)
+            self.assertEqual(gpu_stats.host_holds(path), [44.021])
+            for bad in (
+                pair.splitlines()[0],
+                pair.replace("a submit", "b submit"),
+                pair.replace("44.021", "41.002"),
+            ):
+                path.write_text(bad)
+                with self.assertRaises(ValueError):
+                    gpu_stats.host_holds(path)
+
+    def test_ci_limits(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "quotas.csv"
+            start = "2026-12-31T20:00:00"
+            end = "2026-12-31T20:00:10"
+            header = "start_utc,end_utc,quota_us,period_us,original_us,restored_us\n"
+            good = f"{start},{end},60000,100000,max,max\n"
+            self.assertEqual(gpu_stats.job_limits(path, start, end), [])
+            path.write_text(header + good * 2)
+            self.assertEqual(gpu_stats.job_limits(path, start, end), [10, 10])
+            for row in [
+                good.replace("max,max", "max,60000"),
+                good.replace("60000", "0"),
+                good.replace(end, start),
+                good.replace(end, "2026-12-31T20:01:40"),
+            ]:
+                path.write_text(header + row)
+                with self.assertRaises(ValueError):
+                    gpu_stats.job_limits(path, start, end)
+
+    def test_shared_samples(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            path = root / "shared.csv"
+            path.write_text(
+                "sampled_at,workers,available_kib,load1\nA,0,8192,0.5\nB,2,7168,4.5\n"
+            )
+            watch = root / "watch.csv"
+            watch.write_text("sampled_at,gpu_c\nA,66\nB,50\n")
+            report = gpu_stats.shared_launch(path)
+            self.assertEqual(
+                (
+                    report["with_runner"],
+                    report["max_runners"],
+                    report["min_available_mib"],
+                ),
+                (1, 2, 7),
+            )
+            watch.write_text("sampled_at,gpu_c\nA,66\nC,50\n")
+            with self.assertRaises(ValueError):
+                gpu_stats.shared_launch(path)
+
     def test_capture_uses_one_gate_per_request(self):
         with patch.dict(quiet.os.environ, {"RAKE_QUIET": "0"}):
             self.assertEqual(capture.hooks(Path(".")), [])
@@ -2903,6 +3033,61 @@ class Package(unittest.TestCase):
                     hashlib.sha256((root / "SHA256SUMS").read_bytes()).hexdigest()
                     + "  SHA256SUMS",
                 )
+
+    def test_fast_package_and_width_selection(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d) / "focus-fast"
+            profile_builder.assemble(root, **profile_builder.PROFILES[root.name])
+            recorded = json.loads(
+                (profile_builder.HERE / "snapshots/manifests.json").read_bytes()
+            )[root.name]
+            manifest = root / "SHA256SUMS"
+            self.assertEqual(
+                hashlib.sha256(manifest.read_bytes()).hexdigest(), recorded
+            )
+            for line in manifest.read_text().splitlines():
+                expected, name = line.split("  ")
+                self.assertEqual(
+                    hashlib.sha256((root / name).read_bytes()).hexdigest(),
+                    expected,
+                    name,
+                )
+            cmd = [sys.executable, "-SB", "ask9.py", "demo"]
+            ctx = ["--context", "samples/project-32768.txt", "--edit", "fix"]
+            for flags, reason in [
+                (["--drafts", "13"], "with --source-drafts"),
+                (["--source-drafts", "--drafts", "6"], "seven or thirteen"),
+                (["--source-drafts", "--temperature", "0.3"], "temperature zero"),
+                (["--quick"], "normal verification"),
+            ]:
+                response = subprocess.run(
+                    cmd + ctx + flags,
+                    cwd=root,
+                    input="def status(): return True",
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(response.returncode, 2)
+                self.assertIn(reason, response.stderr)
+            plugin = root / "swift/rake_swift"
+            choose = runpy.run_path(str(plugin / "backoff.py"))["choose"]
+            for width in (7, 13):
+                for advance in (2, 3):
+                    req = SimpleNamespace(
+                        sampling_params=SimpleNamespace(
+                            temperature=0, extra_args={"rake_proposal": "source"}
+                        ),
+                        num_prompt_tokens=65536,
+                        num_output_tokens=1,
+                    )
+                    for _ in range(12):
+                        self.assertEqual(choose(req, width), width)
+                        req.num_output_tokens += advance
+                    self.assertEqual(choose(req, width), 6 if advance == 2 else width)
+                    req.num_output_tokens += width
+                    self.assertEqual(choose(req, width), 6 if advance == 2 else width)
+            self.assertEqual(choose(req, 6), 6)
 
     def test_begin_client(self):
         with tempfile.TemporaryDirectory() as d:

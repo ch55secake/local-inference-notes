@@ -418,8 +418,10 @@ def draft_rows(data):
         ("backoff", "BF16, seven", "fallback"),
         ("hint7", "BF16, hint 7", "fallback"),
         ("span13", "BF16, thirteen", "fallback"),
+        ("steady13", "BF16, two files", "fallback"),
         ("span8", "INT8, six", "proposals"),
         ("backoff8", "INT8, seven", "fallback"),
+        ("byte13", "INT8, thirteen", "fallback"),
     ):
         if (arm, suite) not in data:
             continue
@@ -456,6 +458,27 @@ def command_edits():
             row["wins"],
             row["same_reply"],
             f"{row['neural_correct']} / {row['source_correct']}",
+        )
+
+
+def fast_commands():
+    for name, width in r.edit_stats.FAST:
+        folder = r.DATA / name
+        if not (folder / "client.jsonl").exists():
+            continue
+        records = list(r.edit_stats.fast_read(folder, width))
+        pairs = list(r.edit_stats.compare(records))
+        s = list(r.edit_stats.summary(pairs))[-1]
+        times = r.edit_stats.fast_timings(folder, records)
+        yield (
+            width,
+            f"{s['neural_command_s']:.2f}",
+            f"{s['source_command_s']:.2f}",
+            f"{s['saved_pct']:.1f}",
+            f"[{s['p025']:.1f}, {s['p975']:.1f}]",
+            s["same_reply"],
+            f"{s['neural_correct']} / {s['source_correct']}",
+            f"{times['commands_and_checks_s']:.1f}",
         )
 
 
@@ -795,6 +818,8 @@ def make():
     out += table("OutputRows", output_rows(data))
     out += table("DraftRows", draft_rows(data))
     out += table("CommandEditRows", command_edits())
+    if commands := list(fast_commands()):
+        out += table("FastCommandRows", commands)
     out += table("EditSessionRows", edit_sessions())
     out += table("ChatRows", chat_rows(data))
     out += table("HistoryRows", history_rows(data))

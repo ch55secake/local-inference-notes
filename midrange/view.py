@@ -475,9 +475,42 @@ def openings():
     return records
 
 
+def draft_changes(pairs, responses, tasks=None):
+    """Keep actual line changes visible, including errors in matching replies."""
+    by_id = {
+        (r["size"], r["case" if tasks else "kind"], r["mode"]): r
+        for r in responses
+        if (r["case"] != "load" if tasks else r["phase"] == "edit")
+    }
+    require(len(by_id) == 2 * len(pairs), "missing edit response")
+    for pair in pairs:
+        key = pair["function"]
+        if tasks:
+            request = tasks[key]
+            pair["instruction"] = request["instruction"]
+            pair["requested"] = patch_lines(request["source"], request["expected"])
+        for mode in ("neural", "source"):
+            r = by_id[pair["size"], key, mode]
+            expected = tasks[key]["expected"] if tasks else r["expected"]
+            reply = target.unfence(r["reply"])
+            exact = reply == expected and r["finish"] == "stop"
+            require(exact == bool(pair[mode + "_correct"]), key)
+            pair[mode + "_diff"] = patch_lines(expected, reply)
+            pair[mode + "_finish"] = r["finish"]
+
+
 def drafts():
     tests = {}
-    for arm in ("span", "backoff", "hint7", "span13", "span8", "backoff8"):
+    for arm in (
+        "span",
+        "backoff",
+        "hint7",
+        "span13",
+        "steady13",
+        "span8",
+        "backoff8",
+        "byte13",
+    ):
         fallback = span_stats.proposal_width(arm) > 6
         suite = "fallback" if fallback else "proposals"
         if not (DATA / arm / (suite + ".trace")).is_file():
@@ -494,18 +527,26 @@ def drafts():
             for m, p in zip(marks, pairs, strict=True):
                 require(m["case"].endswith("-" + p["function"]), m["case"])
                 p["fallback_calls"] = m["neural_calls"]
+        draft_changes(pairs, rows)
         tests[arm] = pairs
-    folder = DATA / "focus-edit"
-    if (folder / "client.jsonl").is_file():
-        tests["terminal"] = items = list(
-            edit_stats.compare(list(edit_stats.read(folder)))
+    tasks = {t["id"]: t for t in edit_cases.cases()}
+    for name, width in (("focus-edit", None), *edit_stats.FAST):
+        folder = DATA / name
+        if not (folder / "client.jsonl").is_file():
+            continue
+        records = (
+            edit_stats.fast_read(folder, width) if width else edit_stats.read(folder)
         )
+        records = list(records)
+        items = list(edit_stats.compare(records))
+        label = "terminal" + str(width or "")
         for p in items:
             for mode in ("neural", "source"):
                 p[mode + "_total_ms"] = 1000 * p.pop(mode + "_command_s")
                 p[mode + "_tokens"] = p.pop(mode + "_output")
                 p[mode + "_first_ms"] = p.pop(mode + "_first_text_ms")
-        tests["terminal"] = [p for p in items if p["function"] != "load"]
+        tests[label] = [p for p in items if p["function"] != "load"]
+        draft_changes(tests[label], records, tasks)
     return tests
 
 

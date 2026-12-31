@@ -29,6 +29,7 @@ import index_stats
 import input_stats
 import name_stats
 import offset_stats
+import output_rows
 import output_trial
 import pair_stats
 import paired
@@ -1563,6 +1564,8 @@ def practice_summary(groups):
         if stem != "practice":
             continue
         baseline = "int8" if arm in {"copies8", "edge8"} else "followup"
+        if arm == "output8":
+            baseline = "edge8"
         original = groups[baseline, "practice"]
         matched(original, series)
         for n in (*SIZES, 0):
@@ -1606,6 +1609,7 @@ def writing_rates(groups):
         "copies8",
         "edge",
         "edge8",
+        "output8",
     ):
         if (tag, "confirm") not in groups:
             continue
@@ -1906,6 +1910,13 @@ def tables(directory):
     timings = list(elapsed.summary(DATA, groups, total, require))
     if timings:
         csv_file(directory / "elapsed.csv", timings)
+    if ("output8", "practice") in groups:
+        csv_file(
+            directory / "draft_vocabulary.csv",
+            output_rows.comparisons(
+                groups, "edge8", "output8", matched, require, total, unfenced, streaming
+            ),
+        )
     gpu_stats.tables(directory, csv_file)
     print(sum(map(len, groups.values())), "requests in", len(groups), "traces")
 

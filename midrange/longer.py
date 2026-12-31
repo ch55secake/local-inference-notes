@@ -1,4 +1,4 @@
-"""Assemble a separate 13-slot research worker from the measured BF16 profile."""
+"""Assemble a separate 13-slot research worker from either cache profile."""
 
 
 def change(path, before, after, occurrences=1):
@@ -8,7 +8,7 @@ def change(path, before, after, occurrences=1):
     path.write_text(old.replace(before, after))
 
 
-def configure(root):
+def configure(root, *, int8=False):
     """Replace the eight-slot graph with thirteen, keeping six for the control.
 
     With this model the convolution stores 3+13 columns per layer and the
@@ -43,10 +43,13 @@ def configure(root):
     change(policy, "width == 7", "width == 13")
     change(policy, "advance > 8", "advance > 14")
     # A verification group has at most fourteen queries. Keep all target
-    # pages and restrict only the MTP layer to its usual seven recent pages.
+    # pages and restrict only the MTP layer to its usual recent pages.
     change(plugin / "pages.py", "1 <= q <= 9", "1 <= q <= 14")
     change(plugin / "draft.py", "max_query_len <= 9", "max_query_len <= 14")
     change(plugin / "mixed.py", "max_query_len <= 9", "max_query_len <= 14")
+    if int8:
+        wider_int8(plugin / "mixed.py")
+        return
     target = plugin / "wide.py"
     change(target, "five to nine", "five to fourteen")
     change(target, "length <= 9", "length <= 14")
@@ -62,4 +65,21 @@ def configure(root):
         "    return (nine if length == 9 else wide)(**args)",
         "    if length > 9:\n        return fourteen(**args)\n"
         "    return (nine if length == 9 else wide)(**args)",
+    )
+
+
+def wider_int8(target):
+    """Use the native scale layout. Only verification groups of 10–14 change."""
+    change(
+        target,
+        "def short(**args):",
+        "fourteen = private(wide, MAX_3D_QUERY_LEN=14)\n\n\ndef short(**args):",
+    )
+    change(
+        target,
+        "    if 3 <= n <= 9 and q.shape[0] <= 64:",
+        """    if 10 <= n <= 14 and q.shape[0] <= 64:
+        segments = 32
+        launch = fourteen
+    elif 3 <= n <= 9 and q.shape[0] <= 64:""",
     )

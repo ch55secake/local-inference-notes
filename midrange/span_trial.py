@@ -73,11 +73,13 @@ def configured(size, files, source_width):
 
 
 @contextmanager
-def proposal(mode):
+def proposal(mode, keep_file=False):
     original = probe.request
 
     def send(*args, params, **kwargs):
         opts = {**params["vllm_xargs"], "rake_proposal": mode}
+        if keep_file:
+            opts["rake_keep_file"] = 1
         return original(*args, params={**params, "vllm_xargs": opts}, **kwargs)
 
     try:
@@ -96,6 +98,11 @@ def main():
     parser.add_argument("name")
     parser.add_argument("out", type=Path)
     parser.add_argument("--source", type=Path)
+    parser.add_argument(
+        "--keep-file",
+        action="store_true",
+        help="Refresh both active file paths after each request",
+    )
     switches = parser.add_mutually_exclusive_group()
     switches.add_argument("--backoff", action="store_true")
     switches.add_argument("--thirteen", action="store_true")
@@ -116,7 +123,7 @@ def main():
                 elapsed = 1000 * (time.perf_counter() - start)
                 if not tail:
                     raise ValueError("No suffix length")
-                with proposal(mode):
+                with proposal(mode, args.keep_file):
                     row = run_one(
                         server,
                         identity(size, phase, slot, mode, key),
@@ -136,6 +143,8 @@ def main():
                         hint_ms=round(elapsed, 4),
                         salt=f"proposal-{size}-{slot}",
                     )
+                if args.keep_file:
+                    row["keep_file"] = 1
                 print(json.dumps(row, separators=(",", ":")), file=out, flush=True)
 
 

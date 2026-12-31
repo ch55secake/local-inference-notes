@@ -87,11 +87,14 @@ The [builder](profile_builder.py) creates the following variants. Except for the
 | `projects` | The four-draft BF16 server from `isolated` with the [three-file client](PROJECTS.md). The second server labelled `projects-ends` used the same package. |
 | `during` | The isolated server with the optional [active-file refresh](active_states.py). The two independent service launches use tags `during0` and `during1`. |
 | `replay` | Four reserved draft positions, native ReplaySSM with a 32-token buffer and 768-token pages. |
-| `offset64`, `offset16`, `offset32` | Optional design only. Match every 64, 16 or 32 tokens on three new logs. The first and last builds reproduce Edge and Grain byte for byte. |
-| `span`, `span8` | The BF16 source trial used `edge`. The `edge8` version is an unmeasured option. |
-| `backoff`, `backoff8` | Start with seven source proposals for edits and fall back to six neural proposals when few tokens are accepted. Only BF16 was measured. |
-| `span13` | Widen the BF16 worker to thirteen source proposals with the same fallback rule. |
-| `hint7` | Optional design only. Use a single MTP prediction to choose weak source matches on the seven-proposal worker. |
+| `offset64`, `offset16`, `offset32` | Match every 64, 16 or 32 tokens on three new logs. The first and last builds reproduce Edge and Grain byte for byte. |
+| `span`, `span8` | Six proposals from the source or from MTP, on `edge` or `edge8`. |
+| `backoff`, `backoff8` | Start with seven source proposals for edits and fall back to six neural proposals when few tokens are accepted. Use BF16 or INT8 attention. |
+| `span13`, `byte13` | Widen the BF16 or INT8 worker to thirteen source proposals with the same fallback rule. |
+| `output8` | Repeat the writing and Python tasks on `edge8` with the Output vocabulary in the neural drafter. |
+| `steady13` | Refresh the last two complete paths on the thirteen-proposal worker. |
+| `hint7` | Use a single MTP prediction to choose weak source matches on the seven-proposal worker. |
+| `focus-fast` | Support seven proposals with the weak-match hint and thirteen with the original ranking. Give priority to two paths on both sides of the edit comparison. |
 | `focus-edit` | Expose source proposals with fallback to the Focus edit client. |
 | `focus-name` | Add a continuation starting at the Python function name and permit CPU text reuse for this layout. |
 | `turns`, `dialogue` | Two independent copies of Edge for history and chat tests. |
@@ -119,6 +122,22 @@ After the second interrupted placement run we tightened the private supervisor a
 On a new worker, prewarm the generator, then run [the exercise](PROJECTS.md) with `--json` to write one record per visit. We used the packaged `ask9.py` command against its matching server in a temporary working directory, with tracing and the private supervisor. The server and client files were checked against the same manifest. For the control, start a fresh worker and use `--checkpoints ends`. Use `RAKE_TRACE_RETURNS=1` in the server environment to save priority records. The package test rebuilds the sample logs, matches the worker code against the isolated profile, and checks the digest of the package manifest. The [offline replay](client_trials.py) verifies the nine document and query hashes, expected tickets, timing order, cache counts and policy records. An incorrect answer stays incorrect in the table.
 
 We time the Python process separately from the interval the client reports. The sum of the nine command durations includes interpreter startup, file reads and client setup. The checks measure the separate wait before each command. The combined time excludes setup of the test directory, document writes, result formatting and server startup. The [GPU sampling](board.py) starts just before the exercise and ends on exit. We integrate the reported power from the first to the last sample, without extending either edge. This is a different interval from the timestamped HTTP sequences below. The replay checks that it differs from the combined command and check time by less than two seconds.
+
+### Running alongside builds
+
+For trials listed in [shared_host.csv](shared_host.csv) we allowed jobs to start during inference. From the same unpacked profile, replace the server command in the hardware setup with the [shared-host supervisor](shared_run.py). The private test scope on Rake used `MemoryHigh=8G`, `MemoryMax=9600M` and `MemorySwapMax=0`. The regular user launches the worker. The scope must contain the supervisor and its child. The commands assume that `.venv`, `models`, `headers` and `engine-cache` in the working directory already point to the corresponding base installation directories.
+
+```bash
+export RAKE_READAHEAD=1 RAKE_LIBRARY_HINTS=1 RAKE_TRACE_COPIES=1
+export RAKE_TRACE_PROPOSALS=1  # for the proposal experiments
+python3 -ISB "$root/midrange/shared_run.py" run bash swift/launch.sh trial >worker.log 2>&1
+```
+
+The supervisor checks the CPU and NVMe between GPU samples. Its local cutoffs are 90°C on the CPU, 70°C on the drive and 80°C on the GPU. It stops the worker on a reported thermal slowdown. The first run, `hint7`, used the same checks in a local wrapper. Each combined sample has a UTC time, worker count from `pgrep -x Runner.Worker`, available host memory in KiB and one-minute load average. Keep the sensor rows as `watch.csv` and host observations as `shared.csv`. The replay checks their timestamps in order. The counts cover startup through shutdown. A sample with a runner says nothing about its CPU use. Short jobs could fall between samples.
+
+In the second terminal use `RAKE_COOL_GAPS=1 RAKE_WAIT_FOR_BUILD=0` with the capture command. Preserve the warmup checks and rename `gaps.log` to `gaps.txt` for offline replay. If the CPU reaches 79°C while a job is running, the next submission waits for four successive readings at or below 74°C. The GPU cooling rule is unchanged. No build process is signalled by this supervisor.
+
+During the seven-proposal INT8 test (`backoff8`), a separate foreground command temporarily limited CPU time for three running CI jobs. Each received up to 60 ms per 100 ms period across its processes. One job ended before a third began. We restored each previous unlimited setting on job or trial exit and verified all three values. [Intervals](data/backoff8/quotas.csv) are recorded to the second in UTC. The worker-seconds in [shared_host.csv](shared_host.csv) count overlapping intervals separately. They do not measure elapsed delay, CPU work lost or job outcomes. During the [thirteen-proposal terminal comparison](data/focus-fast/quotas.csv) two of the same workers had 50 ms per 100 ms period, first for seven seconds, then for part of the 49K and 65K measurements. Both limits expired with the trial or the affected job. We did not change CI settings in the public client or reproduction scripts. Compare methods within each launch. CI load, cooling and clock changes can affect timing comparisons across workers.
 
 ### Measuring time between requests
 
@@ -350,13 +369,36 @@ The standard capture invokes `span_trial.py --backoff` and writes `fallback.trac
 
 To test longer continuations, use the separate BF16 research profile `span13`. The trial keeps the six-token neural control and uses `span_trial.py --thirteen`. It uses the same rule for switching to six MTP tokens. We replace the eight-slot graph reservation with thirteen, retune the target attention tile for groups of 10 to 14 queries and extend the page mapper for the single draft layer. This changes the worker even for control requests. Compare within each launch first. The [builder](longer.py) checks the files before applying the changes. Each group still goes through normal block verification.
 
-### Reusing the first neural prediction
+### Attention and the INT8 comparison
 
-This procedure and its CPU checks are included for reproduction. No GPU estimate from this design contributes to the results.
+Run [wide_trial.py](wide_trial.py) with the BF16 `steady13` worker on an otherwise unused GPU. For example, after copying this directory without any data to `../probe`, run the following from that worker with the model environment available.
+
+```bash
+PYTHONPATH="$PWD/swift" .venv/bin/python -B ../probe/wide_trial.py > tiles.check
+sha256sum ../probe/wide_trial.py ../steady13/SHA256SUMS > source.check
+```
+
+The [replay](wide_queries.csv) compares four sequence lengths and four query counts. For each pair it records the installed BF16 kernel and 36 alternatives, with two layouts, six tile configurations and three partition counts. It reuses the same random cache after packing one INT8 copy. Compare the maximum relative difference and the median time for each shape. At fourteen queries, the 32-by-32 INT8 tile with four warps, two stages and 32 partitions took 1.131 ms at 65K. The 64-by-32 choice took 1.559 ms. The `byte13` worker uses the first configuration on its eligible 10–14-query path. This timing covers just one attention operation.
+
+Use `span_trial.py` on `span8`, `--backoff` on `backoff8` and `--thirteen` on `byte13`, each on a fresh INT8 worker with the same full archive schedule and route receipts as the corresponding BF16 launch. These workers use 1,152-token pages. They do not run the two-path BF16 eviction rule. The example in [draft_changes.csv](draft_changes.csv) holds input, placement and instruction fixed. The matched subset also requires the same reused prefix length, exact reply, output length and finish reason. Cross-worker comparisons can also reflect host load and the different page geometries.
+
+### Retaining two files with the wider worker
+
+Use `steady13` with `span_trial.py --thirteen --keep-file` on the same prompts as `span13`. Both routes ask the worker to refresh the two most recently used paths. A path includes the earlier attention pages and the last matching attention and recurrent states. The [hook](active_files.py) moves only existing pages in the eviction queue. It gives no guarantee that either file stays available. The attention settings and 0.88 memory fraction are unchanged.
+
+Keep the eight numbers after each `File checkpoint audit` in `states.check` and the five after each `Active file paths` in `paths.check`. One pair is expected per request including loads and sampled controls. The [offline comparison](span_stats.py) checks each pair against the prompt size, reused prefix and suffix length, counts lost pages, and checks which active paths the worker refreshed. Compare full reloads and total time for both routes. Also compare identical replies with the same hit length across launches.
+
+### Reusing the first neural prediction
 
 The source drafter runs one MTP step each round to advance that cache. In the preceding tests lookup ignored its token. On the BF16 `hint7` worker, [change the ranking](weak_match.py) inside the existing scan. Keep any score of at least fourteen, the value of matching the last two tokens. For a lower score keep only passages starting with that MTP token and add one to their score. This gives an isolated token a chance even when its preceding context had no matches. A weak match cannot beat a strong one since the original scores are even. If the hint is unavailable, use the original rule. If the hint is valid but no source passage qualifies, use that token first and fill the remaining slots as before.
 
 Keep the threshold fixed across archives. Use `span_trial.py --backoff` with the same receipts and warmup as `backoff`. Compare each against the neural control on its own worker, then compare verified rounds at matching replies across the two launches. Count any changed answers separately. Throughput alone can improve if an incorrect answer is easier to copy.
+
+### Both widths in a terminal
+
+Build `focus-fast` and set `RAKE_TRACE_PROPOSALS=1` in the serving terminal. Use a fresh server for each width. The seven-token method uses the first MTP prediction on weak matches. The thirteen-token method passes a zero vocabulary size to the hint check, disabling it. The 13-slot worker retains two paths on all attached edit commands. Its attention cache remains in BF16. Compare the methods separately against six neural proposals on their own launch. The twelve functions come from the earlier Focus Edit trial and are distinct from the 24 in the API comparison.
+
+Run `RAKE_COOL_GAPS=1 python3 -SB try_edit.py trial --compare --json --drafts 13` as `focus-fast` and repeat with `7` as `fast7`. Save stdout in `client.jsonl` with one `stage.gpu` covering the command. Save the same route and fallback receipts as for the API trial, the two path receipts, plus the check log as `client-gaps.txt`. There are 78 commands including the loads. The first two check rows are the short warmup requests. Each source route must have the selected width. Each command must have one priority receipt and one path receipt. Rebuild [both comparisons](edit_stats.py) with the exact same package digest. The interval resamples the twelve functions, keeping all three sizes together.
 
 ### Fresh edit commands
 

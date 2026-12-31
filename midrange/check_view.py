@@ -234,7 +234,7 @@ def check(browser, file, capture):
                 page.locator("#draft-filter").select_option("all")
                 page.locator("#draft-band").select_option("0")
                 assert page.locator("#draft-case option").count() == (
-                    36 if run == "terminal" else 72
+                    36 if run.startswith("terminal") else 72
                 )
                 assert page.evaluate("document.body.scrollWidth") <= width
                 page.locator("#draft-band").select_option(str(n))
@@ -242,13 +242,15 @@ def check(browser, file, capture):
                     page.locator("#draft-filter").select_option(group)
                     choices = page.locator("#draft-case option")
                     if group == "all":
-                        assert choices.count() == (12 if run == "terminal" else 24)
+                        assert choices.count() == (
+                            12 if run.startswith("terminal") else 24
+                        )
                     if choices.count():
                         page.locator("#draft-case").select_option(
                             index=choices.count() - 1
                         )
                         assert page.locator("#draft-table tbody tr").count() == (
-                            5 if run == "terminal" else 7
+                            5 if run.startswith("terminal") else 7
                         )
                         assert page.locator("#draft-cost .bar").count() == 2
                         assert page.evaluate("document.body.scrollWidth") <= width
@@ -484,6 +486,25 @@ def check(browser, file, capture):
             page.locator("#revision").select_option("10")
             page.evaluate("window.scrollTo(0, 0)")
             page.screenshot(path=str(capture / f"preview-{width}.png"), full_page=True)
+    if "terminal13" in runs:
+        for width in (1200, 385):
+            page.set_viewport_size({"width": width, "height": 880})
+            page.goto(file.as_uri() + "?run=terminal13&band=49152#drafts")
+            assert page.locator("#draft-arm").input_value() == "terminal13"
+            assert page.locator("#draft-band").input_value() == "49152"
+            page.locator("#draft-case").select_option("49152-shift_trial.design")
+            page.locator("#draft-difference").evaluate("el=>el.open=true")
+            detail = page.locator("#draft-text")
+            assert detail.locator("pre").count() == 3
+            assert "DURING_SEEDS" in detail.inner_text()
+            assert "Difference from the reference" in detail.inner_text()
+            assert page.evaluate("document.body.scrollWidth") <= width
+            if capture:
+                detail.screenshot(path=str(capture / f"terminal-diff-{width}.png"))
+            page.locator("#draft-filter").select_option("exact")
+            assert "Exact match" in detail.inner_text()
+            assert detail.locator("pre").count() == 1
+            page.goto(file.as_uri())
     assert not errors, errors
     print(
         "Lengths, follow-ups, sources, edits, switches and revisions passed at both widths."

@@ -24,6 +24,7 @@ def export(
     focus_edit=False,
     focus_name=False,
     focus_pair=False,
+    focus_fast=False,
 ):
     if destination.is_symlink() or destination.exists():
         raise FileExistsError("Choose a new destination")
@@ -39,13 +40,16 @@ def export(
                     focus_edit,
                     focus_name,
                     focus_pair,
+                    focus_fast,
                 )
             )
             > 1
         ):
             raise ValueError("Choose one service")
         base = "extended" if extended else "long"
-        if focus_pair:
+        if focus_fast:
+            base = "focus-fast"
+        elif focus_pair:
             base = "focus-pair"
         elif focus_name:
             base = "focus-name"
@@ -64,6 +68,7 @@ def export(
             or focus_edit
             or focus_name
             or focus_pair
+            or focus_fast
         ):
             sys.path.insert(0, str(ROOT / "midrange"))
             import profile_builder
@@ -151,6 +156,11 @@ if __name__ == "__main__":
         action="store_true",
         help="Build the BF16 client for two alternating files.",
     )
+    group.add_argument(
+        "--focus-fast",
+        action="store_true",
+        help="Build the BF16 file client with seven and thirteen verified source proposals.",
+    )
     args = p.parse_args()
     export(
         args.destination,
@@ -162,4 +172,5 @@ if __name__ == "__main__":
         focus_edit=args.focus_edit,
         focus_name=args.focus_name,
         focus_pair=args.focus_pair,
+        focus_fast=args.focus_fast,
     )

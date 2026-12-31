@@ -38,8 +38,10 @@ RUNS["anchors"] = ("projects",)
 RUNS["spread"] = RUNS["isolated"] = ("shift0", "shift1", "shift2")
 RUNS["history"] = RUNS["resident"] = RUNS["trio"] = ("rotation", "edits")
 RUNS["during"] = ("keep0", "keep1")
+RUNS["output8"] = ("confirm", "practice")
 RUNS["span"] = RUNS["span8"] = ("proposals",)
 RUNS["backoff"] = RUNS["backoff8"] = RUNS["span13"] = RUNS["hint7"] = ("fallback",)
+RUNS["byte13"] = RUNS["steady13"] = ("fallback",)
 RUNS["within"] = RUNS["within8"] = ("within",)
 
 
@@ -87,9 +89,11 @@ def arguments(key, profile):
         return HERE / "project_trial.py", ["--anchors"] + (
             ["--reverse"] if profile == "isolated" else []
         )
+    if key == "fallback" and profile == "steady13":
+        return HERE / "span_trial.py", ["--thirteen", "--keep-file"]
     if key == "fallback":
         return HERE / "span_trial.py", [
-            "--thirteen" if profile == "span13" else "--backoff"
+            "--thirteen" if profile in ("span13", "byte13") else "--backoff"
         ]
     if key == "proposals":
         return HERE / "span_trial.py", []
@@ -194,6 +198,7 @@ def main():
             "int8",
             "edge",
             "edge8",
+            "output8",
             "copies",
             "copies8",
             "focus8",

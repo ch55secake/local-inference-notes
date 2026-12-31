@@ -633,12 +633,48 @@ def build_checks(tmp):
             == (ROOT / "midrange/name_prefill.py").read_bytes()
         )
         assert z.testzip() is None
+    archive, repeated = focus / "focus-fast.zip", focus / "fast-again.zip"
+    print(run("scripts/export_long.py", archive, "--focus-fast").strip(), flush=True)
+    run("scripts/export_long.py", repeated, "--focus-fast")
+    same(archive, repeated)
+    with ZipFile(archive) as z:
+        base = "focus-fast/"
+        digest = hashlib.sha256(z.read(base + "SHA256SUMS")).hexdigest()
+        assert (
+            digest
+            == json.loads((ROOT / "midrange/snapshots/manifests.json").read_text())[
+                "focus-fast"
+            ]
+        )
+        assert z.read(base + "README.md") == (ROOT / "midrange/FAST.md").read_bytes()
+        assert b'data["fast_edit"]=True' in z.read(base + "serve.sh")
+        assert b"width in (7, 13)" in z.read(
+            base + "swift/rake_swift/source_proposals.py"
+        )
+        assert b"--source-drafts" in z.read(base + "ask9.py")
+        assert z.testzip() is None
     guide = overview(ROOT, "1234567890abcdef")
     assert "1234567890</span>" in guide and "{{" not in guide
     payload = json.loads(guide.split("const measures=", 1)[1].splitlines()[0])
     assert payload["files"]["focus"]["65536"][3] == ["Late edit", 2255, 65535, 62208]
     assert payload["files"]["focus8"]["32768"][1][-3] == 104
+    assert payload["drafts"]["65536"]["steady13"]["source_reloads"] == 0
+    assert payload["drafts"]["65536"]["span13"]["source_reloads"] == 6
+    assert set(payload["commands"]) == {"32768", "49152", "65536", "all"}
+    for b, trials in payload["commands"].items():
+        assert set(trials) == {"7", "13"}
+        for row in trials.values():
+            assert row["pairs"] == (36 if b == "all" else 12)
+            for role in ("neural", "source"):
+                assert row[f"{role}_load_s"] > 0 and row[f"{role}_command_s"] > 0
+    thirteen = payload["commands"]["all"]["13"]
+    assert (thirteen["same_reply"], thirteen["same_reuse"]) == (35, 28)
+    assert (thirteen["neural_correct"], thirteen["source_correct"]) == (22, 22)
+    assert round(thirteen["source_command_s"], 2) == 37.25
+    assert round(thirteen["neural_command_s"], 2) == 53.57
     assert set(payload) == {
+        "commands",
+        "drafts",
         "files",
         "project",
         "edit",
