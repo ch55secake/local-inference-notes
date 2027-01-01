@@ -2,7 +2,7 @@
 
 The [draft length study](stride/README.md) compares normal verification on the 4B profile. Four drafts worked well for chat. Six helped when returning an edited Python function. Try the [optional client](stride/CHAT.md) at `~/qwen35/stride`, [inspect the exact edits](stride/compare.html#order-fresh-6) or [replay the measurements](stride/REPLAY.md).
 
-For the [current chat profiles and first-message measurements](warm/README.md), start `bash chat9.sh demo sprint4` from `~/qwen35` on Rake. The [reply viewer](warm/compare.html) compares speed and repetition. The [client guide](warm/install/README.txt) covers the updated `--quick` flag and `--long`. The [Steady measurements](latency/README.md) cover the earlier fix for streaming pauses. The results below describe the previous setup.
+For the current client, follow the [Last Step setup](../../README.md#on-the-gpu-host). To retrace the earlier chat experiments, see [Steady and streaming pauses](latency/README.md), [Swift](boost/README.md), [Sprint and startup time](warm/README.md), [sample replies](warm/compare.html) and [Sprint controls](warm/install/README.txt).
 
 For ordinary English messages I would start with **Qwen3.5-4B**. It is a newer generation than Qwen3-4B-Instruct-2507 and took about 0.37 seconds for a short text and 1.20 seconds for an email. The larger **Qwen3.5-9B** also runs on this card. The original tuned Qwen3 setup remains available for its faster streaming.
 

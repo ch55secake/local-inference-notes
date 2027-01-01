@@ -2,7 +2,7 @@
 
 [Open the offline explorer](explorer.html) · [Read the paper](../pdf/05-long-context.pdf) · [Run the chat client](CHAT.md) · [Inspect request traces](data/)
 
-The earlier chat service had room for 4,096 tokens. The recommended service holds **131,072 tokens** on the same 12 GiB GPU and keeps the attention cache in BF16. A separate experimental service holds **262,144 tokens** using an 8-bit cache. Input, chat template, history and output share that limit.
+The earlier chat service had room for 4,096 tokens. The BF16 service in Paper 05 holds **131,072 tokens** on the same 12 GiB GPU and keeps the attention cache in BF16. A separate experimental service holds **262,144 tokens** using an 8-bit cache. Input, chat template, history and output share that limit.
 
 To reproduce this paper use `~/qwen35/long`. For everyday use, see the [current default](../README.md#on-the-gpu-host). A warm server answered 30 short prompts at **205.8 tokens/s** overall. The original 4K service averaged 203.6. The longer service generated more text and took 40.48 seconds in total, compared with 38.84 seconds before. There is little reason to switch for short-message speed alone.
 
@@ -121,7 +121,7 @@ Use an unused output directory and keep other clients disconnected. For an indep
 | `fi`, `triton` | Single-backend alternatives at 0.88 | `short` |
 | `control`, `mix3` | Matched FA2 and mixed five-slot comparison, normal matching | `copy audit source` and `short no-hint` for mixed |
 | `fine`, `coarse` | Earlier checkpoint rules, without diagnostic printing | `branch` |
-| `aligned` | Recommended mixed BF16 service | `short long branch paired source audit dialog width` |
+| `aligned` | Mixed BF16 service used in Paper 05 | `short long branch paired source audit dialog width` |
 | `tuned` | Optional wider verification tile | `short copy audit` |
 | `int8a` | First INT8 configuration, four slots and 0.89 | `short native audit` |
 | `expanded` | Temporary layer expansion, five slots and 0.84 | `short native audit paired source` |

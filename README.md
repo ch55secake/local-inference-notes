@@ -10,7 +10,9 @@ How fast can one **12 GiB RTX 3060** answer, edit code and return to a large fil
 | [65K late edit](midrange/main.csv) | **35.28 s → 2.28 s** | First text after a ticket change. 62,208 tokens reused. |
 | [65K preload](midrange/typing_pairs.csv) | **33.10 s → 90 ms** | Wait after Enter with 38 s of simulated typing. |
 
-Each row comes from a separate test on a loaded model. Chat and edit rates include the initial wait. The editor counts copied code and uses the checkpoint’s original output layer. A fresh 65K file still takes about **33 seconds** to read. Preloading let the GPU spend 33.28 seconds reading the file while the user typed.
+**These are five separate measurements.** [Stride](rtx3060/qwen35/stride/README.md) ran chat, the [standalone editor](lookup/EDITOR.md) copied code, [Focus](midrange/CHAT.md) handled writing and the late edit, and [Focus Ready](midrange/PRELOAD.md) handled preloading. Use [Last Step](#on-the-gpu-host) for a single client covering all five tasks.
+
+Chat and edit rates include the initial wait on a loaded model. The editor uses the checkpoint’s original output layer. A fresh 65K file still takes about **33 seconds** to read. Preloading moved 33.28 seconds of that work into the time spent typing.
 
 [Run the client](#on-the-gpu-host) · [Serving findings](FINDINGS.md) · [Nine papers](#papers) · [Replay the evidence](#reproduce-the-results) · [Detailed results](RESULTS.md)
 
@@ -28,7 +30,7 @@ Four implementation details are worth checking on other serving stacks. The meas
 
 | Where to look | Observation | Evidence |
 |---|---|---|
-| Shared-page copy | Planning copies in memory order cut **82,976 runs to 68**. One 65K follow-up fell from 165 ms to 98 ms with identical text. | [Model-free reproduction](FINDINGS.md#1-copy-dense-pages-in-memory-order) |
+| Shared-page copy | Planning copies in memory order cut **82,976 runs to 68**. One 65K follow-up fell from 165 ms to 98 ms with identical text. | [Reproduce](FINDINGS.md#1-copy-dense-pages-in-memory-order) · [vLLM review](https://github.com/vllm-project/vllm/pull/73850#issuecomment-8292215270) |
 | Chat template | The next turn stripped a four-token marker. The selected checkpoint was **two tokens past** the shared prefix. Promoting an earlier state cut the wait from 36.49 s to 801 ms. The writing changed. | [Turn 33](FINDINGS.md#2-save-a-state-the-next-turn-can-use) |
 | Recurrent-state eviction | Earlier states can age out of the LRU queue on an active file. Refreshing priority restored 54,144 tokens of reuse and cut one wait from 34.09 s to 7.85 s. | [Twelve revisions](FINDINGS.md#3-keep-older-states-available-for-edits) |
 | Restricted draft vocabulary | Replacing up to 256 of 40,960 draft rows with prompt IDs cut total edit time by **19.3%**. All 5,194 output IDs matched across 24 edits. | [Controlled comparison](FINDINGS.md#4-reserve-draft-rows-for-prompt-tokens) |
@@ -43,7 +45,7 @@ The worker uses FlashAttention 2 for prompt processing and Triton for short quer
 
 ### Prepare the client
 
-Use a Linux GPU host with a working systemd user session, the [pinned 4B checkpoint](rtx3060/qwen35/warm/models.json) and the measured vLLM environment. The launcher uses version-specific interfaces. The [installation notes](rtx3060/qwen35/warm/REPLAY.md#measure-on-a-server) cover Python 3.12, compiler dependencies and model staging. The prepared parent directory `~/qwen35` supplies `models`, `.venv`, `headers` and `engine-cache`. The ZIP excludes all four.
+Use a Linux GPU host with a systemd user session. **[Prepare a new host](midrange/VARIANTS.md#prepare-a-fresh-host)** before extracting the client. An existing installation can use its `~/qwen35` directory if it already contains `models/q35-4b`, `.venv`, `engine-cache` and `headers`. The ZIP excludes all four.
 
 From the repository root, export to a new path. This step uses Python 3.11+ and needs no GPU.
 

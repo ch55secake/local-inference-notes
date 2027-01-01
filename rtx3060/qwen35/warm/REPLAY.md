@@ -16,6 +16,8 @@ The reviewer checks case pairing, isolation counters where recorded, stop reason
 
 ## Measure on a server
 
+For the current client, use the [Last Step host setup](../../../midrange/VARIANTS.md#prepare-a-fresh-host). The commands below reproduce the earlier Sprint and Swift experiments.
+
 Use a dedicated Linux account with a working systemd user scope. On Rake, use the installed launcher under `$HOME/qwen35`. Work in a private copy of this directory for the measurements. Use one server and one client at a time. Each run needs an unused label. The server is a foreground process.
 
 ```bash

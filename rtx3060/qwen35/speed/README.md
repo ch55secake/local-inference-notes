@@ -1,8 +1,8 @@
 # A faster Qwen3.5-9B on Rake
 
-For the current [Qwen3.5 chat profiles](../boost/README.md), log in to Rake and run `bash chat9.sh demo swift` for 9B or `bash chat9.sh demo swift4` for 4B from `~/qwen35`. The [Steady measurements](../latency/README.md) cover the earlier fix for streaming pauses. The results below describe the previous setup.
+This study compares 9B output layers. The later [Steady](../latency/README.md) and [Swift](../boost/README.md) tests address streaming pauses and speed. For the current client, see [Last Step](../../../README.md#on-the-gpu-host).
 
-On the 12 GiB RTX 3060, the **8-bit output layer** is my pick for everyday English messages. It streamed at a median **116.1 tokens/s** across 24 prompts and **114.2 tokens/s** across 12 fresh ones. Peak device use was **8.44 GiB during chat** and **9.32 GiB including startup and long prompts**. Use the default fast profile if you want to keep the main model at the checkpoint's original precision.
+On the 12 GiB RTX 3060, the **8-bit output layer** was our choice for everyday English messages in this comparison. It streamed at a median **116.1 tokens/s** across 24 prompts and **114.2 tokens/s** across 12 fresh ones. Peak device use was **8.44 GiB during chat** and **9.32 GiB including startup and long prompts**. Use the default fast profile if you want to keep the main model at the checkpoint's original precision.
 
 [Compare the actual streams and replies](compare.html) · [All measurements](summary.csv) · [New messages](holdout.csv) · [Exact replies](validation.csv) · [Prefill](lengths.csv) · [Run the experiments](REPLAY.md)
 

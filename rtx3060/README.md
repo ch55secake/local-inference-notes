@@ -1,8 +1,8 @@
 # How fast can Rake's 12 GiB RTX 3060 run vLLM?
 
-For the [current chat profiles and first-message measurements](qwen35/warm/README.md), start `bash chat9.sh demo sprint4` from `~/qwen35` on Rake. The [reply viewer](qwen35/warm/compare.html) compares speed and repetition. The [client guide](qwen35/warm/install/README.txt) covers the updated `--quick` flag and `--long`. The results below cover the earlier code experiments.
+**[Run the current client](../README.md#on-the-gpu-host)** · [Qwen3.5 studies](qwen35/README.md) · [Sprint startup](qwen35/warm/README.md) · [Compare replies](qwen35/warm/compare.html) · [Sprint controls](qwen35/warm/install/README.txt)
 
-**Start with the [faster profiles and validation results](FASTER.md).** They use the same 4B model with a compressed draft for new code and either native prompt search or an optional source-matching plugin for edits. The [launcher instructions](FASTER-REPLAY.md) cover Rake and a clean installation. The original measurements below remain the reference for the follow-up.
+This archive covers the original Qwen3 tests. The [follow-up profiles](FASTER.md) use the same 4B model with a compressed draft for new code and either native prompt search or an optional source-matching plugin for edits. The [launcher instructions](FASTER-REPLAY.md) cover Rake and a clean installation. The original measurements below remain the reference for the follow-up.
 
 ## Original results
 

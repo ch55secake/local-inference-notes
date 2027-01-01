@@ -1,8 +1,10 @@
 # Swift chat on Rake before the Sprint update
 
-For the [current chat profiles and first-message measurements](../warm/README.md), start `bash chat9.sh demo sprint4` from `~/qwen35` on Rake. The [reply viewer](../warm/compare.html) compares speed and repetition. The [client guide](../warm/install/README.txt) covers the updated `--quick` flag and `--long`. The results below describe the earlier Swift release and its original unrestricted quick sampler.
+[Run the current client](../../../README.md#on-the-gpu-host) · [Sprint startup](../warm/README.md) · [Compare replies](../warm/compare.html) · [Sprint controls](../warm/install/README.txt)
 
-For everyday writing, try **`swift4`**. It ran the 18 new prompts in **25.84 seconds** on the 12 GiB RTX 3060. The same test took 44.92 seconds on the previous 9B `steady` profile. To keep the 9B model, choose **`swift`**. With identical text on six fixed-length prompts it cut elapsed time by **6.7%**.
+This study used the earlier Swift release and its original unrestricted quick sampler.
+
+For everyday writing, **`swift4`** ran the 18 new prompts in **25.84 seconds** on the 12 GiB RTX 3060. The same test took 44.92 seconds on the previous 9B `steady` profile. To keep the 9B model, choose **`swift`**. With identical text on six fixed-length prompts it cut elapsed time by **6.7%**.
 
 [Read the replies side by side](compare.html) · [Client guide](installed/README.txt) · [Reproduce the tests](REPLAY.md)
 

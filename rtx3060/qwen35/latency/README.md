@@ -1,6 +1,6 @@
 # Smoother Qwen3.5-9B streams on Rake
 
-For the current [Qwen3.5 chat profiles](../boost/README.md), log in to Rake and run `bash chat9.sh demo swift` for 9B or `bash chat9.sh demo swift4` for 4B from `~/qwen35`. This page describes the earlier Steady profile.
+This study measured the Steady profile. See [Swift](../boost/README.md) for the next comparison or [Last Step](../../../README.md#on-the-gpu-host) to run the current client.
 
 **A reply can average 97 tokens/s and still freeze for half a second.** The API can stop delivering text while the 3060 keeps generating. On this 16 GB host, keeping vLLM out of swap eliminated 45 pauses above 100 ms in eight matched requests with constrained reads. Quiet-disk generation speed stayed about the same.
 

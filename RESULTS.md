@@ -254,6 +254,8 @@ On the [28 longer messages](client/open_cases.csv), keeping Python open got the 
 
 ## Study index
 
+For the first model comparisons and the original 4B coding baseline, start with the [RTX 3060 archive](rtx3060/README.md).
+
 | Question | Evidence |
 |---|---|
 | Can an edit skip unchanged code? | [First reads and edits](midrange/main.csv) · [Python defaults](midrange/source.csv) · [File switching](midrange/rotation.csv) · [All requests](midrange/requests.csv) |

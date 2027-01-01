@@ -2,6 +2,8 @@
 
 This study targets one private vLLM 0.36.0 endpoint on an SM86 RTX 3060. The archive contains the prompts or their generators, raw serial responses and replay code. It excludes weights, any login credentials and the virtual environment.
 
+[Find an experiment and its data](README.md#find-an-experiment) · [Client variants](VARIANTS.md) · [Hardware setup](#hardware-setup) · [Trace fields](README.md#reading-the-timing-data)
+
 ## Offline checks
 
 From the repository root, use Python 3.11 or newer. The full check also validates the earlier projects and deterministic client packages.
@@ -22,7 +24,7 @@ For a recorded research configuration, add `--recorded` to the construction comm
 
 ## Hardware setup
 
-Use the [base installation](../rtx3060/qwen35/warm/REPLAY.md) and keep the original service intact. Start in a checkout of this repository on the GPU machine. Set `root` to the absolute path to that checkout. The commands below create one **new** service directory immediately under the prepared `qwen35` directory. Choose a distinct name for each run. Use one server at a time and leave the first terminal open.
+Use a [prepared host](VARIANTS.md#prepare-a-fresh-host) and keep the original service intact. Start in a checkout of this repository on the GPU machine. Set `root` to the absolute path to that checkout. The commands below create one **new** service directory immediately under the prepared `qwen35` directory. Choose a distinct name for each run. Use one server at a time and leave the first terminal open.
 
 ```bash
 root="$PWD"
@@ -51,6 +53,11 @@ bash stop.sh trial
 The full study used a separate scratch tree, a private endpoint, the existing model installation and a systemd scope with swap disabled. The measurement commands ran as the same user as the server. We transferred only study code, source text and results. In a standalone replay, `--source` can instead name a JSON bundle produced with `python3 -SB midrange/source_trials.py /path/to/new.json`.
 
 The [startup reports](data/starts.json) contain the first four status lines printed by `python3 -SB status9.py trial --wait --memory`. The second reference launch is labelled `reference-validation`. These observations carry different amounts of prior compilation, page cache and background work. The timing comparisons always start after warmup.
+
+## Experiment procedures
+
+<details>
+<summary>Worker profiles and configuration differences</summary>
 
 ## Configurations
 
@@ -134,6 +141,11 @@ The [first four-slot run](data/trio-held/opening.trace) completed the eight requ
 After the second rotation cutoff, we waited for active runner processes to exit before starting each installed client. The host could still receive builds during a run. For later experiments we also used periods of low CPU temperature and load with one light runner job active. On this shared host later trials use an [optional wait](quiet.py) in our local harness. Set `RAKE_QUIET=1` for the original check. The capture command uses [a small wrapper](checked_trial.py) to check the host before each `run_one` call, including the warmup and audit cases. All wait logs are written in the capture destination. With a runner active and a CPU reading at or above 79°C, delay the next request until four consecutive readings are at most 74°C. Abandon the trial after three minutes of waiting. Starting with the separate three-policy Python comparison, we set `RAKE_WAIT_FOR_BUILD=1` in the measurement harness. This makes an active runner sufficient to delay the next request even if the CPU remains cool. Resuming then requires four consecutive readings at most 74°C with no active runner. It does not cancel a request already submitted. The measurements sum the individual request clocks and exclude those gaps. A separate foreground supervisor samples temperatures throughout each request. It can terminate the server at a cutoff without waiting for a request to finish.
 
 After the second interrupted placement run we tightened the private supervisor again. During later tests it also checked for `Runner.Worker` before launching and on every GPU sample. A new worker or an unreadable process status ends the test server even if the temperature is low. The optional [Projects client](PROJECTS.md) exposes this with `RAKE_YIELD_TO_BUILD=1` in the server terminal. Its separate `RAKE_WAIT_FOR_BUILD` option in the client can defer a new request. Neither option stops a build. These checks can miss a short job between samples.
+
+</details>
+
+<details>
+<summary>Three-file trials, competing builds, energy and interruptions</summary>
 
 ### Three files in the packaged client
 
@@ -221,6 +233,11 @@ Two sensitivity columns place each sample at the timestamp or one second earlier
 
 The earlier width test aborted on a cache miss. The current version records the miss for analysis. This makes a new `retained` run longer and can change the cache history of later tests. [Partial output](data/retained/partial.txt) records the boundary of the original run.
 
+</details>
+
+<details>
+<summary>Workload definitions, trace names and CPU tokenization</summary>
+
 ## Measurements
 
 | File stem | Design |
@@ -283,6 +300,11 @@ grep '^{' render.out > render.check
 
 For a service replay, choose `--profile memo` for the baseline or `--profile followup` for short-query splitting and run the standard capture. It uses [input_trial.py](input_trial.py) to add the template setting to the file requests. The two `inputs` sequences use the same questions, the same expected replies in the conversation history and distinct cache salts. The first request in each sequence enables CPU reuse and primes the file. The comparison excludes that read. For a new server, check that the line `Qwen file tokenization cache active` appears on the first eligible request. [Prompt lengths and ID equality](token_match.csv) · [CPU timings](tokenization.csv)
 
+</details>
+
+<details>
+<summary>Kernel measurements, memory use and INT8 layouts</summary>
+
 ## Kernel checks
 
 Run these with a free GPU and the pinned vLLM environment. Point `profile_dir` at a built `wide` profile and `packed_dir` at a built `packed` profile. The Triton compiler needs the same compiler headers and library paths as the service. Use the path to the virtual environment's Python here. Both `torch` and `vllm` must be importable, so omit `-S`.
@@ -337,6 +359,11 @@ The test requires one request and no more than eight draft slots. Late rejection
 
 The first file has 8,256 input tokens. In audit mode each eligible call computes both paths on its actual input, compares the final sixteen outputs and returns the full result. For the timed pairs, alternate which method reads a new 32K, 49K or 65K file first. Four different files per length give two observations of each order. Within a pair the prompts are identical and the cache namespaces are separate. Each open is followed by a question about another position in the same file. No text is omitted. Record `rows.trace` and the last six fields of each `MTP row test` line as `rows.check`, with one projection line followed by one feed-forward line for each eligible chunk. Replay [the checks](rows_stats.py) on the submitted inputs, accounting for every group and every pair. The audit is excluded from timing comparisons.
 
+</details>
+
+<details>
+<summary>Preloading, final prefill refresh and repeated questions</summary>
+
 ### Start a chat before the question is ready
 
 Use the [Focus Ready client](PRELOAD.md) from `--profile focus-ready`. The measured client differs from Focus Fast in the command processor, one Python module and the guide. The engine and settings have the same file hashes. The usual prime sequence must finish before the measurement. With the endpoint called `look`, run the [terminal driver](preload_trial.py) in the same directory as `ask9.py`. Set `RAKE_COOL_GAPS=1`. It uses the existing shared-host checks once per chat. Preserve `typing.jsonl` and copy the completed `gaps.log` to `client-gaps.txt`.
@@ -389,6 +416,11 @@ The [experimental hook](replay_tail.py) lowers the maximum length for a local ca
 
 Compare [answer agreement](recheck_pairs.csv) with a fresh read on exact text and finish reason. Separately count [correct answers](recheck_summary.csv) against the parsed source. Preserve the split between earlier and new tasks. The two observations for one question share a prompt and a fresh reference.
 
+</details>
+
+<details>
+<summary>Python declarations and questions about function bodies</summary>
+
 ### Repeating every module-level function declaration
 
 On a fresh 90% server, run [index_trial.py](index_trial.py) from the packaged client with `python3 -SB ../probe/index_trial.py look listing/commands.jsonl`. Record the usual priming and command receipts and cooling intervals. [pack_context.py](pack_context.py) constructs each attachment. The original matches the archive byte for byte. The other two add one block immediately after the header or at the very end. The block contains each path with module-level Python functions and every such declaration in file order. It includes async functions, annotations, defaults and multiline signatures through the colon. We use the original code to score responses. The block is independent of the question.
@@ -414,6 +446,11 @@ Run `python3 -SB ../probe/locate_trial.py look locate/commands.jsonl` on the sam
 #### Attachment preparation
 
 Time the standalone script separately on the serving host with `timeout 90s python3 -SB ../probe/pack_trial.py packing.jsonl`. The [driver](pack_trial.py) writes out the snapshot files first. It then times five rotations of five commands per size, each with a new Python interpreter and its output redirected to a regular file. We apply the deadline to the whole trial to avoid the timed polling loop in Python 3.12 when waiting on a single process. Compare the original order, the three files moved to the end, a front index, an end index and the combination of moved files and an end index. Each output must match the expected bytes for the standalone header. These timings include local I/O and exclude server work and network transfer. We ran these 75 commands after the 88% two-chat driver had finished. The serving process was still loaded but handled no requests during packing. One build job was still subject to its temporary CPU allowance. Hardware waits between model calls are separate. The [recorded times](pack_times.csv) report five observations per size and method.
+
+</details>
+
+<details>
+<summary>Chat histories, template markers and late switches</summary>
 
 ### Keeping both histories
 
@@ -509,6 +546,11 @@ Finally, repeat the 40 turns on `turn91`. This combines the 0.91 worker and the 
 
 The [combined launch](data/turn91/quotas.csv) overlapped two limits of 49 ms and one shorter limit of 41 ms per 100 ms. A [10.006 second pause](data/turn91/host-waits.txt) preceded turn 20. The [session power table](session_power.csv) includes this interval. The [client summaries](return_summary.csv) keep the readiness checks separate.
 
+</details>
+
+<details>
+<summary>Installed clients, file order and the draft vocabulary</summary>
+
 ### Checking the installed clients
 
 Use the [Last Step](LASTSTEP.md) and [Return 91](RETURN91.md) packages one at a time on the prepared host. Verify each manifest from its own directory with `sha256sum --quiet -c SHA256SUMS`. Run `python3 -ISB temperatures.py --csv --serve demo` in a login session. In another terminal in the same directory run `python3 -SB status9.py demo --wait --memory`. We used the labels `step65` and `main65` in the [transcripts](data/installed). The example uses `demo` for either server. Start with a fresh server each time.
@@ -570,6 +612,11 @@ The [analysis](arrange_stats.py) verifies the input files and compares the answe
 
 Use `output8` with the same `confirm` and `practice` command order, fixture hashes and temperature settings as `edge8`. Run `input_trial.py --with-cache confirm` and then `function_check.py` on the same server. Preserve the same profile, quantization and output verification method. The [builder](output_rows.py) checks the digest of the HyperQwen list, keeps 40,944 valid ordinary IDs, then adds the first sixteen missing English IDs. The draft model scores the same number of rows in both conditions. The ordinary target, including its approximate Sprint scoring, is unchanged. The replay separates lookups, prose, code-like writing and Python edits. Count differences in completions and volume alongside timing and matched work. See [credits and terms](SOURCES.md).
 
+</details>
+
+<details>
+<summary>Shared prefixes, page copying and randomized pairs</summary>
+
 ## Where the shared file ends
 
 [The file boundary experiment](end_trial.py) sets `rake_boundary` in the private request arguments. All modes leave the usual last checkpoint untouched when it is already inside the estimated stable prefix. Otherwise `page` requests a checkpoint on the preceding physical page boundary at a multiple of 576 tokens for BF16 or 1,152 for INT8. `state` uses the preceding 64-token position. `both` also lets the full-attention cache index the completed page at that position if the three recurrent groups have saved matching states.
@@ -601,6 +648,11 @@ We first warm both lengths and both paths. Each length then gets 12 pairs of con
 ### Repeating an exact transcription
 
 In the draft-count sweep, the first request to copy the passage can have a different length of cache hit from a later request. To isolate proposal count, the `within` driver also writes `recopy.trace`. After each file's planner trials, it fixes the planner to memory order, appends the existing transcription instruction and passage, and uses the same namespace. Both four and seven drafts get one warmup. We time six pairs of identical greedy requests per size, assigning each proposal count to the first slot three times in a seeded random order. [The table](recopy.csv) reports exact passage matches, equal reuse, first text and end-to-end time separately. All sizes ask for the same passage. This measures the cost of repeating a fixed output.
+
+</details>
+
+<details>
+<summary>Recurrent state eviction and checkpoint placement</summary>
 
 ## Additional BF16 trials
 
@@ -657,6 +709,11 @@ In the first rotation of the placement experiment, the largest file originally h
 Build `--profile during` and use the same trace options as the isolated worker. Use [capture.py](capture.py) with this profile and `--block 0` or `--block 1` on separate fresh servers. Each block has two sequences of nine visits to new logs, with Spread first in block 0 and second in block 1. The alternative also gives priority to up to four materialized checkpoints in the active file. It starts refreshing the previous file when just one has completed. [The worker](active_states.py) uses spare blocks after reserving space for the completed paths. It touches only existing states through the same reference-counted operation as Spread. Its selection has no access to any upcoming request. This changes which states receive priority and when. The attention and recurrent pools have the same capacity.
 
 We fixed edits at one quarter, one half and three quarters of the eligible lines, in that order in the first block. In the second block we used three quarters, one quarter and one half. The 65K file comes last in both blocks. Use the same extraction as above for `keep0.check` and `keep0.placements`, or use `keep1` in the second block. For `keep0.live` or `keep1.live`, preserve the order of both the `saved` lines from the priority trace and the fields after `During prefill`. Save the output of `sha256sum SHA256SUMS` as `manifest.txt`. The replay checks that the baseline had no active promotions, that the new decisions used only positions already reached, and that each choice matches the CPU solution of the spacing problem.
+
+</details>
+
+<details>
+<summary>Source proposals, fallback, wider drafts and complete edit sessions</summary>
 
 ## Verified source proposals
 
@@ -726,6 +783,11 @@ RAKE_COOL_GAPS=1 RAKE_WAIT_FOR_BUILD=1 python3 -SB /path/to/midrange/edit_sessio
 ```
 
 Use neural then source on block 0 and source then neural on block 1. Each session opens the three files, editing twelve separate functions after each opening command. The first block goes from 32K to 65K. The second reverses the order of both files and functions. Open each namespace once, retain the whole command output and time each run through the final command with a monotonic clock. Keep the pre-command waits and all first loads in this elapsed time. Capture `stage.gpu`, `routes.check`, `fallback.check` and a digest of `SHA256SUMS` as in the interleaved trial. The two counter files are empty on a neural run. Two orders on one host provide a check on the accounting. They cannot establish typical waiting times on other hosts.
+
+</details>
+
+<details>
+<summary>Completion prefixes, punctuation and generated tokens</summary>
 
 ### Beginning the answer with a function name
 
@@ -837,6 +899,11 @@ sha256sum ask_name.py samples/fresh.json ../probe/name_trial.py >extra.check
 
 Keep the manifest, route and fallback counts, command power log and eligibility message for `name-cache` just as for `focus-name`. The driver is staged as `../probe/name_trial.py`.
 
+</details>
+
+<details>
+<summary>Alternating files and conversations in the terminal</summary>
+
 ### Keeping access to the shared file
 
 The checkpoint experiment follows the lost file hits during repeated questions. Start an isolated `protect` worker, using the same BF16 configuration and the 24 additional functions from the opening experiment. The [test switch](protect_file.py) raises the priority of up to four existing entries after an exact cache lookup reaches the requested file boundary. The switch never changes the lookup result. For both settings record how many preceding full attention pages are present, whether the attention and three recurrent entries exist at that boundary, and how many inactive blocks were promoted. The diagnostic scan runs in both arms.
@@ -911,3 +978,5 @@ RAKE_WAIT_FOR_BUILD=1 RAKE_COOL_GAPS=1 python3 -SB ../probe/pair_repeat.py demo 
 ```
 
 Use `pair-confirm0` and a fresh `pair-confirm1` with `--replica 1`. Append the hash of `pair_repeat.py` to the four preceding drivers after the client and use the stem `repeat`.
+
+</details>

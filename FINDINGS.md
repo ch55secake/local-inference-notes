@@ -44,6 +44,10 @@ The [script](midrange/copy_trial.py) constructs synthetic tensors from shapes an
 
 A second experiment randomly interleaved the two paths on **one worker** with a fixed 32-token suffix. All 36 partial-page pairs showed text sooner, with a median paired saving of 66.05 ms. The 36 page-aligned pairs copied nothing and saved a median of 0.22 ms. All 72 BF16 pairs returned identical correct answers. Repeat both controls before attributing a latency change to the planner.
 
+### Upstream review
+
+We also tested the worker changes from [vLLM #73850](https://github.com/vllm-project/vllm/pull/73850) at `6bf1a82` on the same card. The [review and short reproducer](https://github.com/vllm-project/vllm/pull/73850#issuecomment-8292215270) cover a separate test with generated data. When every view was empty, the CUDA caller tried to take the maximum of an empty list of runs. We saw this in a synthetic test only. The timings above use our local wrapper.
+
 [Full reproduction notes](midrange/PAGE_COPY.md) · [Per-request results](midrange/copy_pairs.csv) · [Isolated copies](midrange/copy_plan.csv) · [Within-worker pairs](midrange/within_pairs.csv) · [Paper 06](pdf/06-changing-files.pdf)
 
 ## 2. Save a state the next turn can use

@@ -10,6 +10,31 @@ For the optional INT8 attention cache use `python3 -SB scripts/export_long.py ..
 
 Extract one archive into a fresh directory under the prepared `~/qwen35` parent. The selected profile determines the directory inside the ZIP, regardless of the destination filename. Run `sha256sum --quiet -c SHA256SUMS` inside that directory before starting a server. Follow the [two-terminal instructions](../README.md#start-one-server).
 
+## Prepare a fresh host
+
+Skip this step if you already have the prepared 4B installation. For a new installation use the repository checkout on a Linux GPU host. The recorded environment used Python 3.12, matching development headers, a C++ compiler, uv and a compatible NVIDIA driver. Check the [hardware and software inventory](../rtx3060/qwen35/warm/data/hardware.txt) and [package versions](../rtx3060/qwen35/warm/data/requirements.txt) first.
+
+The launcher needs a systemd user session. The supervisor reads a single NVIDIA GPU, Linux `k10temp` CPU sensors and an NVMe temperature sensor. Run the following in Bash from the repository root. The sensor check runs once without loading the model. The following commands then create a new `~/qwen35` and download the pinned packages and [4B checkpoint](../rtx3060/qwen35/warm/models.json). The subshell stops if the directory already exists or a step fails.
+
+```bash
+(
+  set -eu
+  umask 077
+  python3 -SB midrange/temperatures.py
+  host="$HOME/qwen35"
+  setup=rtx3060/qwen35/warm
+  mkdir "$host"
+  mkdir "$host/engine-cache" "$host/headers"
+  uv venv --python /usr/bin/python3.12 "$host/.venv"
+  uv pip install --python "$host/.venv/bin/python" -r "$setup/data/requirements.txt"
+  bash "$setup/prepare.sh" q35-4b "$host/models/q35-4b"
+)
+```
+
+The launcher checks that `headers/` exists even when the system supplies Python headers. In that case the directory can stay empty. The [download script](../rtx3060/qwen35/warm/fetch_model.py) creates `models/q35-4b/` and checks each downloaded file. The historical [Sprint replay](../rtx3060/qwen35/warm/REPLAY.md#measure-on-a-server) uses its own `install/` directory.
+
+Return to [Prepare the client](../README.md#prepare-the-client) to export and extract the ZIP. To export directly on the GPU host, run `python3 -SB scripts/export_long.py "$HOME/qwen35/laststep.zip"` once from the repository root and continue at the unzip step.
+
 ## Replaying earlier measurements
 
 **Migration for scripts.** The earlier no-flag export produced `long/`. Use `--long` to reproduce it. Every previous explicit switch is still accepted. Only `--focus8` is listed as an alternative in ordinary help. The long-context launchers in this table use a single flag at a time.
@@ -37,7 +62,7 @@ python3 -SB scripts/export_long.py ../return91.zip --return91
 | `--return91` | `return91/` | [Two growing conversations](RETURN91.md) with a smaller attention buffer at a 0.91 memory fraction. Only 422 MiB remained free in the recorded run. |
 | `--turn91` | `turn91/` | [Additional checkpoint requests](TURN91.md) on that same memory budget. One writing reply changed. |
 | `--projects` | `projects/` | [Three file revisions](PROJECTS.md) with four proposals and configurable checkpoint placement. |
-| `--projects-during` | `projects-during/` | [Priority during prefill](PROTOCOL.md#refreshing-checkpoints-during-prefill) with `try_projects.py demo --checkpoints during`. |
+| `--projects-during` | `projects-during/` | [Priority during prefill](PROTOCOL.md#refreshing-checkpoints-during-prefill) with [the extra client option](DURING.md) `--checkpoints during`. |
 
 These names describe measured configurations. A later experiment may change the memory budget, prompt or output scores. For matched comparisons, use the [worker manifests](snapshots/manifests.json) and the individual study’s protocol.
 
