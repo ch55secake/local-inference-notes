@@ -6,15 +6,15 @@ How fast can one **12 GiB RTX 3060** answer, edit code and return to a large fil
 |---|---:|---|
 | [Everyday chat](rtx3060/qwen35/stride/README.md#ordinary-chat) | **203 tok/s** | 30 warm replies. Median time to first text was 34 ms. |
 | [Function edits](lookup/WIDE.md#all-64-functions) | **553 tok/s** | The in-process editor matched 50 of 64 target functions. |
-| [32K–65K writing](midrange/writing_rates.csv) | **151 tok/s** | Rate after first text across 36 engineering prompts. |
-| [65K late edit](midrange/main.csv) | **35.28 s → 2.28 s** | First text after a ticket change. 62,208 tokens reused. |
-| [65K preload](midrange/typing_pairs.csv) | **33.10 s → 90 ms** | Wait after Enter with 38 s of simulated typing. |
+| [32K–65K writing](midrange/tables/overview/writing_rates.csv) | **151 tok/s** | Rate after first text across 36 engineering prompts. |
+| [65K late edit](midrange/tables/overview/main.csv) | **35.28 s → 2.28 s** | First text after a ticket change. 62,208 tokens reused. |
+| [65K preload](midrange/tables/overview/typing_pairs.csv) | **33.10 s → 90 ms** | Wait after Enter with 38 s of simulated typing. |
 
 **These are five separate measurements.** [Stride](rtx3060/qwen35/stride/README.md) ran chat, the [standalone editor](lookup/EDITOR.md) copied code, [Focus](midrange/CHAT.md) handled writing and the late edit, and [Focus Ready](midrange/PRELOAD.md) handled preloading. Use [Last Step](#on-the-gpu-host) for a single client covering all five tasks.
 
 Chat and edit rates include the initial wait on a loaded model. The editor uses the checkpoint’s original output layer. A fresh 65K file still takes about **33 seconds** to read. Preloading moved 33.28 seconds of that work into the time spent typing.
 
-[Run the client](#on-the-gpu-host) · [Serving findings](FINDINGS.md) · [Nine papers](#papers) · [Replay the evidence](#reproduce-the-results) · [Detailed results](RESULTS.md)
+[Run the client](#on-the-gpu-host) · [Serving findings](FINDINGS.md) · [Nine papers](#papers) · [Replay the evidence](#reproduce-the-results) · [Detailed results](RESULTS.md) · [32K–65K tables](midrange/tables/README.md)
 
 ## What to try
 
@@ -119,11 +119,11 @@ For paper replays, the [variant guide](midrange/VARIANTS.md) records every histo
 
 We replayed 32 follow-ups to two 65K logs with identical input histories. Extending cache priority to longer prompts and keeping a checkpoint near the latest question cut total reply time from **165.24 to 85.97 seconds**.
 
-[![Three cache policies on 32 returns. Waiting for text fell from 90.44 to 10.87 seconds. Generation after that took about 75 seconds in all three runs.](explorer/returns.svg)](midrange/fixed_summary.csv)
+[![Three cache policies on 32 returns. Waiting for text fell from 90.44 to 10.87 seconds. Generation after that took about 75 seconds in all three runs.](explorer/returns.svg)](midrange/tables/growing-chats/fixed_summary.csv)
 
-The chart excludes both first reads. All 18 ticket lookups passed, including the two initial questions. Ten of 16 ungraded writing replies changed. [Inspect the prompts and replies](midrange/fixed_commands.csv)
+The chart excludes both first reads. All 18 ticket lookups passed, including the two initial questions. Ten of 16 ungraded writing replies changed. [Inspect the prompts and replies](midrange/tables/growing-chats/fixed_commands.csv)
 
-In a separate test both chats grew past 70K tokens. Two switches then stalled for roughly 37 seconds apiece. We halved the temporary attention buffer and increased the memory available to the cache. The last six replies took **1.10 seconds instead of 74.97**. All 40 replies matched. Peak memory rose by 6 MiB, leaving only 422 MiB free. [Paired measurements](midrange/return91_pairs.csv) · [Paper 09](pdf/09-chat-checkpoints.pdf)
+In a separate test both chats grew past 70K tokens. Two switches then stalled for roughly 37 seconds apiece. We halved the temporary attention buffer and increased the memory available to the cache. The last six replies took **1.10 seconds instead of 74.97**. All 40 replies matched. Peak memory rose by 6 MiB, leaving only 422 MiB free. [Paired measurements](midrange/tables/growing-chats/return91_pairs.csv) · [Paper 09](pdf/09-chat-checkpoints.pdf)
 
 ## Papers
 

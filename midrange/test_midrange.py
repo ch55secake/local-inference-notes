@@ -3944,12 +3944,19 @@ class Headlines(unittest.TestCase):
 
         chat = only("rtx3060/qwen35/stride/combined.csv", set="daily", arm=4)
         edit = only("lookup/wide_aggregate.csv", setting="weighted@15")
-        writing = only("midrange/writing_rates.csv", profile="edge", input="all")
+        writing = only(
+            "midrange/tables/overview/writing_rates.csv", profile="edge", input="all"
+        )
         cold, reused = (
-            only("midrange/main.csv", profile=name, tokens=65536)
+            only("midrange/tables/overview/main.csv", profile=name, tokens=65536)
             for name in ("reference", "edge")
         )
-        preload = only("midrange/typing_pairs.csv", size=65536, delay=38, turn="first")
+        preload = only(
+            "midrange/tables/overview/typing_pairs.csv",
+            size=65536,
+            delay=38,
+            turn="first",
+        )
         expected = [
             f"{float(chat['tps']):.0f} tok/s",
             f"{float(edit['tps']):.0f} tok/s",
@@ -3989,7 +3996,7 @@ class Headlines(unittest.TestCase):
         page = (root.parent / "README.md").read_text()
 
         def select(sheet, **where):
-            with (root / (sheet + ".csv")).open() as f:
+            with (root / "tables" / (sheet + ".csv")).open() as f:
                 return [
                     x
                     for x in csv.DictReader(f)
@@ -3999,18 +4006,22 @@ class Headlines(unittest.TestCase):
         def seconds(rows):
             return [f"{float(row['client_s']):.2f}" for row in rows]
 
-        before, _, after = seconds(select("fixed_summary", section="returns"))
+        before, _, after = seconds(
+            select("growing-chats/fixed_summary", section="returns")
+        )
         self.assertIn(f"**{before} to {after} seconds**", page)
-        before, after, _ = seconds(select("return_summary", sample="extra_switches"))
+        before, after, _ = seconds(
+            select("growing-chats/return_summary", sample="extra_switches")
+        )
         self.assertIn(f"**{after} seconds instead of {before}**", page)
-        pairs = select("return91_pairs")
+        pairs = select("growing-chats/return91_pairs")
         self.assertEqual(len(pairs), 40)
         self.assertTrue(
             all(row["same_reply"] == row["same_token_ids"] == "1" for row in pairs)
         )
         self.assertIn(f"All {len(pairs)} replies matched", page)
-        (old,) = select("capacity", profile="return90")
-        (new,) = select("capacity", profile="return91")
+        (old,) = select("hardware/capacity", profile="return90")
+        (new,) = select("hardware/capacity", profile="return91")
         change = int(new["peak_mib"]) - int(old["peak_mib"])
         self.assertIn(f"rose by {change} MiB", page)
         self.assertIn(f"{new['min_free_mib']} MiB", page)
@@ -4021,7 +4032,7 @@ class Headlines(unittest.TestCase):
         summary = (root.parent / "RESULTS.md").read_text()
 
         def rows(sheet):
-            with (root / f"{sheet}.csv").open() as f:
+            with (root / "tables" / f"{sheet}.csv").open() as f:
                 return list(csv.DictReader(f))
 
         def only(table, **matches):
@@ -4030,7 +4041,7 @@ class Headlines(unittest.TestCase):
 
         from results import DATA, load, total
 
-        timings = rows("runs")
+        timings = rows("overview/runs")
         for arm in profile_builder.CLIENTS.values():
             for suite, count in [("rotation", "8"), ("source", "27")]:
                 result = only(timings, profile=arm, suite=suite)
@@ -4038,20 +4049,19 @@ class Headlines(unittest.TestCase):
                 self.assertEqual(result["requests"], count)
                 exact_seconds = total(load(DATA / arm, suite))
                 self.assertIn(f"{exact_seconds:.2f}", summary)
-            writing = only(rows("writing_rates"), profile=arm, input="all")
+            writing = only(rows("overview/writing_rates"), profile=arm, input="all")
             self.assertEqual(writing["tasks"], "36")
             self.assertIn(f"{float(writing['tps']):.1f} tokens/s", summary)
             measured = [x for x in load(DATA / arm, "confirm") if x["expected"] is None]
             self.assertIn(f"{total(measured):.2f} seconds", summary)
-            edits = only(rows("practice"), profile=arm, size="all")
+            edits = only(rows("function-edits/practice"), profile=arm, size="all")
             self.assertEqual(edits["edits"], "72")
-            self.assertIn(
-                edits["code"], summary.split("(midrange/practice.csv)")[1].split(".")[0]
-            )
+            practice_link = "(midrange/tables/function-edits/practice.csv)"
+            self.assertIn(edits["code"], summary.split(practice_link)[1].split(".")[0])
 
         visits = [
             r
-            for r in rows("rotation")
+            for r in rows("file-rotation/rotation")
             if r["profile"] == profile_builder.CLIENTS["focus8"]
             and float(r["reused"]) > 0
         ]
@@ -4061,7 +4071,7 @@ class Headlines(unittest.TestCase):
 
     def test_served_configuration(self):
         root = Path(__file__).resolve().parent
-        with (root / "main.csv").open() as stream:
+        with (root / "tables/overview/main.csv").open() as stream:
             results = {
                 (r["profile"], int(r["tokens"])): r for r in csv.DictReader(stream)
             }

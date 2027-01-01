@@ -133,9 +133,11 @@ def export_repro(tree, path):
         "copy_trial.py",
         "data/copies/first.json",
         "data/copies8/first.json",
-        "copy_plan.csv",
     ]
     files = {name: (tree / "midrange" / name).read_bytes() for name in names}
+    files["copy_plan.csv"] = (
+        tree / "midrange/tables/page-copy/copy_plan.csv"
+    ).read_bytes()
     files["README.md"] = b"""# Copy-on-write on a dense KV page
 
 Use vLLM 0.36.0 on an idle CUDA GPU. Reproduced on a 12 GiB RTX 3060.
@@ -173,27 +175,29 @@ Author ch55secake. Research assistance by Codex.
 def overview(tree, revision):
     """Read the verified requests and command logs from Notes 6 to 9."""
 
+    tables = tree / "midrange/tables"
+
     def read(name):
-        with (tree / "midrange" / (name + ".csv")).open() as stream:
+        with (tables / (name + ".csv")).open() as stream:
             return list(csv.DictReader(stream))
 
-    clients = read("client")
-    sessions = read("edit_sessions")
-    projects = {r["option"]: r for r in read("terminal_project_summary")}
+    clients = read("overview/client")
+    sessions = read("source-drafts/edit_sessions")
+    projects = {r["option"]: r for r in read("file-rotation/terminal_project_summary")}
     if len(clients) != 30 or len(sessions) != 4 or set(projects) != {"ends", "tail"}:
         raise ValueError("Incomplete terminal comparison")
 
     def sums(mode, field):
         return sum(float(r[field]) for r in sessions if r["mode"] == mode)
 
-    chat = next(r for r in read("chat_summary") if r["size"] == "all")
+    chat = next(r for r in read("file-chats/chat_summary") if r["size"] == "all")
     edits = next(
         r
-        for r in read("opening_summary")
+        for r in read("completions/opening_summary")
         if r["size"] == "all" and r["panel"] == "fast"
     )
-    history = read("file_chat_summary")
-    clocks = [r for r in read("elapsed") if r["launch"] == "roots"]
+    history = read("file-chats/file_chat_summary")
+    clocks = [r for r in read("hardware/elapsed") if r["launch"] == "roots"]
 
     def priority_times(sample):
         result = []
@@ -219,7 +223,7 @@ def overview(tree, revision):
         return result
 
     def terminal_pair(stem, misses):
-        rows = read(stem + "_summary")
+        rows = read(f"file-chats/{stem}_summary")
         if [(r["policy"], int(r["reloads"])) for r in rows] != [
             ("usual", misses),
             ("priority", 0),
@@ -233,7 +237,7 @@ def overview(tree, revision):
         return [[float(row["warm_s"]), float(row["elapsed_s"])] for row in rows]
 
     drafts = {}
-    for r in read("proposal_summary"):
+    for r in read("source-drafts/proposal_summary"):
         if r["profile"] not in {"backoff", "hint7", "span13", "steady13"}:
             continue
         item = {
@@ -257,7 +261,7 @@ def overview(tree, revision):
     ):
         raise ValueError("Incomplete draft comparison")
     commands = {}
-    for row in read("fast_terminal_summary"):
+    for row in read("source-drafts/fast_terminal_summary"):
         band, width = row["size"], row["width"]
         if row["profile"] != {"7": "fast7", "13": "focus-fast"}[width]:
             raise ValueError("Unexpected terminal comparison")
@@ -288,7 +292,7 @@ def overview(tree, revision):
     ):
         raise ValueError("Missing terminal width")
     typing = {}
-    for r in read("typing_pairs"):
+    for r in read("overview/typing_pairs"):
         if r["turn"] != "first":
             continue
         group = typing.setdefault(r["size"], {})
@@ -307,13 +311,14 @@ def overview(tree, revision):
         set(x) != {"0", "10", "38"} for x in typing.values()
     ):
         raise ValueError("Incomplete file preload timings")
-    pools = {r["profile"]: r for r in read("capacity")}
+    pools = {r["profile"]: r for r in read("hardware/capacity")}
     rotations = {k: [] for k in (*typing, "rotated")}
-    different = read("rotated_commands")
+    different = read("project-switching/rotated_commands")
     if len(different) != 32:
         raise ValueError("Missing second-layout commands")
     different.extend(
-        {"profile": "laststep", **row} for row in read("final_rotated_commands")
+        {"profile": "laststep", **row}
+        for row in read("project-switching/final_rotated_commands")
     )
     for index, (filename, worker, after) in enumerate(
         (
@@ -322,7 +327,7 @@ def overview(tree, revision):
             ("laststep_commands", "laststep", "laststep"),
         )
     ):
-        records = read(filename)
+        records = read(f"project-switching/{filename}")
         if len(records) != 48:
             raise ValueError("Check the mixed command captures")
         for size, settings in rotations.items():
@@ -366,7 +371,7 @@ def overview(tree, revision):
             )
 
     def edits_and_undos(sheet, labels):
-        rows = read(sheet)
+        rows = read(f"project-layout/{sheet}")
         if len(rows) != 45:
             raise ValueError("Expected 45 matched project questions")
         by_size = {}
@@ -408,7 +413,7 @@ def overview(tree, revision):
 
     def lookup_records(sheet, modes, field, lengths):
         records = {}
-        rows = read(sheet)
+        rows = read(f"project-layout/{sheet}")
         if len(rows) != sum(lengths):
             raise ValueError(f"Incomplete question comparison in {sheet}")
         for size, count in zip(("32768", "49152", "65536"), lengths, strict=True):
@@ -438,9 +443,9 @@ def overview(tree, revision):
         return records
 
     def alignments():
-        if not (tree / "midrange/alignment_tokens.csv").is_file():
+        if not (tables / "chat-alignment/alignment_tokens.csv").is_file():
             return []
-        rows = read("alignment_tokens")
+        rows = read("chat-alignment/alignment_tokens")
         trials = []
         for name in ("alignend", "alignsafe"):
             times = [row for row in rows if row["profile"] == name]
@@ -448,8 +453,8 @@ def overview(tree, revision):
                 raise ValueError("Expected 16 controlled returns per worker")
             trials.append(times)
         for name in ("alignkey", "alignwrite"):
-            if (tree / f"midrange/{name}_tokens.csv").is_file():
-                times = read(name + "_tokens")
+            if (tables / f"chat-alignment/{name}_tokens.csv").is_file():
+                times = read(f"chat-alignment/{name}_tokens")
                 if len(times) != 16 or any(x["profile"] != name for x in times):
                     raise ValueError("Unexpected follow-up on prompt boundaries")
                 trials.append(times)
@@ -497,22 +502,22 @@ def overview(tree, revision):
         return records
 
     def histories():
-        if not (tree / "midrange/growing_final_commands.csv").is_file():
+        if not (tables / "growing-chats/growing_final_commands.csv").is_file():
             return []
-        regular = read("growing_commands")
+        regular = read("growing-chats/growing_commands")
         trials = [
             [x for x in regular if x["profile"] == profile]
             for profile in ("room88", "room90")
         ]
-        trials.append(read("growing_final_commands"))
-        if (tree / "midrange/extended_commands.csv").is_file():
-            trials.append(read("extended_commands"))
-            if (tree / "midrange/latest_commands.csv").is_file():
-                trials.append(read("latest_commands"))
-                if (tree / "midrange/marker_commands.csv").is_file():
-                    trials.append(read("marker_commands"))
-                if (tree / "midrange/fixed_commands.csv").is_file():
-                    fixed = read("fixed_commands")
+        trials.append(read("growing-chats/growing_final_commands"))
+        if (tables / "growing-chats/extended_commands.csv").is_file():
+            trials.append(read("growing-chats/extended_commands"))
+            if (tables / "growing-chats/latest_commands.csv").is_file():
+                trials.append(read("growing-chats/latest_commands"))
+                if (tables / "growing-chats/marker_commands.csv").is_file():
+                    trials.append(read("growing-chats/marker_commands"))
+                if (tables / "growing-chats/fixed_commands.csv").is_file():
+                    fixed = read("growing-chats/fixed_commands")
                     trials.extend(
                         [x for x in fixed if x["profile"] == profile]
                         for profile in ("fixedbase", "fixedfile", "fixedturn")
@@ -521,7 +526,7 @@ def overview(tree, revision):
             raise ValueError("Expected 17 turns per conversation on each worker")
         audits = {}
         if len(trials) >= 6:
-            audit = read("marker_tokens")
+            audit = read("growing-chats/marker_tokens")
             for name in ("turn90", "prior90"):
                 for row in (x for x in audit if x["profile"] == name):
                     audits[int(row["turn"]), name] = row
@@ -584,13 +589,13 @@ def overview(tree, revision):
         return records
 
     def switches():
-        path = tree / "midrange/return_summary.csv"
+        path = tables / "growing-chats/return_summary.csv"
         if not path.is_file():
             return []
-        rows = read("return_tokens")
-        capacity = {r["profile"]: r for r in read("capacity")}
+        rows = read("growing-chats/return_tokens")
+        capacity = {r["profile"]: r for r in read("hardware/capacity")}
         switches = []
-        for case in read("return_summary"):
+        for case in read("growing-chats/return_summary"):
             if case["sample"] != "extra_switches":
                 continue
             name = case["profile"]

@@ -40,13 +40,13 @@ Both planners used the installed vLLM kernel. These are medians of 15 wall-clock
 | INT8 as observed | 151.8 MiB | 137.50 ms | 1.80 ms | 135.87 ms |
 | INT8 control | 151.8 MiB | 1.37 ms | 1.44 ms | −0.07 ms |
 
-The planners produced identical address mappings and matched the independent assignment on all four layouts. The extra order check was slightly slower in both controls. The timings describe a single worker copy of four block pairs. [Geometry and results](copy_plan.csv) · [All 60 trials](data/copies/plan.check)
+The planners produced identical address mappings and matched the independent assignment on all four layouts. The extra order check was slightly slower in both controls. The timings describe a single worker copy of four block pairs. [Geometry and results](tables/page-copy/copy_plan.csv) · [All 60 trials](data/copies/plan.check)
 
 Across two separate service comparisons, **770 of 770** replies, termination reasons, output token counts and prefix hit lengths matched within precision. For short suffixes of at most 128 tokens with an equal nonzero partial-page hit, all 144 BF16 and all 150 INT8 requests got earlier first text. Median paired savings were 65.8 and 135.2 ms. Original and revised services ran at different times. Other classes had smaller gains or regressions, so these differences alone cannot isolate the copy cost.
 
 ## Holding the worker and suffix length fixed
 
-In the [within-worker comparison](within.csv), each pair repeats an identical prompt on a single worker with the choice of planner randomized and balanced. Every request shown here has 32 new tokens. We counted the runs on the live worker. A hit on a whole page is the negative control. The 36 pairs per condition repeat three prompts 12 times each.
+In the [within-worker comparison](tables/page-copy/within.csv), each pair repeats an identical prompt on a single worker with the choice of planner randomized and balanced. Every request shown here has 32 new tokens. We counted the runs on the live worker. A hit on a whole page is the negative control. The 36 pairs per condition repeat three prompts 12 times each.
 
 For BF16 the original planner produced 82,976 runs on each partial hit. The revised planner produced 68. All 36 partial hits started sooner, with a median paired saving of 66.05 ms. On the whole-page hits neither path copied anything. The median paired difference in prefill was under 0.01 ms. All 72 pairs had identical correct replies.
 
@@ -59,10 +59,10 @@ On INT8 the run counts were 165,920 and 68. All 36 partial hits started sooner, 
 | INT8 | Inside page | 36 | 190.03 ms | 55.38 ms | 134.88 ms |
 | INT8 | At boundary | 36 | 56.06 ms | 56.33 ms | 0.12 ms |
 
-[Raw paired observations](within_pairs.csv) · [Trial design](PROTOCOL.md#randomized-request-pairs)
+[Raw paired observations](tables/page-copy/within_pairs.csv) · [Trial design](PROTOCOL.md#randomized-request-pairs)
 
 ## How to limit the change
 
 [page_copy.py](page_copy.py) wraps the planner only in a private worker. It keeps the scheduler block axis fixed. It requires positive dimensions and strides, a block pitch at least as large as the page, and a dense, nonoverlapping permutation of the inner axes. It returns the original view for unsupported layouts. A call to `permute` only changes the metadata. All copies still pass through vLLM's existing IDs, source and destination checks, transfer of the plan and kernel. There is no change to precision, page hashing, reference counting or the attention kernels.
 
-[CPU tests](test_midrange.py) cover inner-axis permutations, singleton axes, padded block strides, holes and overlaps. [Hardware protocol](PROTOCOL.md#copy-on-write) · [Per-request comparison](copy_pairs.csv) · [Latency by page position](copy_summary.csv) · [Isolated copy trials](copy_plan.csv)
+[CPU tests](test_midrange.py) cover inner-axis permutations, singleton axes, padded block strides, holes and overlaps. [Hardware protocol](PROTOCOL.md#copy-on-write) · [Per-request comparison](tables/page-copy/copy_pairs.csv) · [Latency by page position](tables/page-copy/copy_summary.csv) · [Isolated copy trials](tables/page-copy/copy_plan.csv)

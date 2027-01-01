@@ -14,7 +14,7 @@ SETTINGS = {
 
 
 def draw():
-    with (HERE.parent / "midrange/fixed_summary.csv").open() as f:
+    with (HERE.parent / "midrange/tables/growing-chats/fixed_summary.csv").open() as f:
         runs = {r["profile"]: r for r in csv.DictReader(f) if r["section"] == "returns"}
     if runs.keys() != SETTINGS.keys():
         raise ValueError("Expected the three policies in the fixed replay")

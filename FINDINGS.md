@@ -48,7 +48,7 @@ A second experiment randomly interleaved the two paths on **one worker** with a 
 
 We also tested the worker changes from [vLLM #73850](https://github.com/vllm-project/vllm/pull/73850) at `6bf1a82` on the same card. The [review and short reproducer](https://github.com/vllm-project/vllm/pull/73850#issuecomment-8292215270) cover a separate test with generated data. When every view was empty, the CUDA caller tried to take the maximum of an empty list of runs. We saw this in a synthetic test only. The timings above use our local wrapper.
 
-[Full reproduction notes](midrange/PAGE_COPY.md) · [Per-request results](midrange/copy_pairs.csv) · [Isolated copies](midrange/copy_plan.csv) · [Within-worker pairs](midrange/within_pairs.csv) · [Paper 06](pdf/06-changing-files.pdf)
+[Full reproduction notes](midrange/PAGE_COPY.md) · [Per-request results](midrange/tables/page-copy/copy_pairs.csv) · [Isolated copies](midrange/tables/page-copy/copy_plan.csv) · [Within-worker pairs](midrange/tables/page-copy/within_pairs.csv) · [Paper 06](pdf/06-changing-files.pdf)
 
 ## 2. Save a state the next turn can use
 
@@ -68,7 +68,7 @@ The worker correctly rejected the mismatched state. Without another usable state
 
 Turn 33 had identical input IDs across runs. Both answers contained 896 tokens, but the text changed. The median wait over 32 returns rose from 168.5 to 174.5 ms. The gain came from preventing one long stall. This example motivated the change. A [separate test with controlled alignments](midrange/PROTOCOL.md#two-new-logs-with-controlled-alignments) deliberately emphasized the boundary case.
 
-[Token positions and digests](midrange/marker_tokens.csv) · [Paired turns](midrange/marker_pairs.csv) · [Fixed-history replay](midrange/fixed_summary.csv) · [Paper 09](pdf/09-chat-checkpoints.pdf)
+[Token positions and digests](midrange/tables/growing-chats/marker_tokens.csv) · [Paired turns](midrange/tables/growing-chats/marker_pairs.csv) · [Fixed-history replay](midrange/tables/growing-chats/fixed_summary.csv) · [Paper 09](pdf/09-chat-checkpoints.pdf)
 
 ## 3. Keep older states available for edits
 

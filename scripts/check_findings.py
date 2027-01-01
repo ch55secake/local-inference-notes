@@ -12,7 +12,7 @@ from page_copy import order, runs_per_page
 
 
 def rows(name, **filters):
-    with (ROOT / name).open(newline="") as stream:
+    with (ROOT / "midrange/tables" / name).open(newline="") as stream:
         for row in csv.DictReader(stream):
             if all(row[k] == str(v) for k, v in filters.items()):
                 yield row
@@ -38,14 +38,16 @@ def page_copy():
         before += old
         after += new
     assert (before, after) == (82976, 68)
-    main = list(rows("midrange/copy_pairs.csv", profile="copies", suite="main"))
+    main = list(rows("page-copy/copy_pairs.csv", profile="copies", suite="main"))
     assert len(main) == 30 and all(r["same_text"] == "1" for r in main)
     (example,) = (r for r in main if r["case"] == "65536-harbour")
     assert example["old_reuse"] == example["new_reuse"] == "65472"
     times = tuple(round(float(example[key + "_first_ms"])) for key in ("old", "new"))
     assert times == (165, 98)
     for offset, expected in (("partial", 66.05), ("aligned", 0.22)):
-        pairs = list(rows("midrange/within_pairs.csv", profile="within", offset=offset))
+        pairs = list(
+            rows("page-copy/within_pairs.csv", profile="within", offset=offset)
+        )
         assert len(pairs) == 36
         assert all(r["same_reply"] == r["both_correct"] == "1" for r in pairs)
         saving = median(
@@ -59,7 +61,8 @@ def page_copy():
 
 def marker():
     positions = {
-        r["profile"]: r for r in rows("midrange/marker_tokens.csv", log="B", turn=33)
+        r["profile"]: r
+        for r in rows("growing-chats/marker_tokens.csv", log="B", turn=33)
     }
     old, new = positions["turn90"], positions["prior90"]
     assert old["digest"] == new["digest"]
@@ -69,7 +72,7 @@ def marker():
     assert excess == 2 and old["reused"] == "0"
     assert int(new["found"]) <= int(new["last_safe"]) <= int(new["common"])
     assert new["reused"] == new["found"] == "68992"
-    (pair,) = rows("midrange/marker_pairs.csv", case="pair-1-0-32")
+    (pair,) = rows("growing-chats/marker_pairs.csv", case="pair-1-0-32")
     assert pair["same_history"] == "1" and pair["same_reply"] == "0"
     assert pair["base_first_ms"] == old["first_ms"] == "36490"
     assert pair["more_first_ms"] == new["first_ms"] == "801"

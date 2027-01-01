@@ -327,6 +327,25 @@ def serial_followups(tmp):
     compare("projection", "verify_scores", common + "rounds diagnostics changes starts")
 
 
+def check_midrange_tables(midrange, rebuilt):
+    """Check paths as well as bytes. A misplaced table can break links or a kit."""
+    published = midrange / "tables"
+    if any(midrange.glob("*.csv")):
+        raise ValueError("Move loose midrange CSVs into tables/<topic>/")
+    expected = {p.relative_to(published) for p in published.rglob("*.csv")}
+    actual = {p.relative_to(rebuilt) for p in rebuilt.rglob("*.csv")}
+    if not expected or expected != actual:
+        raise ValueError(
+            f"Midrange tables differ. Missing {sorted(expected - actual)}, "
+            f"unexpected {sorted(actual - expected)}"
+        )
+    for path in sorted(expected):
+        if len(path.parts) != 2:
+            raise ValueError(f"Expected a topic directory for {path}")
+        same(rebuilt / path, published / path)
+    print(f"Checked {len(expected)} midrange tables by topic and content.", flush=True)
+
+
 def build_checks(tmp):
     import test_console
 
@@ -492,13 +511,9 @@ def build_checks(tmp):
     print("Long-context timings, paired trials and client match.", flush=True)
     run("-m", "unittest", "test_midrange", folder=ROOT / "midrange")
     focus = tmp / "midrange"
-    print(run("midrange/results.py", "--out", focus).strip(), flush=True)
-    if {p.name for p in focus.glob("*.csv")} != {
-        p.name for p in (ROOT / "midrange").glob("*.csv")
-    }:
-        raise ValueError("The midrange summary inventory changed")
-    for summary in focus.glob("*.csv"):
-        same(summary, ROOT / "midrange" / summary.name)
+    rebuilt = focus / "tables"
+    print(run("midrange/results.py", "--out", rebuilt).strip(), flush=True)
+    check_midrange_tables(ROOT / "midrange", rebuilt)
     run("midrange/view.py", "--out", focus / "explorer.html")
     same(focus / "explorer.html", ROOT / "midrange/explorer.html")
     archive, repeated = focus / "focus.zip", focus / "again.zip"

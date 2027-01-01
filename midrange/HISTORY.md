@@ -6,7 +6,7 @@ When Qwen3.5 starts an answer with thinking disabled, its template supplies an e
 
 **This changes the prompt.** It can change later replies. The test uses Qwen3.5-4B AWQ with the prepared Focus BF16 installation. It does not request hidden reasoning. The script adds only the fixed empty header, never prints it, and leaves the conversation in memory in its usual form.
 
-In [two eight-turn terminal chats](terminal_history_summary.csv) with 49K logs the median wait for a ticket fell from 490 to 222.5 ms and both settings returned eight correct tickets. Seven of eight writing replies changed. With [alternating long chats](chat_summary.csv), extra file reloads outweighed the follow-up savings. Leave this option off when the original prompt or exact reply matters.
+In [two eight-turn terminal chats](tables/file-chats/terminal_history_summary.csv) with 49K logs the median wait for a ticket fell from 490 to 222.5 ms and both settings returned eight correct tickets. Seven of eight writing replies changed. With [alternating long chats](tables/file-chats/chat_summary.csv), extra file reloads outweighed the follow-up savings. Leave this option off when the original prompt or exact reply matters.
 
 ## Installation
 

@@ -1038,29 +1038,29 @@ def session_power():
             }
 
 
-def tables(directory, csv_file):
+def tables(hardware, attention, csv_file):
     trial = DATA / "dense-timing/dense.check"
     if trial.is_file():
-        csv_file(directory / "dense_attention.csv", prefill_variants(trial))
-    csv_file(directory / "capacity.csv", capacities())
-    csv_file(directory / "session_power.csv", session_power())
-    csv_file(directory / "supervision.csv", supervision())
+        csv_file(attention / "dense_attention.csv", prefill_variants(trial))
+    csv_file(hardware / "capacity.csv", capacities())
+    csv_file(hardware / "session_power.csv", session_power())
+    csv_file(hardware / "supervision.csv", supervision())
     shared = sorted(
         (*DATA.glob("*/shared.csv"), *DATA.glob("arrange-start/workers.csv"))
     )
     if shared:
-        csv_file(directory / "shared_host.csv", [shared_launch(p) for p in shared])
-    csv_file(directory / "gpu.csv", (gpu_file(p) for p in sorted(DATA.glob("*/*.gpu"))))
-    csv_file(directory / "kernels.csv", kernels())
-    csv_file(directory / "components.csv", components())
+        csv_file(hardware / "shared_host.csv", [shared_launch(p) for p in shared])
+    csv_file(hardware / "gpu.csv", (gpu_file(p) for p in sorted(DATA.glob("*/*.gpu"))))
+    csv_file(attention / "kernels.csv", kernels())
+    csv_file(attention / "components.csv", components())
     if (DATA / "wide/launch.check").is_file():
-        csv_file(directory / "launches.csv", launches())
+        csv_file(attention / "launches.csv", launches())
     if (DATA / "heads/heads.check").is_file():
-        csv_file(directory / "head_prefill.csv", grouped_heads(DATA / "heads"))
+        csv_file(attention / "head_prefill.csv", grouped_heads(DATA / "heads"))
     if (DATA / "widetile/tiles.check").is_file():
-        csv_file(directory / "wide_queries.csv", launches(wider=True))
+        csv_file(attention / "wide_queries.csv", launches(wider=True))
     if (DATA / "wide/cache.check").is_file():
-        csv_file(directory / "cache_reads.csv", launches(cache=True))
+        csv_file(attention / "cache_reads.csv", launches(cache=True))
     if (DATA / "wide/write.check").is_file():
         checks = list(
             map(json.loads, (DATA / "wide/write.check").read_text().splitlines())
@@ -1074,12 +1074,12 @@ def tables(directory, csv_file):
             ],
             "INT8 page writes",
         )
-        csv_file(directory / "cache_writes.csv", checks)
+        csv_file(attention / "cache_writes.csv", checks)
     if (DATA / "recent/short.check").is_file():
-        csv_file(directory / "short_queries.csv", launches(short=True))
+        csv_file(attention / "short_queries.csv", launches(short=True))
     path = DATA / "followup/bounds.check"
     precision = DATA / "int8/precision.check"
     if precision.is_file():
-        csv_file(directory / "precision.csv", byte_checks(precision))
+        csv_file(attention / "precision.csv", byte_checks(precision))
     if path.exists():
-        csv_file(directory / "follow_checks.csv", follow_checks(path))
+        csv_file(attention / "follow_checks.csv", follow_checks(path))

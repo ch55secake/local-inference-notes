@@ -539,6 +539,7 @@ def csv_file(dest, rows):
     rows = list(rows)
     if not rows:
         raise ValueError(f"No records for {dest.name}")
+    dest.parent.mkdir(parents=True, exist_ok=True)
     with dest.open("w", newline="") as out:
         writer = csv.DictWriter(out, fieldnames=list(rows[0]), lineterminator="\n")
         writer.writeheader()
@@ -1655,21 +1656,36 @@ def writing_rates(groups):
 
 
 def tables(directory):
-    directory.mkdir(parents=True, exist_ok=True)
+    """Rebuild the CSVs under the same topic folders as midrange/tables/."""
+    overview = directory / "overview"
+    hardware = directory / "hardware"
+    attention = directory / "attention"
+    page_copy = directory / "page-copy"
+    prefix_reuse = directory / "prefix-reuse"
+    file_rotation = directory / "file-rotation"
+    file_chats = directory / "file-chats"
+    growing_chats = directory / "growing-chats"
+    chat_alignment = directory / "chat-alignment"
+    project_layout = directory / "project-layout"
+    project_switching = directory / "project-switching"
+    function_edits = directory / "function-edits"
+    source_drafts = directory / "source-drafts"
+    completions = directory / "completions"
+
     groups = read_all()
     timing_paths = list(paths.summary(groups, DATA, require))
     if timing_paths:
-        csv_file(directory / "paths.csv", timing_paths)
+        csv_file(file_rotation / "paths.csv", timing_paths)
     rotations = list(client_trials.observations(DATA, require))
     if rotations:
-        csv_file(directory / "terminal_projects.csv", rotations)
+        csv_file(file_rotation / "terminal_projects.csv", rotations)
         csv_file(
-            directory / "terminal_project_summary.csv",
+            file_rotation / "terminal_project_summary.csv",
             client_trials.summary(DATA, rotations, require),
         )
     during_client = list(client_trials.during_smoke(DATA, require))
     if during_client:
-        csv_file(directory / "terminal_during.csv", during_client)
+        csv_file(file_rotation / "terminal_during.csv", during_client)
     partial = DATA / "focus8/incomplete.txt"
     if partial.exists():
         gpu_stats.check_stop(partial.with_suffix(".csv"), 67, 90, 53.09, 40.85)
@@ -1683,32 +1699,32 @@ def tables(directory):
         if path.is_file():
             terminal.extend(client_calls(path, package, groups["aligned", "main"]))
     if terminal:
-        csv_file(directory / "client.csv", terminal)
+        csv_file(overview / "client.csv", terminal)
         packages = {r["client"] for r in terminal}
         if all((DATA / name / "sensors.csv").exists() for name in packages):
             csv_file(
-                directory / "client_environment.csv",
+                hardware / "client_environment.csv",
                 [gpu_stats.terminal_environment(name) for name in sorted(packages)],
             )
     if any(stem == "recopy" for arm, stem in groups):
         csv_file(
-            directory / "recopy.csv",
+            overview / "recopy.csv",
             within_stats.transcription(groups, first, total, streaming, require),
         )
     if any(stem == "within" for arm, stem in groups):
         blocks = list(within_stats.pairs(groups, first, require))
-        csv_file(directory / "within_pairs.csv", blocks)
-        csv_file(directory / "within.csv", within_stats.summarize(blocks))
+        csv_file(page_copy / "within_pairs.csv", blocks)
+        csv_file(page_copy / "within.csv", within_stats.summarize(blocks))
     if ("copies", "main") in groups:
         copies = list(copy_stats.observations(groups, matched, first))
-        csv_file(directory / "copy_pairs.csv", copies)
-        csv_file(directory / "copy_summary.csv", copy_stats.summary(copies))
+        csv_file(page_copy / "copy_pairs.csv", copies)
+        csv_file(page_copy / "copy_summary.csv", copy_stats.summary(copies))
     if (DATA / "copies/plan.check").exists():
-        csv_file(directory / "copy_plan.csv", copy_stats.plans(require))
+        csv_file(page_copy / "copy_plan.csv", copy_stats.plans(require))
     for profile, page, suffix in (("edge", 576, ""), ("edge8", 1152, "8")):
         if (profile, "versions") in groups:
             csv_file(
-                directory / f"versions{suffix}.csv",
+                prefix_reuse / f"versions{suffix}.csv",
                 (
                     {
                         "size": x["size"],
@@ -1729,54 +1745,58 @@ def tables(directory):
             )
         if (profile, "endings") in groups:
             comparisons = list(endings(groups[profile, "endings"], page))
-            csv_file(directory / f"endings{suffix}.csv", comparisons)
+            csv_file(prefix_reuse / f"endings{suffix}.csv", comparisons)
             csv_file(
-                directory / f"ending_summary{suffix}.csv", ending_groups(comparisons)
+                prefix_reuse / f"ending_summary{suffix}.csv", ending_groups(comparisons)
             )
     if ("followup", "practice") in groups:
-        csv_file(directory / "practice.csv", practice_summary(groups))
+        csv_file(function_edits / "practice.csv", practice_summary(groups))
     if ("followup", "confirm") in groups:
-        csv_file(directory / "writing_rates.csv", writing_rates(groups))
-    csv_file(directory / "runs.csv", compare_runs(groups))
+        csv_file(overview / "writing_rates.csv", writing_rates(groups))
+    csv_file(overview / "runs.csv", compare_runs(groups))
     cpu = DATA / "recent/token.cpu"
     if cpu.exists():
         csv_file(
-            directory / "tokenization.csv",
+            prefix_reuse / "tokenization.csv",
             input_stats.cpu(cpu, groups["recent", "source"]),
         )
     render = DATA / "recent/render.check"
     if render.exists():
-        csv_file(directory / "token_match.csv", token_match.check(render))
+        csv_file(prefix_reuse / "token_match.csv", token_match.check(render))
     offsets = list(offset_stats.summary(groups, matched, first, total, require))
     if offsets:
-        csv_file(directory / "offsets.csv", offsets)
+        csv_file(prefix_reuse / "offsets.csv", offsets)
     if any(stem == "inputs" for _, stem in groups):
-        csv_file(directory / "inputs.csv", input_stats.compare(groups, first, total))
+        csv_file(prefix_reuse / "inputs.csv", input_stats.compare(groups, first, total))
     if all((arm, "inputs") in groups for arm in ("memo", "followup")):
-        csv_file(directory / "followup_width.csv", input_stats.by_miss(groups, first))
         csv_file(
-            directory / "attribution.csv", input_stats.factors(groups, first, total)
+            prefix_reuse / "followup_width.csv", input_stats.by_miss(groups, first)
+        )
+        csv_file(
+            prefix_reuse / "attribution.csv", input_stats.factors(groups, first, total)
         )
     if any(stem == "recall" for _, stem in groups):
-        csv_file(directory / "recall.csv", recall_summary(groups))
+        csv_file(file_chats / "recall.csv", recall_summary(groups))
     candidate = CLIENTS["focus"]
     if ("reference", "source") in groups and (candidate, "source") in groups:
-        csv_file(directory / "files.csv", file_summary(groups))
+        csv_file(overview / "files.csv", file_summary(groups))
         csv_file(
-            directory / "source.csv",
+            overview / "source.csv",
             compare_files(groups["reference", "source"], groups[candidate, "source"]),
         )
     if ("reference", "confirm") in groups and ("aligned", "confirm") in groups:
         csv_file(
-            directory / "confirm.csv",
+            overview / "confirm.csv",
             confirm_summary(
                 groups["reference", "confirm"], groups["aligned", "confirm"]
             ),
         )
     if ("trio", "switches") in groups:
-        csv_file(directory / "switches.csv", switch_summary(groups["trio", "switches"]))
         csv_file(
-            directory / "switch_summary.csv",
+            file_rotation / "switches.csv", switch_summary(groups["trio", "switches"])
+        )
+        csv_file(
+            file_rotation / "switch_summary.csv",
             switches_by_policy(groups["trio", "switches"]),
         )
     if ("anchors", "interleaved") in groups:
@@ -1786,35 +1806,36 @@ def tables(directory):
             "interleaved",
         )
         csv_file(
-            directory / "interleaved.csv",
+            file_rotation / "interleaved.csv",
             switches_by_policy(completed, ("two", "anchors")),
         )
     if ("anchors", "projects") in groups:
         csv_file(
-            directory / "projects.csv", switch_summary(groups["anchors", "projects"])
+            file_rotation / "projects.csv",
+            switch_summary(groups["anchors", "projects"]),
         )
         csv_file(
-            directory / "project_summary.csv",
+            file_rotation / "project_summary.csv",
             switches_by_policy(groups["anchors", "projects"]),
         )
     if ("reference", "rotation") in groups and (candidate, "rotation") in groups:
-        csv_file(directory / "rotation.csv", rotation_summary(groups))
+        csv_file(file_rotation / "rotation.csv", rotation_summary(groups))
     if any(suite == "patches" for _, suite in groups):
-        csv_file(directory / "patches.csv", patch_summary(groups))
+        csv_file(function_edits / "patches.csv", patch_summary(groups))
     if any(suite == "pilot" for _, suite in groups):
-        csv_file(directory / "boundary.csv", boundary_summary(groups))
+        csv_file(function_edits / "boundary.csv", boundary_summary(groups))
     if any(suite in {"writing", "functions"} for _, suite in groups):
-        csv_file(directory / "choice.csv", choice_summary(groups))
+        csv_file(function_edits / "choice.csv", choice_summary(groups))
     if any(suite in {"examples", "transfer"} for _, suite in groups):
         changes = list(output_pairs(groups))
-        csv_file(directory / "outputs.csv", changes)
-        csv_file(directory / "output_summary.csv", output_summary(changes))
-        csv_file(directory / "output_intervals.csv", output_intervals(changes))
+        csv_file(function_edits / "outputs.csv", changes)
+        csv_file(function_edits / "output_summary.csv", output_summary(changes))
+        csv_file(function_edits / "output_intervals.csv", output_intervals(changes))
     if ("aligned", "second") in groups:
         pairs = list(boundary_pairs(groups))
-        csv_file(directory / "edit_pairs.csv", pairs)
-        csv_file(directory / "edit_summary.csv", edit_summary(pairs))
-        csv_file(directory / "paired.csv", paired.estimates(pairs))
+        csv_file(function_edits / "edit_pairs.csv", pairs)
+        csv_file(function_edits / "edit_summary.csv", edit_summary(pairs))
+        csv_file(function_edits / "paired.csv", paired.estimates(pairs))
     for (arm, suite), rows in groups.items():
         if suite == "main":
             matched(groups["reference", "main"], rows)
@@ -1837,7 +1858,7 @@ def tables(directory):
             matched(groups["full", "edits"], rows)
 
     csv_file(
-        directory / "main.csv",
+        overview / "main.csv",
         (
             r
             for (arm, suite), rows in groups.items()
@@ -1846,7 +1867,7 @@ def tables(directory):
         ),
     )
     csv_file(
-        directory / "widths.csv",
+        overview / "widths.csv",
         (
             r
             for (arm, suite), rows in groups.items()
@@ -1855,7 +1876,7 @@ def tables(directory):
         ),
     )
     csv_file(
-        directory / "requests.csv",
+        overview / "requests.csv",
         (
             r
             for (arm, suite), rows in groups.items()
@@ -1864,20 +1885,20 @@ def tables(directory):
     )
     matched_workloads = list(index_stats.summary(groups, matched, first, total))
     if matched_workloads:
-        csv_file(directory / "file_index.csv", matched_workloads)
+        csv_file(prefix_reuse / "file_index.csv", matched_workloads)
     span_stats.tables(
-        groups, DATA, directory, csv_file, first, total, unfenced, emitted
+        groups, DATA, source_drafts, csv_file, first, total, unfenced, emitted
     )
-    edit_stats.tables(DATA, directory, csv_file)
-    history_stats.tables(DATA, directory, csv_file)
-    pair_stats.tables(DATA, directory, csv_file)
-    root_stats.tables(groups, DATA, directory, csv_file, first, total)
-    name_stats.tables(DATA, directory, csv_file)
-    protect_stats.tables(DATA, directory, csv_file)
-    begin_stats.tables(DATA, directory, csv_file)
+    edit_stats.tables(DATA, source_drafts, csv_file)
+    history_stats.tables(DATA, file_chats, csv_file)
+    pair_stats.tables(DATA, file_chats, csv_file)
+    root_stats.tables(groups, DATA, file_chats, csv_file, first, total)
+    name_stats.tables(DATA, completions, csv_file)
+    protect_stats.tables(DATA, file_chats, csv_file)
+    begin_stats.tables(DATA, completions, csv_file)
     variants = list(frame_stats.summary(DATA))
     if variants:
-        csv_file(directory / "reply_openings.csv", variants)
+        csv_file(completions / "reply_openings.csv", variants)
     early = DATA / "turns/partial-dialogue.jsonl"
     if early.is_file():
         dialogue_trial.validate(
@@ -1895,65 +1916,69 @@ def tables(directory):
         dialogue = list(
             dialogue_trial.pairs(groups["dialogue", "dialogue"], first, total)
         )
-        csv_file(directory / "chat_dialogue.csv", dialogue)
+        csv_file(file_chats / "chat_dialogue.csv", dialogue)
         csv_file(
-            directory / "chat_dialogue_summary.csv", dialogue_trial.summary(dialogue)
+            file_chats / "chat_dialogue_summary.csv", dialogue_trial.summary(dialogue)
         )
     if ("turns", "turns") in groups:
         turns = list(turn_stats.pairs(groups["turns", "turns"], first, total))
-        csv_file(directory / "chat_pairs.csv", turns)
-        csv_file(directory / "chat_summary.csv", turn_stats.summary(turns))
-        csv_file(directory / "chat_stability.csv", turn_stats.slices(turns))
+        csv_file(file_chats / "chat_pairs.csv", turns)
+        csv_file(file_chats / "chat_summary.csv", turn_stats.summary(turns))
+        csv_file(file_chats / "chat_stability.csv", turn_stats.slices(turns))
         audit = DATA / "turns/tokenized.jsonl"
         if audit.is_file():
             tokens = list(map(json.loads, audit.read_text().splitlines()))
             csv_file(
-                directory / "chat_tokens.csv",
+                file_chats / "chat_tokens.csv",
                 turn_stats.audit(groups["turns", "turns"], tokens),
             )
-    shift_stats.tables(groups, DATA, directory, csv_file, matched, first, total)
-    shift_stats.during_tables(groups, DATA, directory, csv_file, matched, first, total)
+    shift_stats.tables(groups, DATA, file_rotation, csv_file, matched, first, total)
+    shift_stats.during_tables(
+        groups, DATA, file_rotation, csv_file, matched, first, total
+    )
     power = list(board.summary(DATA, groups, total, require))
     if power:
-        csv_file(directory / "board.csv", power)
+        csv_file(hardware / "board.csv", power)
     timings = list(elapsed.summary(DATA, groups, total, require))
     if timings:
-        csv_file(directory / "elapsed.csv", timings)
+        csv_file(hardware / "elapsed.csv", timings)
     if (packed := DATA / "signature/packing.jsonl").is_file():
-        csv_file(directory / "pack_times.csv", declaration_stats.pack_times(packed))
+        csv_file(
+            project_layout / "pack_times.csv", declaration_stats.pack_times(packed)
+        )
     listing = DATA / "signature/listing"
     if (listing / "commands.jsonl").is_file():
         indexed_commands = list(declaration_stats.commands(listing))
         indexed_pairs = list(declaration_stats.pairs(indexed_commands))
-        csv_file(directory / "declaration_commands.csv", indexed_commands)
-        csv_file(directory / "declaration_pairs.csv", indexed_pairs)
+        csv_file(project_layout / "declaration_commands.csv", indexed_commands)
+        csv_file(project_layout / "declaration_pairs.csv", indexed_pairs)
         csv_file(
-            directory / "declaration_summary.csv",
+            project_layout / "declaration_summary.csv",
             declaration_stats.summary(indexed_commands, indexed_pairs),
         )
     if ((body := DATA / "signature/body") / "commands.jsonl").is_file():
         body_commands = list(declaration_stats.body_commands(body))
         body_pairs = list(declaration_stats.pairs(body_commands, body=True))
-        csv_file(directory / "body_commands.csv", body_commands)
-        csv_file(directory / "body_pairs.csv", body_pairs)
+        csv_file(project_layout / "body_commands.csv", body_commands)
+        csv_file(project_layout / "body_pairs.csv", body_pairs)
         csv_file(
-            directory / "body_summary.csv",
+            project_layout / "body_summary.csv",
             declaration_stats.summary(body_commands, body_pairs, body=True),
         )
     if ((locate := DATA / "signature/locate") / "commands.jsonl").is_file():
         locate_commands = list(declaration_stats.locate_commands(locate))
         locate_pairs = list(declaration_stats.locate_pairs(locate_commands))
-        csv_file(directory / "locate_commands.csv", locate_commands)
-        csv_file(directory / "locate_pairs.csv", locate_pairs)
+        csv_file(project_layout / "locate_commands.csv", locate_commands)
+        csv_file(project_layout / "locate_pairs.csv", locate_pairs)
         csv_file(
-            directory / "locate_summary.csv",
+            project_layout / "locate_summary.csv",
             declaration_stats.locate_summary(locate_commands, locate_pairs),
         )
     rooms = [DATA / arm / "growing" for arm in ("room88", "room90")]
     if all((d / "commands.jsonl").is_file() for d in rooms):
         logs = [list(growing_stats.commands(d)) for d in rooms]
         csv_file(
-            directory / "growing_commands.csv",
+            growing_chats / "growing_commands.csv",
             (
                 {"profile": d.parent.name, **r}
                 for d, history in zip(rooms, logs, strict=True)
@@ -1961,71 +1986,71 @@ def tables(directory):
             ),
         )
         growing = list(growing_stats.pairs(*logs))
-        csv_file(directory / "growing_pairs.csv", growing)
-        csv_file(directory / "growing_summary.csv", growing_stats.summary(growing))
+        csv_file(growing_chats / "growing_pairs.csv", growing)
+        csv_file(growing_chats / "growing_summary.csv", growing_stats.summary(growing))
         if (late := DATA / "roomstep/growing/final.check").is_file():
             refreshed = list(growing_stats.commands(late.parent))
-            csv_file(directory / "growing_final_commands.csv", refreshed)
+            csv_file(growing_chats / "growing_final_commands.csv", refreshed)
             # The audit counts only turns that pass the file-size gate.
             eligible_turns = [
                 {**x, "size": 65536} for x in refreshed if x["paths"] != ""
             ]
             csv_file(
-                directory / "growing_final_refresh.csv",
+                growing_chats / "growing_final_refresh.csv",
                 mixed_stats.final_refresh(late.parent, eligible_turns),
             )
             checked = list(growing_stats.pairs(logs[0], refreshed))
             csv_file(
-                directory / "growing_final_pairs.csv",
+                growing_chats / "growing_final_pairs.csv",
                 (
                     {k.replace("more_", "last_"): v for k, v in x.items()}
                     for x in checked
                 ),
             )
             csv_file(
-                directory / "growing_final_summary.csv",
+                growing_chats / "growing_final_summary.csv",
                 growing_stats.summary(checked, "refresh"),
             )
         follow = DATA / "follow90/growing"
         if (follow / "commands.jsonl").is_file():
             extended = list(growing_stats.commands(follow))
             compared = list(growing_stats.pairs(logs[1], extended))
-            csv_file(directory / "extended_commands.csv", extended)
+            csv_file(growing_chats / "extended_commands.csv", extended)
             csv_file(
-                directory / "extended_pairs.csv",
+                growing_chats / "extended_pairs.csv",
                 (
                     {k.replace("more_", "extended_"): v for k, v in x.items()}
                     for x in compared
                 ),
             )
             csv_file(
-                directory / "extended_summary.csv",
+                growing_chats / "extended_summary.csv",
                 growing_stats.summary(compared, "extended"),
             )
             latest_dir = DATA / "turn90/growing"
             if (latest_dir / "commands.jsonl").is_file():
                 latest = list(growing_stats.commands(latest_dir))
                 turns = list(growing_stats.pairs(extended, latest))
-                csv_file(directory / "latest_commands.csv", latest)
+                csv_file(growing_chats / "latest_commands.csv", latest)
                 csv_file(
-                    directory / "latest_pairs.csv",
+                    growing_chats / "latest_pairs.csv",
                     (
                         {k.replace("more_", "latest_"): v for k, v in x.items()}
                         for x in turns
                     ),
                 )
                 csv_file(
-                    directory / "latest_summary.csv",
+                    growing_chats / "latest_summary.csv",
                     growing_stats.summary(turns, "latest"),
                 )
                 stable_dir = DATA / "prior90/growing"
                 if (stable_dir / "commands.jsonl").is_file():
                     guarded = list(growing_stats.commands(stable_dir))
                     steps = list(growing_stats.pairs(latest, guarded))
-                    csv_file(directory / "marker_commands.csv", guarded)
-                    csv_file(directory / "marker_pairs.csv", steps)
+                    csv_file(growing_chats / "marker_commands.csv", guarded)
+                    csv_file(growing_chats / "marker_pairs.csv", steps)
                     csv_file(
-                        directory / "marker_summary.csv",
+                        growing_chats / "marker_summary.csv",
                         growing_stats.summary(steps, "marker"),
                     )
         audits = []
@@ -2038,7 +2063,7 @@ def tables(directory):
                     )
                 )
         if audits:
-            csv_file(directory / "marker_tokens.csv", audits)
+            csv_file(growing_chats / "marker_tokens.csv", audits)
         fixed_profiles = ("fixedbase", "fixedfile", "fixedturn")
         if all(
             (DATA / arm / "growing/commands.jsonl").is_file() for arm in fixed_profiles
@@ -2048,11 +2073,11 @@ def tables(directory):
                 for name in fixed_profiles
             }
             csv_file(
-                directory / "fixed_commands.csv",
+                growing_chats / "fixed_commands.csv",
                 ({"profile": name, **r} for name, rows in replay.items() for r in rows),
             )
             csv_file(
-                directory / "fixed_summary.csv",
+                growing_chats / "fixed_summary.csv",
                 (
                     {"profile": name, **row}
                     for name, rows in replay.items()
@@ -2060,7 +2085,7 @@ def tables(directory):
                 ),
             )
             csv_file(
-                directory / "fixed_pairs.csv",
+                growing_chats / "fixed_pairs.csv",
                 (
                     {"baseline": a, "treatment": b, **row}
                     for a, b in (("fixedbase", "fixedfile"), ("fixedfile", "fixedturn"))
@@ -2075,7 +2100,7 @@ def tables(directory):
         }
         for column, label in enumerate(("commands", "tokens")):
             csv_file(
-                directory / f"alignment_{label}.csv",
+                chat_alignment / f"alignment_{label}.csv",
                 (
                     {"profile": name, **row}
                     for name, run in arms.items()
@@ -2083,10 +2108,10 @@ def tables(directory):
                 ),
             )
         csv_file(
-            directory / "alignment_pairs.csv", alignment_stats.pairs(arms.values())
+            chat_alignment / "alignment_pairs.csv", alignment_stats.pairs(arms.values())
         )
         csv_file(
-            directory / "alignment_summary.csv",
+            chat_alignment / "alignment_summary.csv",
             (
                 row
                 for name, run in arms.items()
@@ -2100,14 +2125,14 @@ def tables(directory):
                 for label, rows in zip(
                     ("commands", "tokens"), arms[extra], strict=True
                 ):
-                    csv_file(directory / f"{extra}_{label}.csv", rows)
+                    csv_file(chat_alignment / f"{extra}_{label}.csv", rows)
                 previous = "alignsafe" if extra == "alignkey" else "alignkey"
                 csv_file(
-                    directory / f"{extra}_pairs.csv",
+                    chat_alignment / f"{extra}_pairs.csv",
                     alignment_stats.pairs((arms[previous], arms[extra])),
                 )
         csv_file(
-            directory / "key_offsets.csv",
+            chat_alignment / "key_offsets.csv",
             (
                 row
                 for name, (_, transitions) in arms.items()
@@ -2122,7 +2147,7 @@ def tables(directory):
     if returning:
         reference = list(growing_stats.commands(DATA / "prior90/growing"))
         csv_file(
-            directory / "return_commands.csv",
+            growing_chats / "return_commands.csv",
             (
                 {"profile": name, **row}
                 for name, rows in returning.items()
@@ -2130,7 +2155,7 @@ def tables(directory):
             ),
         )
         csv_file(
-            directory / "return_tokens.csv",
+            growing_chats / "return_tokens.csv",
             (
                 row
                 for name, rows in returning.items()
@@ -2140,7 +2165,7 @@ def tables(directory):
             ),
         )
         csv_file(
-            directory / "return_summary.csv",
+            growing_chats / "return_summary.csv",
             (
                 row
                 for name, rows in returning.items()
@@ -2150,7 +2175,7 @@ def tables(directory):
         for name, rows in returning.items():
             original = name == "return90"
             csv_file(
-                directory / f"{name}_pairs.csv",
+                growing_chats / f"{name}_pairs.csv",
                 growing_stats.returning_pairs(
                     DATA / ("prior90/growing" if original else "return90/returning"),
                     reference if original else returning["return90"],
@@ -2160,7 +2185,7 @@ def tables(directory):
             )
         if "turn91" in returning:
             csv_file(
-                directory / "turn91_hint_pairs.csv",
+                growing_chats / "turn91_hint_pairs.csv",
                 growing_stats.returning_pairs(
                     DATA / "return91/returning",
                     returning["return91"],
@@ -2172,21 +2197,23 @@ def tables(directory):
     if (placed / "commands.jsonl").is_file():
         layout_commands = list(arrange_stats.commands(placed))
         layout_pairs = list(arrange_stats.pairs(layout_commands))
-        csv_file(directory / "arrange_commands.csv", layout_commands)
-        csv_file(directory / "arrange_pairs.csv", layout_pairs)
-        csv_file(directory / "arrange_summary.csv", arrange_stats.summary(layout_pairs))
+        csv_file(project_layout / "arrange_commands.csv", layout_commands)
+        csv_file(project_layout / "arrange_pairs.csv", layout_pairs)
+        csv_file(
+            project_layout / "arrange_summary.csv", arrange_stats.summary(layout_pairs)
+        )
     joined = DATA / "joined/order"
     if (joined / "commands.jsonl").is_file():
         paired_commands = list(arrange_stats.joined_commands(joined))
         indexed_edits = list(arrange_stats.pairs(paired_commands, joined=True))
-        csv_file(directory / "joined_commands.csv", paired_commands)
-        csv_file(directory / "joined_pairs.csv", indexed_edits)
+        csv_file(project_layout / "joined_commands.csv", paired_commands)
+        csv_file(project_layout / "joined_pairs.csv", indexed_edits)
         csv_file(
-            directory / "joined_summary.csv",
+            project_layout / "joined_summary.csv",
             arrange_stats.summary(indexed_edits, joined=True),
         )
         csv_file(
-            directory / "joined_repeat.csv",
+            project_layout / "joined_repeat.csv",
             arrange_stats.repeat(layout_commands, paired_commands),
         )
     limited = []
@@ -2198,56 +2225,62 @@ def tables(directory):
             limited.extend(series)
             comparisons.extend(mixed_stats.recheck_pairs(series))
     if limited:
-        csv_file(directory / "recheck_commands.csv", limited)
-        csv_file(directory / "recheck_pairs.csv", comparisons)
+        csv_file(project_switching / "recheck_commands.csv", limited)
+        csv_file(project_switching / "recheck_pairs.csv", comparisons)
         csv_file(
-            directory / "recheck_summary.csv", mixed_stats.recheck_summary(comparisons)
+            project_switching / "recheck_summary.csv",
+            mixed_stats.recheck_summary(comparisons),
         )
     if (DATA / "focus-mixed/repeat/commands.jsonl").is_file():
         csv_file(
-            directory / "repeat_questions.csv",
+            project_switching / "repeat_questions.csv",
             mixed_stats.repeats(DATA / "focus-mixed/repeat"),
         )
     if (DATA / "focus-mixed/switch/commands.jsonl").is_file():
         alternating = list(mixed_stats.read(DATA / "focus-mixed/switch"))
         if (cut := DATA / "focus-ready/cut/commands.jsonl").is_file():
             csv_file(
-                directory / "mixed_cut.csv",
+                project_switching / "mixed_cut.csv",
                 mixed_stats.compare_cut(cut.parent, alternating),
             )
-        csv_file(directory / "mixed_commands.csv", alternating)
-        csv_file(directory / "mixed_pairs.csv", mixed_stats.pairs(alternating))
-        csv_file(directory / "mixed_summary.csv", mixed_stats.summary(alternating))
+        csv_file(project_switching / "mixed_commands.csv", alternating)
+        csv_file(project_switching / "mixed_pairs.csv", mixed_stats.pairs(alternating))
+        csv_file(
+            project_switching / "mixed_summary.csv", mixed_stats.summary(alternating)
+        )
         if (final := DATA / "laststep/switch/final.check").is_file():
             brief = list(mixed_stats.read(final.parent))
             comparisons = list(mixed_stats.pool_comparison(alternating, brief))
             csv_file(
-                directory / "laststep_refresh.csv",
+                project_switching / "laststep_refresh.csv",
                 mixed_stats.final_refresh(final.parent, brief),
             )
-            csv_file(directory / "laststep_commands.csv", brief)
+            csv_file(project_switching / "laststep_commands.csv", brief)
             csv_file(
-                directory / "laststep_pairs.csv",
+                project_switching / "laststep_pairs.csv",
                 (
                     {k.replace("more_", "last_"): v for k, v in x.items()}
                     for x in comparisons
                 ),
             )
-            csv_file(directory / "laststep_summary.csv", mixed_stats.summary(brief))
+            csv_file(
+                project_switching / "laststep_summary.csv", mixed_stats.summary(brief)
+            )
         if (wider := DATA / "pool90/switch/commands.jsonl").is_file():
             other = list(mixed_stats.read(wider.parent))
             comparisons = list(mixed_stats.pool_comparison(alternating, other))
-            csv_file(directory / "pool_commands.csv", other)
-            csv_file(directory / "pool_pairs.csv", comparisons)
+            csv_file(project_switching / "pool_commands.csv", other)
+            csv_file(project_switching / "pool_pairs.csv", comparisons)
             csv_file(
-                directory / "pool_summary.csv", mixed_stats.pool_summary(comparisons)
+                project_switching / "pool_summary.csv",
+                mixed_stats.pool_summary(comparisons),
             )
             if (small := DATA / "head2/switch/commands.jsonl").is_file():
                 grouped = list(mixed_stats.read(small.parent))
                 compared = mixed_stats.pool_comparison(other, grouped)
-                csv_file(directory / "head_commands.csv", grouped)
+                csv_file(project_switching / "head_commands.csv", grouped)
                 csv_file(
-                    directory / "head_pairs.csv",
+                    project_switching / "head_pairs.csv",
                     (
                         {
                             k.replace("base_", "four_").replace("more_", "two_"): v
@@ -2257,7 +2290,7 @@ def tables(directory):
                     ),
                 )
                 csv_file(
-                    directory / "head_summary.csv",
+                    project_switching / "head_summary.csv",
                     (
                         {"kv_heads": width, **row}
                         for width, commands in ((4, other), (2, grouped))
@@ -2268,7 +2301,7 @@ def tables(directory):
                 second = list(mixed_stats.read(again.parent))
                 consistency = list(mixed_stats.pool_comparison(alternating, second))
                 csv_file(
-                    directory / "pool_repeat.csv",
+                    project_switching / "pool_repeat.csv",
                     (
                         {
                             k.replace("base_", "first_").replace("more_", "second_"): v
@@ -2278,7 +2311,7 @@ def tables(directory):
                     ),
                 )
                 csv_file(
-                    directory / "pool_repeat_summary.csv",
+                    project_switching / "pool_repeat_summary.csv",
                     mixed_stats.pool_summary(
                         list(mixed_stats.pool_comparison(second, other))
                     ),
@@ -2292,66 +2325,71 @@ def tables(directory):
         ]
         pairs = list(mixed_stats.pool_comparison(*varied, rotated=True))
         csv_file(
-            directory / "rotated_commands.csv",
+            project_switching / "rotated_commands.csv",
             (
                 {"profile": name, **r}
                 for name, results in zip(("pool88", "pool90"), varied, strict=True)
                 for r in results
             ),
         )
-        csv_file(directory / "rotated_pairs.csv", pairs)
+        csv_file(project_switching / "rotated_pairs.csv", pairs)
         csv_file(
-            directory / "rotated_summary.csv",
+            project_switching / "rotated_summary.csv",
             mixed_stats.pool_summary(pairs, rotated=True),
         )
         if (rotated_final := DATA / "laststep/rotated/final.check").is_file():
             extra = list(mixed_stats.read(rotated_final.parent, rotated=True))
             compared = mixed_stats.pool_comparison(varied[0], extra, rotated=True)
-            csv_file(directory / "final_rotated_commands.csv", extra)
+            csv_file(project_switching / "final_rotated_commands.csv", extra)
             csv_file(
-                directory / "final_rotated_pairs.csv",
+                project_switching / "final_rotated_pairs.csv",
                 (
                     {k.replace("more_", "last_"): v for k, v in x.items()}
                     for x in compared
                 ),
             )
             csv_file(
-                directory / "final_rotated_refresh.csv",
+                project_switching / "final_rotated_refresh.csv",
                 mixed_stats.final_refresh(rotated_final.parent, extra),
             )
             csv_file(
-                directory / "final_rotated_summary.csv",
+                project_switching / "final_rotated_summary.csv",
                 mixed_stats.summary(extra, rotated=True),
             )
     if (DATA / "focus-ready/typing.jsonl").is_file():
         chats = list(preload_stats.commands(DATA / "focus-ready"))
-        csv_file(directory / "typing_commands.csv", chats)
-        csv_file(directory / "typing_pairs.csv", preload_stats.pairs(chats))
+        csv_file(overview / "typing_commands.csv", chats)
+        csv_file(overview / "typing_pairs.csv", preload_stats.pairs(chats))
         csv_file(
-            directory / "typing_cache.csv",
+            overview / "typing_cache.csv",
             preload_stats.receipts(DATA / "focus-ready", chats),
         )
     if ("rows16", "rows") in groups:
         collected = groups["rows16", "rows"]
         csv_file(
-            directory / "row_counts.csv",
+            attention / "row_counts.csv",
             rows_stats.receipts(DATA / "rows16/rows.check", collected),
         )
         compared = list(rows_stats.pairs(collected))
-        csv_file(directory / "row_pairs.csv", compared)
-        csv_file(directory / "row_savings.csv", rows_stats.summary(compared))
+        csv_file(attention / "row_pairs.csv", compared)
+        csv_file(attention / "row_savings.csv", rows_stats.summary(compared))
     if ("output8", "practice") in groups:
         csv_file(
-            directory / "draft_vocabulary.csv",
+            source_drafts / "draft_vocabulary.csv",
             output_rows.comparisons(
                 groups, "edge8", "output8", matched, require, total, unfenced, streaming
             ),
         )
-    gpu_stats.tables(directory, csv_file)
+    gpu_stats.tables(hardware, attention, csv_file)
     print(sum(map(len, groups.values())), "requests in", len(groups), "traces")
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--out", type=Path, default=HERE)
+    p.add_argument(
+        "--out",
+        type=Path,
+        default=HERE / "tables",
+        help="Directory for topic folders (default: midrange/tables)",
+    )
     tables(p.parse_args().out)
