@@ -513,7 +513,19 @@ def assemble(
     longer=False,
     use_hint=False,
     fast_edit=False,
+    preload=False,
+    larger_pool=False,
+    group_heads=0,
+    extra_pool=False,
+    final_refresh=False,
+    extended_chat=False,
+    latest_turn=False,
+    skip_marker=False,
+    cache_lookahead=False,
+    write_turn=False,
+    replay_tail=False,
     output_rows=False,
+    last_rows=False,
     revisits=False,
     resident=False,
     trio=False,
@@ -528,6 +540,8 @@ def assemble(
     expose_pair=False,
     name_cache=False,
 ):
+    if preload and not (fast_edit and client):
+        raise ValueError("File preload needs the combined edit client")
     if destination.exists() or destination.is_symlink():
         raise FileExistsError(destination)
     with tempfile.TemporaryDirectory() as d:
@@ -982,6 +996,27 @@ def assemble(
             import longer as extra
 
             extra.configure(root, int8=int8)
+        if last_rows:
+            if int8 or client or not file_end or longer:
+                raise ValueError(
+                    "MTP row experiment requires a private BF16 Edge worker"
+                )
+            plugin = root / "swift/rake_swift"
+            shutil.copyfile(HERE / "last_rows.py", plugin / "last_rows.py")
+            replace(
+                plugin / "draft.py",
+                "            return attend_tail(",
+                "            from . import last_rows\n"
+                "            last_rows.begin(query.shape[0])\n"
+                "            return attend_tail(",
+            )
+            replace(
+                plugin / "__init__.py",
+                "        fc = draft.model.fc",
+                "        from . import last_rows\n"
+                "        last_rows.install(draft)\n"
+                "        fc = draft.model.fc",
+            )
         if output_rows:
             if not int8 or not memo:
                 raise ValueError("Output comparison requires the indexed INT8 worker")
@@ -1046,10 +1081,219 @@ def assemble(
                 import fast_client
 
                 fast_client.prepare(root)
+                if preload:
+                    import preload_client
+
+                    preload_client.prepare(root)
             if isolated:
                 project_client(root)
                 if during:
                     during_client(root)
+        if replay_tail:
+            if not preload:
+                raise ValueError("The replay test uses the combined client")
+            plugin = root / "swift/rake_swift"
+            shutil.copyfile(HERE / "replay_tail.py", plugin / "replay_tail.py")
+            replace(
+                plugin / "__init__.py",
+                "    active_files.register()",
+                "    active_files.register()\n    from . import replay_tail\n    replay_tail.register()",
+            )
+            replace(
+                root / "ask9.py",
+                "args = ap.parse_args()",
+                'ap.add_argument("--replay-tail",action="store_true",help="Recompute the last partial prefill chunk on attached-file questions.")\nargs = ap.parse_args()',
+            )
+            replace(
+                root / "ask9.py",
+                "    return turns, body",
+                """    if args.replay_tail:
+        opts=body.get("vllm_xargs",{})
+        if not opts.get("rake_suffix") or session.history or args.edit:
+            raise ValueError("Replay needs a single question about one attachment")
+        opts["rake_replay_tail"]=1
+    return turns, body""",
+            )
+        if extended_chat:
+            if not (preload and active_files and (larger_pool or final_refresh)):
+                raise ValueError("Expected the 90% worker or the final refresh worker")
+            # Only refresh existing paths for a longer chat. Keep the original
+            # attachment boundary, prefix matching, and admission rules intact.
+            replace(
+                root / "swift/rake_swift/active_files.py",
+                "16384 <= request.num_prompt_tokens <= 68608",
+                "16384 <= request.num_prompt_tokens <= 73728",
+            )
+        if latest_turn:
+            if not (larger_pool and extended_chat):
+                raise ValueError("Use the longer 90% chat worker")
+            # On subsequent chat messages the client has no file-boundary
+            # hint. Ask for a real checkpoint near the end of this prompt.
+            replace(
+                root / "ask9.py",
+                "    if session.prefix and not session.history:\n        from dialog import suffix_length",
+                """    if session.prefix and session.history and args.keep_file:
+        body["vllm_xargs"]["rake_turn_tail"]=1
+    if session.prefix and not session.history:
+        from dialog import suffix_length""",
+            )
+            code = root / "swift/rake_swift/active_files.py"
+            replace(
+                code,
+                "        mark = boundary(request)",
+                """        mark = boundary(request)
+        args = request.sampling_params.extra_args or {}
+        flag = args.get("rake_turn_tail")
+        if mark is None and type(flag) is int and flag == 1:
+            point = (request.num_prompt_tokens - 1) // UNIT * UNIT
+            mark = (1, point)""",
+            )
+            replace(
+                code,
+                "Look just before the first question, never inside its continuation.",
+                "Find the latest available state up to the requested input boundary.",
+            )
+        if skip_marker:
+            if not latest_turn:
+                raise ValueError("Marker exclusion requires the recent chat worker")
+            # Only a complete ordinary Qwen thinking marker needs exclusion.
+            replace(
+                code,
+                "def existing(pool, hashes, point, attention, recurrent):",
+                """def stable_turn(request):
+    marker = (248068, 271, 248069, 271)
+    ids = request.prompt_token_ids
+    size = request.num_prompt_tokens
+    if ids is None or len(ids) != size or tuple(ids[-len(marker):]) != marker:
+        return 0
+    return (size - len(marker)) // UNIT * UNIT
+
+
+def existing(pool, hashes, point, attention, recurrent):""",
+            )
+            replace(
+                code,
+                """            point = (request.num_prompt_tokens - 1) // UNIT * UNIT
+            mark = (1, point)""",
+                """            point = stable_turn(request)
+            mark = (1, point) if point else None""",
+            )
+        if cache_lookahead:
+            if not skip_marker:
+                raise ValueError("Lookahead needs a known chat marker")
+            replace(
+                code,
+                "def stable_turn(request):",
+                "def stable_turn(request, lookahead):",
+            )
+            replace(
+                code,
+                "return (size - len(marker)) // UNIT * UNIT",
+                """if type(lookahead) is not int or lookahead != 1:
+        return 0
+    return (size - len(marker) - lookahead) // UNIT * UNIT""",
+            )
+            replace(
+                code,
+                "            point = stable_turn(request)",
+                """            lookahead = pool.num_hash_lookahead_tokens
+            point = stable_turn(request, lookahead)
+            print("Turn hash lookahead", request.num_prompt_tokens, lookahead, point, flush=True)""",
+            )
+        if write_turn:
+            if not cache_lookahead:
+                raise ValueError("Turn writes require the checked one-token lookahead")
+            plugin = root / "swift/rake_swift"
+            shutil.copyfile(HERE / "turn_hint.py", plugin / "turn_hint.py")
+            for module in ("junction.py", "file_end.py"):
+                replace(
+                    plugin / module,
+                    "from functools import wraps",
+                    "from functools import wraps\nfrom .turn_hint import extra_boundary",
+                )
+            replace(
+                plugin / "junction.py",
+                '        suffix = args.get("rake_suffix")',
+                """        lookahead = self.kv_cache_manager.block_pool.num_hash_lookahead_tokens
+        extra = extra_boundary(request, args, lookahead)
+        suffix = extra or args.get("rake_suffix")""",
+            )
+            replace(
+                plugin / "junction.py",
+                "            return blocks, found, pos, diverged",
+                """            if extra:
+                print("Turn checkpoint requested", request.num_prompt_tokens, found, pos, flush=True)
+            return blocks, found, pos, diverged""",
+            )
+            replace(
+                plugin / "file_end.py",
+                "and 16384 <= request.num_prompt_tokens <= 67584",
+                """and (16384 <= request.num_prompt_tokens <= 67584 or
+             extra_boundary(request, args, scheduler.kv_cache_manager.block_pool.num_hash_lookahead_tokens))""",
+            )
+            replace(
+                plugin / "file_end.py",
+                '    suffix = args.get("rake_suffix")',
+                """    extra = extra_boundary(request, args, pool.num_hash_lookahead_tokens)
+    suffix = extra or args.get("rake_suffix")""",
+            )
+            replace(
+                plugin / "file_end.py",
+                "and 16384 <= n <= 67584",
+                "and 16384 <= n <= (73728 if extra else 67584)",
+            )
+        if final_refresh:
+            if not (active_files and preload) or larger_pool:
+                raise ValueError(
+                    "Final prefill refresh requires the Ready worker at 0.88"
+                )
+            code = root / "swift/rake_swift/active_files.py"
+            replace(
+                code,
+                "and request.num_prompt_tokens - total_computed_tokens >= 1024",
+                "and request.num_prompt_tokens - total_computed_tokens > 0",
+            )
+            replace(
+                code,
+                "            for entry in paths:\n                promote(self.block_pool, entry.path)",
+                """            moved = [promote(self.block_pool, entry.path) for entry in paths]
+            remaining = request.num_prompt_tokens - total_computed_tokens
+            if remaining < 1024:
+                print("Final prefill refresh", request.num_prompt_tokens,
+                      remaining, len(paths), sum(moved),
+                      self.block_pool.get_num_free_blocks(), flush=True)""",
+            )
+        if larger_pool:
+            if not preload:
+                raise ValueError("This capacity test requires the combined BF16 worker")
+            replace(
+                root / "swift/launch.sh",
+                "RAKE_GPU_FRACTION=0.88",
+                "RAKE_GPU_FRACTION=0.90",
+            )
+        if group_heads:
+            if group_heads not in (1, 2) or not larger_pool or not staged:
+                raise ValueError("Expected one or two heads on the BF16 90% worker")
+            plugin = root / "swift/rake_swift"
+            shutil.copyfile(HERE / "head_prefill.py", plugin / "head_prefill.py")
+            replace(
+                plugin / "mixed.py",
+                "        from .staged import eligible, prefill",
+                "        from .staged import eligible\n        from .head_prefill import prefill",
+            )
+            replace(
+                plugin / "mixed.py",
+                "return prefill(query, kv_cache, m, output, self.scale)",
+                f"return prefill(query, kv_cache, m, output, self.scale, group={group_heads})",
+            )
+        if extra_pool:
+            if group_heads != 2 or not larger_pool or not skip_marker:
+                raise ValueError("Reassign only the two-head workspace saving")
+            replace(
+                root / "swift/launch.sh",
+                "RAKE_GPU_FRACTION=0.90",
+                "RAKE_GPU_FRACTION=0.91",
+            )
         if recorded:
             restore_worker(root, recorded)
         else:
@@ -1095,6 +1339,7 @@ PROFILES["edge8"] = {**PROFILES["copies8"], "file_end": True}
 PROFILES["replay"] = {**PROFILES["edge"], "replay_ssm": True, "pages": 5}
 PROFILES["replay-eight"] = {**PROFILES["replay"], "replay_ssm": "eight"}
 PROFILES["grain"] = {**PROFILES["edge"], "fine_match": True}
+PROFILES["rows16"] = {**PROFILES["edge"], "last_rows": True}
 PROFILES["output8"] = {**PROFILES["edge8"], "output_rows": True}
 PROFILES["offset64"] = dict(PROFILES["edge"])
 PROFILES["turns"] = dict(PROFILES["edge"])
@@ -1132,6 +1377,22 @@ PROFILES["focus-fast"] = {
     "fast_edit": True,
     "client": True,
 }
+PROFILES["focus-ready"] = {**PROFILES["focus-fast"], "preload": True}
+PROFILES["pool90"] = {**PROFILES["focus-ready"], "larger_pool": True}
+PROFILES["head2"] = {**PROFILES["pool90"], "group_heads": 2}
+PROFILES["laststep"] = {**PROFILES["focus-ready"], "final_refresh": True}
+PROFILES["follow90"] = {**PROFILES["pool90"], "extended_chat": True}
+PROFILES["turn90"] = {**PROFILES["follow90"], "latest_turn": True}
+PROFILES["prior90"] = {**PROFILES["turn90"], "skip_marker": True}
+PROFILES["alignkey"] = {**PROFILES["prior90"], "cache_lookahead": True}
+PROFILES["alignwrite"] = {**PROFILES["alignkey"], "write_turn": True}
+PROFILES["return91"] = {
+    **PROFILES["prior90"],
+    "group_heads": 2,
+    "extra_pool": True,
+}
+PROFILES["turn91"] = {**PROFILES["alignwrite"], "group_heads": 2, "extra_pool": True}
+PROFILES["recheck"] = {**PROFILES["focus-ready"], "replay_tail": True}
 for client, measured in CLIENTS.items():
     PROFILES[client] = {**PROFILES[measured], "client": True}
 PROFILES["focus-edit"] = {**PROFILES["backoff"], "client": True}

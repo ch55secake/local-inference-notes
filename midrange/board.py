@@ -61,6 +61,29 @@ def readings(path):
         ]
 
 
+def chat_window(rows, points, require):
+    """Map monotonic terminal times to the platform clock used by nvidia-smi."""
+    offsets = [r["epoch"] - r["start"] for r in rows]
+    require(max(offsets) - min(offsets) < 0.1, "Terminal clock drift")
+    epoch = median(offsets)
+    start = rows[0]["start"] - rows[0]["checks_s"] + epoch
+    end = rows[-1]["end"] + epoch
+    # The GPU trace starts before the driver and its fixture generation.
+    # Check actual coverage of both edges and all requests, not just duration.
+    sampled = [ts for ts, _ in points if start <= ts <= end]
+    require(
+        len(sampled) > 1
+        and sampled[0] - start < 2
+        and end - sampled[-1] < 2
+        and abs(end - points[-1][0]) < 2
+        and all(
+            start <= row["start"] + epoch < row["end"] + epoch <= end for row in rows
+        ),
+        "Missing GPU samples inside terminal trace",
+    )
+    return start - points[0][0], end - points[-1][0]
+
+
 def block(name, rows, points, checked_at, total, require, guard):
     require(len(rows) == 9 and len({r["policy"] for r in rows}) == 1, name)
     offsets = [r["epoch"] - r["start"] for r in rows]

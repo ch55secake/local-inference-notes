@@ -1,0 +1,360 @@
+% Local Inference Notes. Companion files are turns.tex and the replay archive.
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{mathptmx}
+\usepackage{microtype}
+\usepackage[a4paper,hmargin=29mm,top=26mm,bottom=26mm,headheight=14pt,headsep=15pt]{geometry}
+\usepackage{booktabs}
+\usepackage[font=small,labelfont=bf,labelsep=period]{caption}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Which checkpoint can the next chat turn reuse?},
+ pdfauthor={ch55secake},pdfsubject={Chat template boundaries and prefix reuse on a 12 GiB RTX 3060}}
+\pdfinfoomitdate=1
+\pdftrailerid{}
+\input{glyphtounicode}
+\pdfgentounicode=1
+\input{turns}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\itshape Local Inference Notes}
+\fancyhead[R]{\small\itshape Chat checkpoints}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\newtheorem{prop}{Proposition}
+\setlength{\parindent}{1.35em}
+\linespread{1.045}
+\setlength{\emergencystretch}{1.25em}
+\renewcommand{\arraystretch}{1.18}
+\setlength{\textfloatsep}{14pt plus 2pt minus 2pt}
+\setlength{\intextsep}{12pt plus 2pt minus 2pt}
+\raggedbottom
+\title{\vspace{-1.1cm}\LARGE\bfseries Which checkpoint can the next chat turn reuse?}
+\author{ch55secake}
+\date{\normalsize 1 January 2027}
+\begin{document}
+\maketitle
+\begin{abstract}
+The most recent cached state of a language model can extend beyond the part of the conversation that survives the next user message. In two alternating terminal sessions with Qwen3.5-4B, bringing the preferred state closer to the last question cut median time to first text from 475 to 169 milliseconds on returns to a file. One return still took 36.49 seconds. The two requests had 69,950 tokens in common. The state retained for this conversation ended at 69,952. The template removes a four-token marker when it renders the reply as history. Looking before that marker brought the wait on this input down to 801 milliseconds. In a separate replay with identical input histories, extending the priority interval and favoring the recent question cut the total time for 32 returns from 165.24 to 85.97 seconds. The difference came almost entirely before the first text. All 18 ticket lookups remained correct, but 10 of 16 ungraded writing replies changed. In a separate 40-turn test, redirecting temporary attention space into the cache prevented two further reloads with identical replies on all 40 turns.
+\end{abstract}
+
+\section{A slow return to a familiar file}
+
+In one terminal a user has just asked about a software release. In another they ask a different question about a different log. When they switch back, how much of the original conversation should a server keep? The two files fit in GPU memory. The workload becomes harder as both conversations grow. Every answer adds to the next request. More subtly, passing the same visible messages through the chat template again can change tokens that had already appeared in the earlier input.
+
+We use two observations from a single run to illustrate the problem. When we returned to log A on turn 29, the server reused 68,800 tokens and the first text appeared in 160 milliseconds. On turn 33 we returned to log B. Both file paths were present at the end of turn 32. The server reported zero reused tokens for B. The first text appeared after 36,490 milliseconds. Knowing that the pages of a path remain available is insufficient. We also need to know where the next input diverges.
+
+This study concerns the point at which to retain an existing state in a particular single-stream worker. RadixAttention in SGLang exploits common prefixes across model calls~\cite{sglang}. Marconi addresses admission and eviction for models with recurrent as well as attention layers~\cite{marconi}. A recent vLLM proposal explicitly connects the fate of reasoning tokens in a chat template with the priority of cache entries~\cite{rfc}. We examine a small case of the same general problem. There are no tool calls or visible reasoning tokens in the test, and thinking is disabled. Even the empty marker at the generation boundary matters.
+
+\section{What the server can reuse}
+
+The worker uses vLLM 0.36.0 and a quantized Qwen3.5-4B checkpoint~\cite{weights} on a single RTX 3060 with 12\,GiB of memory. Its attention cache uses BF16. A logical attention page covers 576 positions, and we index prefixes at 64-token intervals. An eligible checkpoint requires matching attention keys and entries for each of three recurrent groups. The complete path also includes all the preceding attention pages. vLLM describes the block queue and the intersection of compatible hits across groups in its cache design notes~\cite{blocks,hybrid}. We use the local extensions documented in Notes~5 and~6~\cite{context,files}.
+
+To give a path priority, the worker checks its keys, leaves busy pages alone and moves the inactive blocks to the back of the free queue. It keeps at most two lists of keys, one per attachment in this experiment. The blocks are still available for eviction. The update holds no new tensors and does not prescribe the length of a hit. vLLM checks the next request against its cache. A different request with a different token after position $h$ cannot use the state after that token, even if both visible questions appear in the same conversation.
+
+\subsection{A boundary condition}
+
+Write $n$ for the number of tokens in the previous prompt and $c$ for the length of its longest common prefix with the next input on the \emph{same} terminal. Let $u$ be the alignment in tokens, with $u=64$ here. A policy targeting the last aligned boundary strictly before the end of the prompt chooses
+\[
+  p=u\left\lfloor\frac{n-1}{u}\right\rfloor .
+\]
+A state at $p$ can be reused only if $p\le c$. When a template removes a trailing marker of $m$ tokens and all other prompt tokens remain unchanged, the last aligned point inside the unchanged text is
+\[
+  q=u\left\lfloor\frac{n-m}{u}\right\rfloor .
+\]
+The server may have an older candidate or none at all.
+
+\begin{prop}
+Suppose $1\le m\le u$ and $c=n-m$. The last strictly earlier aligned boundary exceeds the common prefix precisely when the remainder of $n$ on division by $u$ lies between $1$ and $m-1$, inclusive.
+\end{prop}
+
+\begin{proof}
+Write $n=ku+r$ with $0\le r<u$. For $r=0$, $p=(k-1)u\le ku-m$. For $r>0$, $p=ku$ and $c=ku+r-m$. Thus $p>c$ is equivalent to $r<m$ in the second case.
+\end{proof}
+
+Four removed tokens put three of the 64 remainders in this set. This is a count of possible alignments. It gives no frequency of misses. A second valid state can absorb the loss, and the distribution of prompt lengths depends on the workload.
+
+\paragraph{An additional token in the cache key.}
+The preceding proposition concerns text. The worker also imposes a condition on the lookup key. A draft layer can use the following token when computing a representation. In the installed vLLM implementation a key for a block ending at $p$ then covers $\ell$ tokens beyond that boundary. Even with all earlier tokens equal, this key cannot match the next input unless $p+\ell\le c$. For such a worker the last candidate allowed by the common prefix is
+\[
+ q_\ell=u\left\lfloor\frac{n-m-\ell}{u}\right\rfloor .
+\]
+When $\ell=1$, the state at exactly $c$ is also ineligible. In our example this adds remainder 4. It does not affect the calculation for the original stall at remainder 2. This refinement was motivated by a return in the separate alignment test, after we had chosen the first two policies and their comparison groups. We report the original groups first.
+
+\section{Two terminal conversations}
+
+Two independent clients opened different synthetic release logs of about 65K tokens each. Each client requested eight pieces of writing interleaved with eight ticket lookups after its opening ticket question. The writing tasks include an onboarding guide, a parser, a review, tests and a design. Requests from the two clients followed a fixed order, one at a time on the same server. Each kept its full visible history. Each experiment began on a newly launched server with two warm-up requests. The two opening reads count separately. We call any later request with zero reused tokens a reload.
+
+We set the temperature to zero, the seed to 731, the maximum generation length to 896 and the number of draft proposals to four. We used normal block verification with Sprint4's approximate output scorer. The request limit remained 131,072 tokens throughout. An answer must finish naturally and contain only the expected ticket apart from surrounding whitespace to count as correct. No such scoring rule applies to the writing. A shorter answer or a matching reply provides no evidence that the writing is better.
+
+Our first three launches used a rule active through 68,608 input tokens. We ran the larger 0.90 memory fraction first, then 0.88 and then 0.88 with priority refreshed even on the final partial prefill. The last change had prevented six reloads when switching between Python projects in Note~6. We then extended the interval for refreshing existing paths to 73,728 tokens at 0.90. The limit on registering a new attachment stayed in place. The last two variations at 0.90 search near the current prompt end, first without and then with allowance for the empty marker. We selected the additional trials after inspecting earlier results.
+
+\subsection{Clocks and outcomes}
+Time to first text starts when the terminal accepts a question and ends when the first visible output arrives. The client clock continues through the streamed reply. Table~\ref{tab:returns} separates the 32 returns from the initial reads. Table~\ref{tab:whole} includes both opens and distinguishes client time from the time spent in checks and pauses. The temperature guard sometimes held a request while the GPU cooled or a CPU job ran. These are observations on a shared machine. We do not infer a difference in model speed from a difference in the pauses.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{lrrrrrr}
+\toprule
+& & \multicolumn{2}{c}{First text (ms)} & \multicolumn{2}{c}{Sum (s)} & \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+Setting & Reloads & Median & Max. & Wait & Client & Output \\
+\midrule
+\ChatReturnTimes
+\bottomrule
+\end{tabular}
+\caption{The 32 returns with live conversation histories. Wait sums first-text delays. Client sums the time to complete each response and includes the wait. Output counts generated tokens. The last four settings use 0.90.}
+\label{tab:returns}
+\end{table}
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{lrrrrrr}
+\toprule
+Setting & Opens & Client & Checks & Total & Capped & Correct \\
+\midrule
+\ChatFullTimes
+\bottomrule
+\end{tabular}
+\caption{All 34 live requests. Times in seconds. Client includes opens. Total includes the checks, cooling pauses and the driver's response handling. Capped counts writing replies that reached the output limit. Correct counts the 18 graded requests.}
+\label{tab:whole}
+\end{table}
+
+A full sequence measures the experience of using a policy. It need not compare identical inputs. A generated answer that differs on one turn can affect every later request in that terminal. We compare histories by the exact visible sequence of user messages and model replies for the same document and separately compare the streamed outputs and finish reasons. Table~\ref{tab:agreement} gives both counts. A comparison restricted to identical answers is descriptive. Such a restriction can remove the very turns on which the intervention was effective.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{lrrrrr}
+\toprule
+& & & & \multicolumn{2}{c}{First-text sum (s)} \\
+\cmidrule(lr){5-6}
+Change & History & Reply & Both & Before & After \\
+\midrule
+\ChatAgreement
+\bottomrule
+\end{tabular}
+\caption{The 34 turns including opens, comparing each named intervention with its control. History and reply count matches independently. Both also requires equal output token counts. The last two columns use just the turns with matching histories.}
+\label{tab:agreement}
+\end{table}
+
+\section{Where the time went}
+\paragraph{The first two runs.}
+The 0.88 worker retained both registered file paths through turn 16. After turn 17, with 66,614 input tokens, it reported no intact path. The next three turns continued on the same log and could still reuse recent history. Turn 21 switched logs. It took 34.05 seconds to show text, with no input tokens reused. In all, this run had six such reloads. The 0.90 worker had two, on turns 29 and 33. It spent 231.74 seconds serving 34 turns against 364.77 seconds at 0.88. Checks and cooling accounted for another 94.28 and 81.47 seconds respectively.
+
+Each worker answered all eighteen ticket questions correctly. Eight writing tasks reached the 896-token cap on each worker. On turn nine the same question with the same history produced 214 tokens at 0.88 and 224 at 0.90. The workers had reused 65,280 and 65,472 input tokens respectively. Across both logs only twelve turns had identical visible histories. Ten of those also had matching replies, stop reasons and output lengths, including the two initial reads. These ten turns took 76.19 and 76.29 seconds. The difference between the full sessions includes later turns with different conversation histories.
+
+\paragraph{Does the final refresh suffice?}
+At 0.88 the extra refresh changed neither the reuse counts nor any of the 34 replies. Client time was 364.81 seconds. The worker tried the extra refresh nineteen times over sixteen turns. Its last attempt, on turn 17 with 54 prompt tokens left, moved zero inactive blocks. The trace cannot distinguish pages in use from paths with missing blocks at this point. After release, neither path survived. All six full reloads recurred on the same turns. This limits the result from the two Python projects. A later refresh can change eviction order only while the relevant pages still exist.
+
+\paragraph{Extending the interval.}
+At 0.90, continuing the priority rule through 73,728 input tokens eliminated both full reloads. Each reused 65,280 tokens. On turn 29, with 68,909 tokens, first text took 2.61 seconds instead of 35.70. On turn 33, with 70,079 tokens, it took 3.51 instead of 36.46. The two runs had the same visible histories on both of those turns. The replies to both differed, although each reached 896 tokens.
+
+The 32 requests after opening took 165.29 and 99.19 seconds, each for 10,066 output tokens. Three writing replies changed. Both workers got all eighteen ticket answers right. With identical prompt histories on thirty turns, the sum of first-text delays dropped from 154.31 to 88.22 seconds. Among the 28 turns where histories, replies, lengths and stop reasons all matched, client times were 135.18 and 135.14 seconds. The saving came from the two slow returns. The longer interval does not ensure indefinite reuse. After turn 33 only one path remained. The last turn continued on the same file.
+
+
+\subsection{Which state should get priority?}
+
+In the longer-interval test, turn 27 waited 2,725 milliseconds to show text. It reused the 65,280-token prefix that had been available at the first read, leaving 3,823 input tokens to process. A state at a recent question could make most of that work unnecessary. We kept the file rule for new attachments. On later messages the terminal set a single extra flag. When the request finished, the worker looked at the last aligned point strictly before the prompt ended. It searched backwards up to eighteen positions, each separated by 64 tokens, and refreshed the first eligible path.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{lrrrrr}
+\toprule
+Setting & Turn & Input & Reused & First (ms) & Client (s)\\
+\midrule
+\ChatLateTurns
+\bottomrule
+\end{tabular}
+\caption{The two late switches that required a full reload on the initial 0.90 worker. Equal prompt lengths need not mean identical histories.}
+\label{tab:late}
+\end{table}
+
+The median on the 32 returns improved from 475 to 168.5 milliseconds. Fifteen of sixteen writing requests started streaming in under 200 milliseconds. The remaining one accounts for a larger difference than all these small savings combined. The full run took 187.51 seconds instead of 165.60. The two settings produced different writing on ten turns and had the same visible history on sixteen. We investigated the failure directly.
+
+\subsection{What changed after turn 28?}
+
+For each of the two clients we rebuilt the entire sequence of messages after timing. We sent them to the server's tokenizer with thinking disabled and checked the resulting lengths against the counter on each request. We compared token IDs from the beginning up to the first unequal position. We saved the lengths, prefix matches, short suffixes at the first disagreement and digests of the complete sequences. The two conversations must be followed independently. For log B, turn 33 followed turn 28.
+
+On the original 0.90, longer-interval and recent-prompt workers, all 96 pairs diverged four tokens before the earlier prompt ended. The earlier inputs ended with IDs $(248068,271,248069,271)$, the empty thinking marker for this template. In ordinary history the visible answer follows without those tokens. This confirms the earlier single-question measurement in Note~6 for these longer histories.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{lr}
+\toprule
+Position measured from the start of log B's prompt & Tokens\\
+\midrule
+Last aligned boundary within the common prefix & 69,888\\
+Common prefix of turns 28 and 33 & 69,950\\
+State selected after turn 28 & 69,952\\
+Input on turn 28 & 69,954\\
+Input on turn 33 & 70,008\\
+\bottomrule
+\end{tabular}
+\caption{The state chosen for log B exceeded the reusable prefix by two tokens. The last aligned point within the prefix is a possible target. It need not name a stored state.}
+\label{tab:miss}
+\end{table}
+
+Only on this transition did the selected state exceed the common prefix. A cache miss at that point is necessary. A complete reread is a separate observation. An eligible earlier state could have saved most of the work. We therefore tested a change in the choice of point, leaving the rest of the worker unchanged.
+
+\subsection{Stopping before the marker}
+
+The revised worker first checks for the four observed IDs at the end of the actual prompt. It makes no new selection when the marker is missing. If the marker matches, the worker searches from $q$ instead of $p$. It still checks at most eighteen aligned positions and promotes only existing blocks. The previous policy could have targeted one of three positions inside this marker, depending on $n$ modulo 64. On the failing input there was no eligible state at 69,888. The search returned a state at 68,992. It remained available after four intervening requests in log A.
+
+The first 32 replies, histories and reuse counts in this repeat matched the earlier run. The token sequences on turn 33 had matching digests. The server reused 68,992 of 70,008 tokens. It took 801 milliseconds to start replying and 8.59 seconds to finish, down from 36.49 and 43.48 seconds. Both answers used 896 tokens. The first 183 characters matched. One design then described normalizing records into a structured format, the other indexing them for rapid search. The complete texts had 3,610 and 3,959 characters respectively. The final lookup in log B had a different history and returned the same correct ticket. Turn 33 was the only request on which the reuse count changed.
+
+All 32 returns started showing text within 801 milliseconds. The median rose from 168.5 to 174.5 milliseconds, while the sum of first-text waits fell from 47.152 to 11.440 seconds. This change addressed the worst case in the observed sequence. The same example suggested the intervention and provided the input on which we evaluated it. We also observed that just one path remained at the end. These results give no bound on how long a further switch might take.
+
+\section{Separating prompt changes from response changes}
+The live comparison includes differences caused by earlier writing. To hold each input constant across runs we used the original 0.90 conversation as a script. We ran the recent-prompt, longer-interval and original workers in that order on fresh servers. A terminal streamed a new answer to every request. At the point where the client normally adds the new reply to history, it used the previous recording instead. We kept both texts, scored the newly generated one and verified the document, prompt, visible history and input count for every request.
+
+This procedure preserves the actual cost of generation. It also lets two workers have different contents in their caches before an identical request. The shared recording has no selected point inside the four-token marker. The replay therefore isolates the interval and the choice of which end to prioritize. The specific marker correction needs a different test.
+
+\ifdefined\PinnedReturns
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{lrrrrrr}
+\toprule
+& & \multicolumn{2}{c}{First text (ms)} & \multicolumn{2}{c}{Sum (s)} &\\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+Setting & Reloads & Median & Max. & Wait & Client & Output\\
+\midrule
+\PinnedReturns
+\bottomrule
+\end{tabular}
+\caption{The same 32 return prompts on three 0.90 workers. Each receives the history of the same conversation, even when it gives a different answer.}
+\label{tab:fixed}
+\end{table}
+The original rule reproduced all 34 replies, stop reasons, output lengths and hit lengths of the recording. Its two full reloads occurred on turns 29 and 33 and cost 35.632 and 36.441 seconds to first text. Across all 34 responses the recorded session took 231.736 seconds and the replay took 231.635. The checks and holds differed by over 28 seconds and are excluded from both totals.
+
+Extending the interval removed both reloads. Searching near the recent question shortened the total wait by another 13.655 seconds. The change in total client time between the first and last rows of Table~\ref{tab:fixed} was 79.265 seconds (48.0\%). Of this difference, 79.564 seconds came from waiting for the first text. After text appeared, the workers took 74.804 and 75.103 seconds respectively to finish the replies. The faster worker wrote 19 more tokens on the returns. This comparison shows where the time went without requiring an assumption that a token takes the same time to generate under both conditions.
+
+The complete replay, including the initial reads and all checks between turns, took 297.63, 231.95 and 209.34 seconds respectively. Over the three sampling intervals we measured 10.76, 7.79 and 7.10\,Wh at the board, integrating consecutive power readings with the trapezoidal rule. These figures include time between commands and exclude startup and the rest of the host. Pauses on this shared machine differed between trials.
+
+All three workers returned the correct ticket on all 18 scored requests. Three writing answers changed under the extended interval and ten changed under recent-prompt priority, relative to the recording. We have no reference for those answers.
+\fi
+
+\section{A separate test of prompt alignment}
+We created another pair of 65K logs with new seeds and a separately specified question order. The first two requests opened the files. The next two introduced additional job records and asked about tickets. For each log we chose eight prompt lengths so that the remainders modulo 64 were 0, 1, 2, 3, 4, 5, 32 and 63 in different orders on the two logs. We asked one additional ticket question in each terminal. This gave 16 returns to a controlled boundary. There was one intervening request on the other terminal before each return.
+
+We used the tokenizer before generation to choose the number of repeated \texttt{ok} fields after the job records. We assumed correct responses to the six-digit ticket questions when choosing the lengths. We then used the same questions in two live runs with a 24-token response cap. We took the actual prompt lengths and compared the token IDs on return. This design puts six of the sixteen earlier prompts in the three remainders of interest by construction. It tests a mechanism under pressure. It does not measure a population rate.
+
+\ifdefined\ChatAlignments
+\begin{table}[ht]
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llrrrrrr}
+\toprule
+& & & & & \multicolumn{2}{c}{First text (ms)} & Time (s)\\
+\cmidrule(lr){6-7}
+Policy & Remainder & $n$ & Late & Reloads & Median & Max. & Client\\
+\midrule
+\ChatAlignments
+\bottomrule
+\end{tabular}
+\caption{Returns to deliberately chosen prompt lengths. Late counts selected checkpoints that extend beyond the measured common prefix. A reload requires zero token reuse. Client time sums the requests in that row.}
+\label{tab:aligned}
+\end{table}
+The original comparison produced all 16 requested alignments on both workers. On every return the digest of the current input matched across workers, as did the digest of the previous input on that log. All 20 replies agreed and all tickets were correct.
+
+The recent-prompt rule selected a checkpoint beyond the matching tokens on all six returns with remainder 1--3. Four led to a reload. The other two found an older state. On turn 6 the selected state ended at 68,800, the matching text ended at 68,799 and the actual hit ended at 65,344. The fifth reload in the experiment was outside this group. Looking before the marker removed all five reloads, including that fifth one. The sum of client times for the 16 returns fell from 187.493 to 8.833 seconds. The median first-text time rose from 299 to 302 milliseconds. A few very slow requests accounted for the difference. With the two initial reads and two setup questions included, the respective totals were 259.121 and 80.937 seconds.
+
+Eliminating every reload on this trace does not imply that every selected key could be used. An older state can survive or disappear when the earlier requests change which pages they use. This interaction is visible even though every ticket response was identical.
+\fi
+
+\subsection{Testing the additional token in the key}
+The previous prompt in log A on turn 7 had 69,188 tokens. The selected state ended at 69,184. Turn 9 matched through that token but reused 68,544 tokens. On log B the state selected on turn 14 ended at 69,760, exactly the common prefix with turn 16. That return reloaded the whole file. Both prompts have remainder 4. These cases led us to inspect the cache-key construction in the installed worker.
+
+\ifdefined\KeyedReturns
+\begin{table}[ht]
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrrrr}
+\toprule
+& & & \multicolumn{3}{c}{Reloads by remainder} & First (ms) & Time (s)\\
+\cmidrule(lr){4-6}
+Policy & Late key & Absent & 1--3 & 4 & Others & Max. & Client\\
+\midrule
+\KeyedReturns
+\bottomrule
+\end{tabular}
+\caption{The same 16 returns, now counting the following token in a key. Late key means that a selected checkpoint includes a differing token in its key. Absent means that the search for a new checkpoint found none. The groups contain six, two and eight returns respectively. The last two policies were designed after inspecting this workload.}
+\label{tab:keyed}
+\end{table}
+On the third worker we recorded the lookup parameter from the block pool on all 18 subsequent prompts. It was one on every occasion. Searching up to $q_1$ eliminated the two choices that ended at $c$. The server reused exactly as many tokens as in the previous run on every return. The two at remainder 4 both fell back to a different, older state under the previous policy. Changing the selection brought the observed time from 8.833 to 8.719 seconds. One run does not distinguish this gap from ordinary timing variation.
+
+A missing state is a different problem. On turn 4 we wanted to keep the state at 68,736 for log B. No compatible state was present in the search interval. The return on turn 6 reused 65,344 tokens. We therefore tried requesting the desired state at write time. For a recognized follow-up ending at remainders 1--4, the worker requests a checkpoint through the same facility used for file boundaries. This hint respects earlier junctions and does not modify any input tokens or extend a match.
+The final worker requested the extra state on all eight applicable prompts. On all 16 returns the hit ended exactly at the intended boundary. Turn 6 reused 68,736 tokens and first text appeared at 265 milliseconds instead of 2,689. This one return accounted for 2.43 of the 3.23 seconds saved across the 16 returns. Excluding it, the remaining fifteen took 5.961 and 5.155 seconds. Including both setup questions, which can pay the extra cost of writing a state, the 18 requests took 13.947 and 10.753 seconds. With initial reads included the 20 questions took 80.420 and 77.174 seconds. All answers agreed.
+
+There is a cost to asking for an extra boundary. On turn 5 both policies reused 68,736 tokens. The request for a state usable on turn 7 accompanied a rise in first-text time from 263 to 315 milliseconds on turn 5. Sixteen selected returns cannot determine the typical balance of such costs. A user who never returns to the file receives no benefit from saving a later checkpoint.
+\fi
+
+\ifdefined\MoreSwitches
+\section{What happens on the next switch?}
+
+A run can finish with a good final answer and only one surviving path. We repeated the original 34 turns under the four-token marker rule. Then we alternated between the terminals for six more requests. We asked each log for three ticket values that had not appeared in the earlier questions. Neither conversation was reset. Each new request included the actual preceding replies on that terminal.
+
+The original attention operation buffers four key and value heads together. Using two at a time saves 128\,MiB of temporary storage. In a separate 48-command control we changed just this buffer at the 0.90 setting (Note~6). For the two-terminal experiment we also raised the engine memory fraction from 0.90 to 0.91, intending to use that space for persistent state. This changes capacity while keeping the weights, cache precision and attention context fixed.
+
+The third setting combines that change with the one-token lookahead and optional write described above. We keep the same order and measure all 40 requests from an empty cache on each worker. We verify the token sequences in a separate pass.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{@{}lrrr rrr r@{}}
+\toprule
+ & \multicolumn{2}{c}{Memory} & Turns 3--34 & \multicolumn{3}{c}{Turns 35--40} & Tickets\\
+\cmidrule(lr){2-3}\cmidrule(lr){5-7}
+Worker & MiB & Tokens & Time (s) & Miss & Max (ms) & Time (s) & All\\
+\midrule
+\MoreSwitches
+\bottomrule
+\end{tabular}
+\caption{A longer test of both chats. Memory columns report sampled peak GPU use and the engine's token estimate. Miss counts full reloads. Max measures the longest delay to first text. Times sum complete replies on the client clock. Ticket counts include both initial reads.}
+\label{tab:switching}
+\end{table}
+
+On the original setting all 34 input digests, replies and reuse counts matched the earlier run. Turn 34 was a correct ticket answer that started in 799\,ms. Yet the next two switches reused zero tokens. They took 36,956 and 37,052\,ms to first text. Both paths were present again at the end of turn 36. The next four waits were 168, 160, 96 and 106\,ms. The median across the six switches was just 164\,ms, despite a total wait of 74.54\,s.
+The smaller buffer and larger cache produced the same 40 input digests and the same 40 replies as the original setting. Peak use rose by 6\,MiB, leaving 422\,MiB free. Both paths survived the last writing task. On turns 35 and 36 we reused 70,784 and 70,912 tokens. First text took 100 and 109\,ms. The client spent 153.79 rather than 226.88\,s on all 40 replies, a reduction of 32.2\%. The first 32 returns differed by just 0.11\,s. The large saving depends on reaching the next two switches.
+
+Elapsed time including readiness checks and pauses fell from 306.30 to 220.07\,s. The integral of GPU board power over the timed workload fell from 10.69 to 7.20\,Wh. The workloads overlapped different CPU jobs. Both clocks exclude server startup. These two traces establish that the additional space was sufficient for these requests. They do not identify a minimum allocation for an arbitrary pair of conversations.
+
+The combined worker made one extra checkpoint request. On turn 28, first text came after 819\,ms rather than 783\,ms. On turn 33 it reused 69,888 rather than 68,992 tokens. This brought first text forward from 814 to 158\,ms on the same 70,008-token prompt. The writing reply changed. All three policies answered the 24 tickets correctly, but the changed reply altered the input on turns 34, 36, 38 and 40. Total client time was 152.02\,s, only 1.77\,s below the two-head setting without the hint. This comparison provides weaker evidence of an additional benefit than the test of memory alone.
+\fi
+
+\section{Scope and reproducibility}
+
+The GPU was shared between the two clients sequentially. Neither client sent its next message while the other was generating. Other builds could run on the CPU. We recorded the board readings, host load, limits applied temporarily to job services and pauses between requests. The timing excludes loading the weights and initial warm-up. It includes terminal and transport overhead after a question is submitted. The sampled peak GPU memory was 11,251\,MiB at 0.88 and 11,495\,MiB at 0.90 in the live comparison. At 0.90 the smallest sampled free memory was 428\,MiB. An earlier 0.88 run stopped during a CPU temperature hold after the two opens. A first replay of the 0.90 baseline stopped at the CPU cutoff after 23 turns. We retained both partial records separately and restarted each from an empty cache.
+
+The experiments are single launches of each policy under each condition. They use the same GPU, model, quantization and chat template. Some policies were designed after inspecting the failures. At most two files receive priority. Other templates, additional sessions, resets, edits or a larger cache could all change the result. Even with matching visible histories, a different amount of reuse can change a greedy answer. Model quality on open-ended writing and finished programs is outside the scope of the ticket checks.
+
+The study directory \texttt{midrange} includes the terminal drivers, manifests of the measured code, command logs, token receipts and checks. Its protocol gives the request order, cache settings and launch conditions. Run \texttt{python3 -SB scripts/verify.py} at the repository root to reconstruct the reported comparisons without a GPU. Regenerating the token IDs and timing new completions requires the model and the GPU host. The companion table file is produced by \texttt{paper/turns.py}.
+
+\paragraph{Research assistance.}
+Codex assisted with implementation, experiments, analysis and writing.
+
+\begin{thebibliography}{9}
+\bibitem{sglang}
+Lianmin Zheng et al.
+\href{https://arxiv.org/abs/2312.07104}{\emph{SGLang: Efficient Execution of Structured Language Model Programs}}.
+arXiv:2312.07104.
+\bibitem{marconi}
+Rui Pan, Zhuang Wang, Zhen Jia, Can Karakus, Luca Zancato, Tri Dao, Yida Wang and Ravi Netravali.
+\href{https://arxiv.org/abs/2411.19379}{\emph{Marconi: Prefix Caching for the Era of Hybrid LLMs}}.
+arXiv:2411.19379.
+\bibitem{rfc}
+tdoublep. \href{https://github.com/vllm-project/vllm/issues/75847}{\emph{Reasoning-aware prefix-cache eviction}}.
+vLLM proposal 75847, 19 December 2026.
+\bibitem{weights}
+cyankiwi. \href{https://huggingface.co/cyankiwi/Qwen3.5-4B-AWQ-4bit}{\emph{Qwen3.5-4B-AWQ-4bit}}. Model repository.
+\bibitem{blocks}
+vLLM contributors. \href{https://docs.vllm.ai/en/stable/design/prefix_caching/}{\emph{Automatic prefix caching}}. Design documentation.
+\bibitem{hybrid}
+vLLM contributors. \href{https://docs.vllm.ai/en/latest/design/hybrid_kv_cache_manager/}{\emph{Hybrid KV cache manager}}. Design documentation.
+\bibitem{context}
+ch55secake. \emph{When can the second question skip the file?} Local Inference Notes, no.~5.
+\bibitem{files}
+ch55secake. \emph{How much of a changed file must a model read again?} Local Inference Notes, no.~6.
+\end{thebibliography}
+\end{document}

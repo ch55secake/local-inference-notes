@@ -1,0 +1,1 @@
+2027-01-01T01:47:02 CPU at 90.25°C reached the 90°C test cutoff

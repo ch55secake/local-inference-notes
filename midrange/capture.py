@@ -38,6 +38,7 @@ RUNS["anchors"] = ("projects",)
 RUNS["spread"] = RUNS["isolated"] = ("shift0", "shift1", "shift2")
 RUNS["history"] = RUNS["resident"] = RUNS["trio"] = ("rotation", "edits")
 RUNS["during"] = ("keep0", "keep1")
+RUNS["rows16"] = ("rows",)
 RUNS["output8"] = ("confirm", "practice")
 RUNS["span"] = RUNS["span8"] = ("proposals",)
 RUNS["backoff"] = RUNS["backoff8"] = RUNS["span13"] = RUNS["hint7"] = ("fallback",)
@@ -105,6 +106,8 @@ def arguments(key, profile):
         return HERE / "dialogue_trial.py", []
     if key == "turns":
         return HERE / "turn_trial.py", []
+    if key == "rows":
+        return HERE / "rows_trial.py", []
     if key == "offsets":
         return HERE / "offset_trial.py", []
     if key == "versions":

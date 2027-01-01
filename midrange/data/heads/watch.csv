@@ -1,0 +1,17 @@
+sampled_at,gpu_c,cpu_max_c,nvme_c,fan_pct,board_w,software_thermal_slowdown,hardware_thermal_slowdown
+2027-01-01T02:12:54,46.06,65.875,44.85,33.0,15.98,Not Active,Not Active
+2027-01-01T02:12:55,45.97,68.75,44.85,33.0,15.96,Not Active,Not Active
+2027-01-01T02:12:57,47.09,76.25,44.85,33.0,22.44,Not Active,Not Active
+2027-01-01T02:12:58,59.62,73.5,44.85,33.0,139.76,Not Active,Not Active
+2027-01-01T02:12:59,61.12,74.75,44.85,33.0,169.94,Not Active,Not Active
+2027-01-01T02:13:01,61.53,72.625,44.85,33.0,160.1,Not Active,Not Active
+2027-01-01T02:13:02,61.88,73.25,44.85,33.0,158.91,Not Active,Not Active
+2027-01-01T02:13:04,63.06,80.0,44.85,33.0,169.46,Not Active,Not Active
+2027-01-01T02:13:05,64.06,77.75,44.85,32.0,170.03,Not Active,Not Active
+2027-01-01T02:13:06,64.38,80.5,44.85,32.0,169.31,Not Active,Not Active
+2027-01-01T02:13:08,65.38,80.5,44.85,33.0,169.65,Not Active,Not Active
+2027-01-01T02:13:09,65.0,79.625,44.85,35.0,169.24,Not Active,Not Active
+2027-01-01T02:13:11,66.09,79.0,44.85,36.0,169.68,Not Active,Not Active
+2027-01-01T02:13:12,66.12,78.625,44.85,38.0,169.7,Not Active,Not Active
+2027-01-01T02:13:13,65.34,78.125,44.85,40.0,154.63,Not Active,Not Active
+2027-01-01T02:13:15,57.53,77.375,44.85,41.0,118.46,Not Active,Not Active

@@ -1,0 +1,89 @@
+case,rep,opener,size,slot,turn,task,raw,role,preload,group,subject,input,reused,first_token_ms,first_text_ms,client_s,output,finish,reply,exact,expected,preload_s,command_s
+repeat-0-book-0,0,book,32768,0,0,0,False,query,False,repeat-0-book,book,32943,0,13668,13668,13.691,2,stop,folder,1,folder,0,13.742791
+repeat-0-book-1,0,book,32768,0,1,0,False,query,False,repeat-0-book,book,32943,32896,60,60,0.079,2,stop,parts,0,folder,0,0.133002
+repeat-0-book-2,0,book,32768,0,2,1,False,query,False,repeat-0-book,suffix,32944,32896,63,63,0.082,2,stop,suffix,0,extra,0,0.130543
+repeat-0-book-3,0,book,32768,0,3,0,True,query,False,repeat-0-book,book,32943,32896,121,121,0.14,2,stop,parts,0,folder,0,0.200394
+repeat-0-book-4,0,book,32768,0,4,1,True,query,False,repeat-0-book,suffix,32944,32896,107,107,0.126,2,stop,suffix,0,extra,0,0.174556
+repeat-0-edit-0,0,edit,32768,0,0,0,False,edit,False,repeat-0-edit,edit,33242,0,13849,13849,13.89,10,stop,Invalid checkpoint positions for a bad page budget.,0,"def select(points, end, limit):
+    """"""Minimize the sum of squared gaps, using page numbers as positions.
+
+    A uniformly located edit in a gap of length d replays d/2 pages on
+    average. Both 0 and the rounded file length are fixed endpoints. Pick
+    at most limit strictly interior states, breaking ties by earlier pages.
+    """"""
+    if limit < 0 or end <= 0 or any(not 0 < x < end for x in points):
+        raise ValueError(""Invalid checkpoint positions"")
+    points = sorted(set(points))
+    if len(points) <= limit:
+        return tuple(points)
+    # Minimum cost of reaching a candidate with a given number of states.
+    previous = {0: (0, ())}
+    for i in range(limit):
+        current = {}
+        for x in points[i:]:
+            current[x] = min(
+                (cost + (x - y) ** 2, path + (x,))
+                for y, (cost, path) in previous.items()
+                if y < x
+            )
+        previous = current
+    _, best = min((cost + (end - y) ** 2, path) for y, (cost, path) in previous.items())
+    return best",0,13.938542
+repeat-0-edit-1,0,edit,32768,0,1,0,False,query,False,repeat-0-edit,book,32943,32896,61,61,0.078,2,stop,parts,0,folder,0,0.128165
+repeat-0-edit-2,0,edit,32768,0,2,1,False,query,False,repeat-0-edit,suffix,32944,32896,57,57,0.076,2,stop,extra,1,extra,0,0.128513
+repeat-0-edit-3,0,edit,32768,0,3,0,True,query,False,repeat-0-edit,book,32943,32896,109,109,0.127,2,stop,parts,0,folder,0,0.182941
+repeat-0-edit-4,0,edit,32768,0,4,1,True,query,False,repeat-0-edit,suffix,32944,32896,135,135,0.152,2,stop,extra,1,extra,0,0.203972
+repeat-0-preload-0,0,preload,32768,0,0,0,False,query,True,repeat-0-preload,book,32943,32896,12913,12913,12.934,2,stop,parts,0,folder,13.811,13.942055
+repeat-0-preload-1,0,preload,32768,0,1,0,False,query,False,repeat-0-preload,book,32943,32896,60,60,0.078,2,stop,parts,0,folder,0,0.128131
+repeat-0-preload-2,0,preload,32768,0,2,1,False,query,False,repeat-0-preload,suffix,32944,32896,61,61,0.078,2,stop,extra,1,extra,0,0.128295
+repeat-0-preload-3,0,preload,32768,0,3,0,True,query,False,repeat-0-preload,book,32943,32896,116,116,0.133,2,stop,parts,0,folder,0,0.188971
+repeat-0-preload-4,0,preload,32768,0,4,1,True,query,False,repeat-0-preload,suffix,32944,32896,139,139,0.156,2,stop,extra,1,extra,0,0.207282
+repeat-0-suffix-0,0,suffix,32768,0,0,1,False,query,False,repeat-0-suffix,suffix,32944,0,13662,13662,13.685,2,stop,suffix,0,extra,0,13.738482
+repeat-0-suffix-1,0,suffix,32768,0,1,0,False,query,False,repeat-0-suffix,book,32943,32896,55,55,0.073,2,stop,parts,0,folder,0,0.128022
+repeat-0-suffix-2,0,suffix,32768,0,2,1,False,query,False,repeat-0-suffix,suffix,32944,32896,59,59,0.077,2,stop,suffix,0,extra,0,0.126205
+repeat-0-suffix-3,0,suffix,32768,0,3,0,True,query,False,repeat-0-suffix,book,32943,32896,145,145,0.163,2,stop,parts,0,folder,0,0.221063
+repeat-0-suffix-4,0,suffix,32768,0,4,1,True,query,False,repeat-0-suffix,suffix,32944,32896,106,106,0.125,2,stop,suffix,0,extra,0,0.181356
+repeat-1-suffix-0,1,suffix,32768,1,0,1,False,query,False,repeat-1-suffix,suffix,32944,0,13653,13653,13.676,2,stop,suffix,0,extra,0,13.729277
+repeat-1-suffix-1,1,suffix,32768,1,1,1,True,query,False,repeat-1-suffix,suffix,32944,32896,117,117,0.136,2,stop,suffix,0,extra,0,0.190349
+repeat-1-suffix-2,1,suffix,32768,1,2,0,True,query,False,repeat-1-suffix,book,32943,32896,110,110,0.128,2,stop,parts,0,folder,0,0.179288
+repeat-1-suffix-3,1,suffix,32768,1,3,1,False,query,False,repeat-1-suffix,suffix,32944,32896,140,140,0.158,2,stop,suffix,0,extra,0,0.208459
+repeat-1-suffix-4,1,suffix,32768,1,4,0,False,query,False,repeat-1-suffix,book,32943,32896,55,55,0.074,2,stop,parts,0,folder,0,0.129148
+repeat-1-preload-0,1,preload,32768,1,0,0,False,query,True,repeat-1-preload,book,32943,32896,12904,12904,12.922,2,stop,parts,0,folder,13.801,13.935549
+repeat-1-preload-1,1,preload,32768,1,1,1,True,query,False,repeat-1-preload,suffix,32944,32896,109,109,0.128,2,stop,extra,1,extra,0,0.178469
+repeat-1-preload-2,1,preload,32768,1,2,0,True,query,False,repeat-1-preload,book,32943,32896,113,113,0.131,2,stop,parts,0,folder,0,0.181508
+repeat-1-preload-3,1,preload,32768,1,3,1,False,query,False,repeat-1-preload,suffix,32944,32896,59,59,0.077,2,stop,extra,1,extra,0,0.133609
+repeat-1-preload-4,1,preload,32768,1,4,0,False,query,False,repeat-1-preload,book,32943,32896,57,57,0.075,2,stop,parts,0,folder,0,0.123251
+repeat-1-edit-0,1,edit,32768,1,0,0,False,edit,False,repeat-1-edit,edit,33242,0,13827,13827,13.868,10,stop,Invalid checkpoint positions for a bad page budget.,0,"def select(points, end, limit):
+    """"""Minimize the sum of squared gaps, using page numbers as positions.
+
+    A uniformly located edit in a gap of length d replays d/2 pages on
+    average. Both 0 and the rounded file length are fixed endpoints. Pick
+    at most limit strictly interior states, breaking ties by earlier pages.
+    """"""
+    if limit < 0 or end <= 0 or any(not 0 < x < end for x in points):
+        raise ValueError(""Invalid checkpoint positions"")
+    points = sorted(set(points))
+    if len(points) <= limit:
+        return tuple(points)
+    # Minimum cost of reaching a candidate with a given number of states.
+    previous = {0: (0, ())}
+    for i in range(limit):
+        current = {}
+        for x in points[i:]:
+            current[x] = min(
+                (cost + (x - y) ** 2, path + (x,))
+                for y, (cost, path) in previous.items()
+                if y < x
+            )
+        previous = current
+    _, best = min((cost + (end - y) ** 2, path) for y, (cost, path) in previous.items())
+    return best",0,13.919439
+repeat-1-edit-1,1,edit,32768,1,1,1,True,query,False,repeat-1-edit,suffix,32944,32896,140,140,0.158,2,stop,extra,1,extra,0,0.20739
+repeat-1-edit-2,1,edit,32768,1,2,0,True,query,False,repeat-1-edit,book,32943,32896,106,106,0.124,2,stop,parts,0,folder,0,0.174239
+repeat-1-edit-3,1,edit,32768,1,3,1,False,query,False,repeat-1-edit,suffix,32944,32896,61,61,0.079,2,stop,extra,1,extra,0,0.132573
+repeat-1-edit-4,1,edit,32768,1,4,0,False,query,False,repeat-1-edit,book,32943,32896,57,57,0.075,2,stop,parts,0,folder,0,0.129732
+repeat-1-book-0,1,book,32768,1,0,0,False,query,False,repeat-1-book,book,32943,0,13652,13652,13.676,2,stop,folder,1,folder,0,13.726783
+repeat-1-book-1,1,book,32768,1,1,1,True,query,False,repeat-1-book,suffix,32944,32896,135,135,0.153,2,stop,suffix,0,extra,0,0.20125
+repeat-1-book-2,1,book,32768,1,2,0,True,query,False,repeat-1-book,book,32943,32896,135,135,0.153,2,stop,parts,0,folder,0,0.203507
+repeat-1-book-3,1,book,32768,1,3,1,False,query,False,repeat-1-book,suffix,32944,32896,60,60,0.078,2,stop,suffix,0,extra,0,0.12722
+repeat-1-book-4,1,book,32768,1,4,0,False,query,False,repeat-1-book,book,32943,32896,58,58,0.076,2,stop,parts,0,folder,0,0.1309

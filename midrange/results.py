@@ -9,6 +9,8 @@ from functools import lru_cache
 from pathlib import Path
 from statistics import median
 
+import alignment_stats
+import arrange_stats
 import begin_stats
 import board
 import boundary
@@ -16,6 +18,7 @@ import choice
 import client_trials
 import confirm
 import copy_stats
+import declaration_stats
 import dialogue_trial
 import edit_stats
 import edits
@@ -24,9 +27,11 @@ import end_trial
 import frame_stats
 import function_check
 import gpu_stats
+import growing_stats
 import history_stats
 import index_stats
 import input_stats
+import mixed_stats
 import name_stats
 import offset_stats
 import output_rows
@@ -35,12 +40,14 @@ import pair_stats
 import paired
 import patches
 import paths
+import preload_stats
 import project_trial
 import protect_stats
 import recall
 import root_stats
 import root_trial
 import rotation
+import rows_stats
 import shift_stats
 import source_trials
 import span_stats
@@ -325,6 +332,8 @@ def validate(rows, stem, *, page=576):
         dialogue_trial.validate(rows, require)
     elif stem == "turns":
         turn_stats.validate(rows)
+    elif stem == "rows":
+        rows_stats.validate(rows, inputs, recover)
     elif stem == "offsets":
         offset_stats.validate(rows, inputs, require)
     elif stem == "endings":
@@ -1910,6 +1919,427 @@ def tables(directory):
     timings = list(elapsed.summary(DATA, groups, total, require))
     if timings:
         csv_file(directory / "elapsed.csv", timings)
+    if (packed := DATA / "signature/packing.jsonl").is_file():
+        csv_file(directory / "pack_times.csv", declaration_stats.pack_times(packed))
+    listing = DATA / "signature/listing"
+    if (listing / "commands.jsonl").is_file():
+        indexed_commands = list(declaration_stats.commands(listing))
+        indexed_pairs = list(declaration_stats.pairs(indexed_commands))
+        csv_file(directory / "declaration_commands.csv", indexed_commands)
+        csv_file(directory / "declaration_pairs.csv", indexed_pairs)
+        csv_file(
+            directory / "declaration_summary.csv",
+            declaration_stats.summary(indexed_commands, indexed_pairs),
+        )
+    if ((body := DATA / "signature/body") / "commands.jsonl").is_file():
+        body_commands = list(declaration_stats.body_commands(body))
+        body_pairs = list(declaration_stats.pairs(body_commands, body=True))
+        csv_file(directory / "body_commands.csv", body_commands)
+        csv_file(directory / "body_pairs.csv", body_pairs)
+        csv_file(
+            directory / "body_summary.csv",
+            declaration_stats.summary(body_commands, body_pairs, body=True),
+        )
+    if ((locate := DATA / "signature/locate") / "commands.jsonl").is_file():
+        locate_commands = list(declaration_stats.locate_commands(locate))
+        locate_pairs = list(declaration_stats.locate_pairs(locate_commands))
+        csv_file(directory / "locate_commands.csv", locate_commands)
+        csv_file(directory / "locate_pairs.csv", locate_pairs)
+        csv_file(
+            directory / "locate_summary.csv",
+            declaration_stats.locate_summary(locate_commands, locate_pairs),
+        )
+    rooms = [DATA / arm / "growing" for arm in ("room88", "room90")]
+    if all((d / "commands.jsonl").is_file() for d in rooms):
+        logs = [list(growing_stats.commands(d)) for d in rooms]
+        csv_file(
+            directory / "growing_commands.csv",
+            (
+                {"profile": d.parent.name, **r}
+                for d, history in zip(rooms, logs, strict=True)
+                for r in history
+            ),
+        )
+        growing = list(growing_stats.pairs(*logs))
+        csv_file(directory / "growing_pairs.csv", growing)
+        csv_file(directory / "growing_summary.csv", growing_stats.summary(growing))
+        if (late := DATA / "roomstep/growing/final.check").is_file():
+            refreshed = list(growing_stats.commands(late.parent))
+            csv_file(directory / "growing_final_commands.csv", refreshed)
+            # The audit counts only turns that pass the file-size gate.
+            eligible_turns = [
+                {**x, "size": 65536} for x in refreshed if x["paths"] != ""
+            ]
+            csv_file(
+                directory / "growing_final_refresh.csv",
+                mixed_stats.final_refresh(late.parent, eligible_turns),
+            )
+            checked = list(growing_stats.pairs(logs[0], refreshed))
+            csv_file(
+                directory / "growing_final_pairs.csv",
+                (
+                    {k.replace("more_", "last_"): v for k, v in x.items()}
+                    for x in checked
+                ),
+            )
+            csv_file(
+                directory / "growing_final_summary.csv",
+                growing_stats.summary(checked, "refresh"),
+            )
+        follow = DATA / "follow90/growing"
+        if (follow / "commands.jsonl").is_file():
+            extended = list(growing_stats.commands(follow))
+            compared = list(growing_stats.pairs(logs[1], extended))
+            csv_file(directory / "extended_commands.csv", extended)
+            csv_file(
+                directory / "extended_pairs.csv",
+                (
+                    {k.replace("more_", "extended_"): v for k, v in x.items()}
+                    for x in compared
+                ),
+            )
+            csv_file(
+                directory / "extended_summary.csv",
+                growing_stats.summary(compared, "extended"),
+            )
+            latest_dir = DATA / "turn90/growing"
+            if (latest_dir / "commands.jsonl").is_file():
+                latest = list(growing_stats.commands(latest_dir))
+                turns = list(growing_stats.pairs(extended, latest))
+                csv_file(directory / "latest_commands.csv", latest)
+                csv_file(
+                    directory / "latest_pairs.csv",
+                    (
+                        {k.replace("more_", "latest_"): v for k, v in x.items()}
+                        for x in turns
+                    ),
+                )
+                csv_file(
+                    directory / "latest_summary.csv",
+                    growing_stats.summary(turns, "latest"),
+                )
+                stable_dir = DATA / "prior90/growing"
+                if (stable_dir / "commands.jsonl").is_file():
+                    guarded = list(growing_stats.commands(stable_dir))
+                    steps = list(growing_stats.pairs(latest, guarded))
+                    csv_file(directory / "marker_commands.csv", guarded)
+                    csv_file(directory / "marker_pairs.csv", steps)
+                    csv_file(
+                        directory / "marker_summary.csv",
+                        growing_stats.summary(steps, "marker"),
+                    )
+        audits = []
+        for profile in ("room90", "follow90", "turn90", "prior90"):
+            folder = DATA / profile / "growing"
+            if (folder / "tokens.jsonl").is_file():
+                audits.extend(
+                    growing_stats.token_boundaries(
+                        folder, list(growing_stats.commands(folder))
+                    )
+                )
+        if audits:
+            csv_file(directory / "marker_tokens.csv", audits)
+        fixed_profiles = ("fixedbase", "fixedfile", "fixedturn")
+        if all(
+            (DATA / arm / "growing/commands.jsonl").is_file() for arm in fixed_profiles
+        ):
+            replay = {
+                name: list(growing_stats.commands(DATA / name / "growing"))
+                for name in fixed_profiles
+            }
+            csv_file(
+                directory / "fixed_commands.csv",
+                ({"profile": name, **r} for name, rows in replay.items() for r in rows),
+            )
+            csv_file(
+                directory / "fixed_summary.csv",
+                (
+                    {"profile": name, **row}
+                    for name, rows in replay.items()
+                    for row in growing_stats.fixed_summary(logs[1], rows)
+                ),
+            )
+            csv_file(
+                directory / "fixed_pairs.csv",
+                (
+                    {"baseline": a, "treatment": b, **row}
+                    for a, b in (("fixedbase", "fixedfile"), ("fixedfile", "fixedturn"))
+                    for row in growing_stats.pairs(replay[a], replay[b])
+                ),
+            )
+    alignments = ("alignend", "alignsafe")
+    if all((DATA / name / "alignment/tokens.jsonl").is_file() for name in alignments):
+        arms = {
+            name: alignment_stats.inspect(DATA / name / "alignment")
+            for name in alignments
+        }
+        for column, label in enumerate(("commands", "tokens")):
+            csv_file(
+                directory / f"alignment_{label}.csv",
+                (
+                    {"profile": name, **row}
+                    for name, run in arms.items()
+                    for row in run[column]
+                ),
+            )
+        csv_file(
+            directory / "alignment_pairs.csv", alignment_stats.pairs(arms.values())
+        )
+        csv_file(
+            directory / "alignment_summary.csv",
+            (
+                row
+                for name, run in arms.items()
+                for row in alignment_stats.summary(name, *run)
+            ),
+        )
+        for extra in ("alignkey", "alignwrite"):
+            folder = DATA / extra / "alignment"
+            if (folder / "tokens.jsonl").is_file():
+                arms[extra] = alignment_stats.inspect(folder)
+                for label, rows in zip(
+                    ("commands", "tokens"), arms[extra], strict=True
+                ):
+                    csv_file(directory / f"{extra}_{label}.csv", rows)
+                previous = "alignsafe" if extra == "alignkey" else "alignkey"
+                csv_file(
+                    directory / f"{extra}_pairs.csv",
+                    alignment_stats.pairs((arms[previous], arms[extra])),
+                )
+        csv_file(
+            directory / "key_offsets.csv",
+            (
+                row
+                for name, (_, transitions) in arms.items()
+                for row in alignment_stats.key_offsets(name, transitions)
+            ),
+        )
+    returning = {}
+    for name in ("return90", "return91", "turn91"):
+        folder = DATA / name / "returning"
+        if (folder / "tokens.jsonl").is_file():
+            returning[name] = list(growing_stats.commands(folder))
+    if returning:
+        reference = list(growing_stats.commands(DATA / "prior90/growing"))
+        csv_file(
+            directory / "return_commands.csv",
+            (
+                {"profile": name, **row}
+                for name, rows in returning.items()
+                for row in rows
+            ),
+        )
+        csv_file(
+            directory / "return_tokens.csv",
+            (
+                row
+                for name, rows in returning.items()
+                for row in growing_stats.token_boundaries(
+                    DATA / name / "returning", rows
+                )
+            ),
+        )
+        csv_file(
+            directory / "return_summary.csv",
+            (
+                row
+                for name, rows in returning.items()
+                for row in growing_stats.returning_summary(name, rows, reference)
+            ),
+        )
+        for name, rows in returning.items():
+            original = name == "return90"
+            csv_file(
+                directory / f"{name}_pairs.csv",
+                growing_stats.returning_pairs(
+                    DATA / ("prior90/growing" if original else "return90/returning"),
+                    reference if original else returning["return90"],
+                    DATA / name / "returning",
+                    rows,
+                ),
+            )
+        if "turn91" in returning:
+            csv_file(
+                directory / "turn91_hint_pairs.csv",
+                growing_stats.returning_pairs(
+                    DATA / "return91/returning",
+                    returning["return91"],
+                    DATA / "turn91/returning",
+                    returning["turn91"],
+                ),
+            )
+    placed = DATA / "arrange/order"
+    if (placed / "commands.jsonl").is_file():
+        layout_commands = list(arrange_stats.commands(placed))
+        layout_pairs = list(arrange_stats.pairs(layout_commands))
+        csv_file(directory / "arrange_commands.csv", layout_commands)
+        csv_file(directory / "arrange_pairs.csv", layout_pairs)
+        csv_file(directory / "arrange_summary.csv", arrange_stats.summary(layout_pairs))
+    joined = DATA / "joined/order"
+    if (joined / "commands.jsonl").is_file():
+        paired_commands = list(arrange_stats.joined_commands(joined))
+        indexed_edits = list(arrange_stats.pairs(paired_commands, joined=True))
+        csv_file(directory / "joined_commands.csv", paired_commands)
+        csv_file(directory / "joined_pairs.csv", indexed_edits)
+        csv_file(
+            directory / "joined_summary.csv",
+            arrange_stats.summary(indexed_edits, joined=True),
+        )
+        csv_file(
+            directory / "joined_repeat.csv",
+            arrange_stats.repeat(layout_commands, paired_commands),
+        )
+    limited = []
+    comparisons = []
+    for size in mixed_stats.trial.SIZES:
+        folder = DATA / "recheck" / f"n{size}"
+        if (folder / "commands.jsonl").is_file():
+            series = list(mixed_stats.repeats(folder, size=size))
+            limited.extend(series)
+            comparisons.extend(mixed_stats.recheck_pairs(series))
+    if limited:
+        csv_file(directory / "recheck_commands.csv", limited)
+        csv_file(directory / "recheck_pairs.csv", comparisons)
+        csv_file(
+            directory / "recheck_summary.csv", mixed_stats.recheck_summary(comparisons)
+        )
+    if (DATA / "focus-mixed/repeat/commands.jsonl").is_file():
+        csv_file(
+            directory / "repeat_questions.csv",
+            mixed_stats.repeats(DATA / "focus-mixed/repeat"),
+        )
+    if (DATA / "focus-mixed/switch/commands.jsonl").is_file():
+        alternating = list(mixed_stats.read(DATA / "focus-mixed/switch"))
+        if (cut := DATA / "focus-ready/cut/commands.jsonl").is_file():
+            csv_file(
+                directory / "mixed_cut.csv",
+                mixed_stats.compare_cut(cut.parent, alternating),
+            )
+        csv_file(directory / "mixed_commands.csv", alternating)
+        csv_file(directory / "mixed_pairs.csv", mixed_stats.pairs(alternating))
+        csv_file(directory / "mixed_summary.csv", mixed_stats.summary(alternating))
+        if (final := DATA / "laststep/switch/final.check").is_file():
+            brief = list(mixed_stats.read(final.parent))
+            comparisons = list(mixed_stats.pool_comparison(alternating, brief))
+            csv_file(
+                directory / "laststep_refresh.csv",
+                mixed_stats.final_refresh(final.parent, brief),
+            )
+            csv_file(directory / "laststep_commands.csv", brief)
+            csv_file(
+                directory / "laststep_pairs.csv",
+                (
+                    {k.replace("more_", "last_"): v for k, v in x.items()}
+                    for x in comparisons
+                ),
+            )
+            csv_file(directory / "laststep_summary.csv", mixed_stats.summary(brief))
+        if (wider := DATA / "pool90/switch/commands.jsonl").is_file():
+            other = list(mixed_stats.read(wider.parent))
+            comparisons = list(mixed_stats.pool_comparison(alternating, other))
+            csv_file(directory / "pool_commands.csv", other)
+            csv_file(directory / "pool_pairs.csv", comparisons)
+            csv_file(
+                directory / "pool_summary.csv", mixed_stats.pool_summary(comparisons)
+            )
+            if (small := DATA / "head2/switch/commands.jsonl").is_file():
+                grouped = list(mixed_stats.read(small.parent))
+                compared = mixed_stats.pool_comparison(other, grouped)
+                csv_file(directory / "head_commands.csv", grouped)
+                csv_file(
+                    directory / "head_pairs.csv",
+                    (
+                        {
+                            k.replace("base_", "four_").replace("more_", "two_"): v
+                            for k, v in x.items()
+                        }
+                        for x in compared
+                    ),
+                )
+                csv_file(
+                    directory / "head_summary.csv",
+                    (
+                        {"kv_heads": width, **row}
+                        for width, commands in ((4, other), (2, grouped))
+                        for row in mixed_stats.summary(commands)
+                    ),
+                )
+            if (again := DATA / "pool88/switch/commands.jsonl").is_file():
+                second = list(mixed_stats.read(again.parent))
+                consistency = list(mixed_stats.pool_comparison(alternating, second))
+                csv_file(
+                    directory / "pool_repeat.csv",
+                    (
+                        {
+                            k.replace("base_", "first_").replace("more_", "second_"): v
+                            for k, v in x.items()
+                        }
+                        for x in consistency
+                    ),
+                )
+                csv_file(
+                    directory / "pool_repeat_summary.csv",
+                    mixed_stats.pool_summary(
+                        list(mixed_stats.pool_comparison(second, other))
+                    ),
+                )
+    if (DATA / "pool88/rotated/commands.jsonl").is_file() and (
+        DATA / "pool90/rotated/commands.jsonl"
+    ).is_file():
+        varied = [
+            list(mixed_stats.read(DATA / name / "rotated", rotated=True))
+            for name in ("pool88", "pool90")
+        ]
+        pairs = list(mixed_stats.pool_comparison(*varied, rotated=True))
+        csv_file(
+            directory / "rotated_commands.csv",
+            (
+                {"profile": name, **r}
+                for name, results in zip(("pool88", "pool90"), varied, strict=True)
+                for r in results
+            ),
+        )
+        csv_file(directory / "rotated_pairs.csv", pairs)
+        csv_file(
+            directory / "rotated_summary.csv",
+            mixed_stats.pool_summary(pairs, rotated=True),
+        )
+        if (rotated_final := DATA / "laststep/rotated/final.check").is_file():
+            extra = list(mixed_stats.read(rotated_final.parent, rotated=True))
+            compared = mixed_stats.pool_comparison(varied[0], extra, rotated=True)
+            csv_file(directory / "final_rotated_commands.csv", extra)
+            csv_file(
+                directory / "final_rotated_pairs.csv",
+                (
+                    {k.replace("more_", "last_"): v for k, v in x.items()}
+                    for x in compared
+                ),
+            )
+            csv_file(
+                directory / "final_rotated_refresh.csv",
+                mixed_stats.final_refresh(rotated_final.parent, extra),
+            )
+            csv_file(
+                directory / "final_rotated_summary.csv",
+                mixed_stats.summary(extra, rotated=True),
+            )
+    if (DATA / "focus-ready/typing.jsonl").is_file():
+        chats = list(preload_stats.commands(DATA / "focus-ready"))
+        csv_file(directory / "typing_commands.csv", chats)
+        csv_file(directory / "typing_pairs.csv", preload_stats.pairs(chats))
+        csv_file(
+            directory / "typing_cache.csv",
+            preload_stats.receipts(DATA / "focus-ready", chats),
+        )
+    if ("rows16", "rows") in groups:
+        collected = groups["rows16", "rows"]
+        csv_file(
+            directory / "row_counts.csv",
+            rows_stats.receipts(DATA / "rows16/rows.check", collected),
+        )
+        compared = list(rows_stats.pairs(collected))
+        csv_file(directory / "row_pairs.csv", compared)
+        csv_file(directory / "row_savings.csv", rows_stats.summary(compared))
     if ("output8", "practice") in groups:
         csv_file(
             directory / "draft_vocabulary.csv",

@@ -1,0 +1,453 @@
+case,size,opener,mode,group,turn,task,slot,role,path,subject,novel,raw,preload,replay,input,reused,first_token_ms,first_text_ms,client_s,output,finish,reply,exact,expected,preload_s,command_s,ceiling
+check-32768-fresh-0-0,32768,fresh,cold,check-32768-fresh-0,0,0,0,query,context/bench.py,book,0,False,False,False,32943,0,13873,13873,13.896,2,stop,folder,1,folder,0,13.949724,
+check-32768-fresh-1-0,32768,fresh,cold,check-32768-fresh-1,0,1,0,query,context/holdout.py,suffix,0,False,False,False,32944,0,13687,13687,13.71,2,stop,suffix,0,extra,0,13.762087,
+check-32768-fresh-2-0,32768,fresh,cold,check-32768-fresh-2,0,2,0,query,context/junction.py,choose,0,False,False,False,32943,0,13662,13662,13.686,2,stop,hint,1,hint,0,13.739258,
+check-32768-fresh-3-0,32768,fresh,cold,check-32768-fresh-3,0,3,0,query,rtx3060/qwen35/stride/analyse.py,group_pairs,0,False,False,False,32955,0,13691,13691,13.715,2,stop,rows,1,rows,0,13.766222,
+check-32768-fresh-4-0,32768,fresh,cold,check-32768-fresh-4,0,4,0,query,rtx3060/qwen35/stride/audit.py,check_complete,1,False,False,False,32955,0,13671,13671,13.695,2,stop,plan,1,plan,0,13.745177,
+check-32768-fresh-5-0,32768,fresh,cold,check-32768-fresh-5,0,5,0,query,rtx3060/qwen35/stride/bench.py,generate,1,False,False,False,32954,0,13676,13676,13.7,2,stop,limit,0,greedy,0,13.755766,
+check-32768-fresh-6-0,32768,fresh,cold,check-32768-fresh-6,0,6,0,query,rtx3060/qwen35/warm/run.py,run,1,False,False,False,32953,0,13672,13672,13.695,2,stop,limit,1,limit,0,13.748335,
+check-32768-fresh-7-0,32768,fresh,cold,check-32768-fresh-7,0,7,0,query,rtx3060/qwen35/stride/analyse.py,summarise,1,False,False,False,32955,0,13694,13694,13.717,2,stop,files,0,rows,0,13.773382,
+check-32768-fresh-8-0,32768,fresh,cold,check-32768-fresh-8,0,8,0,query,rtx3060/qwen35/warm/working_set.py,library_pages,1,False,False,False,32956,0,13674,13674,13.697,3,stop,pids,1,pids,0,13.74672,
+check-32768-fresh-9-0,32768,fresh,cold,check-32768-fresh-9,0,9,0,query,rtx3060/qwen35/warm/track.py,snapshot,1,False,False,False,32954,0,13672,13672,13.696,2,stop,group,1,group,0,13.747763,
+check-32768-fresh-10-0,32768,fresh,cold,check-32768-fresh-10,0,10,0,query,rtx3060/qwen35/stride/baseline.py,check,1,False,False,False,32954,0,13679,13679,13.702,2,stop,mode,1,mode,0,13.755022,
+check-32768-fresh-11-0,32768,fresh,cold,check-32768-fresh-11,0,11,0,query,rtx3060/qwen35/stride/analyse.py,compare,1,False,False,False,32954,0,13671,13671,13.695,2,stop,base,1,base,0,13.748058,
+check-32768-edit-normal-0,32768,edit,normal,check-32768-edit-normal,0,0,0,edit,,edit,0,False,False,False,33242,0,13866,13866,13.901,10,stop,Invalid checkpoint positions for a bad page budget.,0,"def select(points, end, limit):
+    """"""Minimize the sum of squared gaps, using page numbers as positions.
+
+    A uniformly located edit in a gap of length d replays d/2 pages on
+    average. Both 0 and the rounded file length are fixed endpoints. Pick
+    at most limit strictly interior states, breaking ties by earlier pages.
+    """"""
+    if limit < 0 or end <= 0 or any(not 0 < x < end for x in points):
+        raise ValueError(""Invalid checkpoint positions"")
+    points = sorted(set(points))
+    if len(points) <= limit:
+        return tuple(points)
+    # Minimum cost of reaching a candidate with a given number of states.
+    previous = {0: (0, ())}
+    for i in range(limit):
+        current = {}
+        for x in points[i:]:
+            current[x] = min(
+                (cost + (x - y) ** 2, path + (x,))
+                for y, (cost, path) in previous.items()
+                if y < x
+            )
+        previous = current
+    _, best = min((cost + (end - y) ** 2, path) for y, (cost, path) in previous.items())
+    return best",0,13.952498,
+check-32768-edit-normal-1,32768,edit,normal,check-32768-edit-normal,1,0,0,query,context/bench.py,book,0,False,False,False,32943,32896,61,61,0.08,2,stop,parts,0,folder,0,0.129591,
+check-32768-edit-normal-2,32768,edit,normal,check-32768-edit-normal,2,1,0,query,context/holdout.py,suffix,0,False,False,False,32944,32896,54,54,0.072,2,stop,extra,1,extra,0,0.12435,
+check-32768-edit-normal-3,32768,edit,normal,check-32768-edit-normal,3,2,0,query,context/junction.py,choose,0,False,False,False,32943,32896,61,61,0.079,2,stop,hint,1,hint,0,0.131585,
+check-32768-edit-normal-4,32768,edit,normal,check-32768-edit-normal,4,3,0,query,rtx3060/qwen35/stride/analyse.py,group_pairs,0,False,False,False,32955,32896,71,71,0.089,2,stop,rows,1,rows,0,0.140508,
+check-32768-edit-normal-5,32768,edit,normal,check-32768-edit-normal,5,4,0,query,rtx3060/qwen35/stride/audit.py,check_complete,1,False,False,False,32955,32896,70,70,0.088,2,stop,plan,1,plan,0,0.138039,
+check-32768-edit-normal-6,32768,edit,normal,check-32768-edit-normal,6,5,0,query,rtx3060/qwen35/stride/bench.py,generate,1,False,False,False,32954,32896,69,69,0.087,2,stop,limit,0,greedy,0,0.138631,
+check-32768-edit-normal-7,32768,edit,normal,check-32768-edit-normal,7,6,0,query,rtx3060/qwen35/warm/run.py,run,1,False,False,False,32953,32896,67,67,0.085,2,stop,limit,1,limit,0,0.134717,
+check-32768-edit-normal-8,32768,edit,normal,check-32768-edit-normal,8,7,0,query,rtx3060/qwen35/stride/analyse.py,summarise,1,False,False,False,32955,32896,62,62,0.081,2,stop,files,0,rows,0,0.133843,
+check-32768-edit-normal-9,32768,edit,normal,check-32768-edit-normal,9,8,0,query,rtx3060/qwen35/warm/working_set.py,library_pages,1,False,False,False,32956,32896,69,69,0.088,3,stop,pids,1,pids,0,0.140708,
+check-32768-edit-normal-10,32768,edit,normal,check-32768-edit-normal,10,9,0,query,rtx3060/qwen35/warm/track.py,snapshot,1,False,False,False,32954,32896,66,66,0.085,2,stop,group,1,group,0,0.135879,
+check-32768-edit-normal-11,32768,edit,normal,check-32768-edit-normal,11,10,0,query,rtx3060/qwen35/stride/baseline.py,check,1,False,False,False,32954,32896,66,66,0.085,2,stop,mode,1,mode,0,0.135705,
+check-32768-edit-normal-12,32768,edit,normal,check-32768-edit-normal,12,11,0,query,rtx3060/qwen35/stride/analyse.py,compare,1,False,False,False,32954,32896,70,70,0.089,2,stop,base,1,base,0,0.139332,
+check-32768-edit-aligned-0,32768,edit,aligned,check-32768-edit-aligned,0,0,0,edit,,edit,0,False,False,False,33242,0,13832,13832,13.873,10,stop,Invalid checkpoint positions for a bad page budget.,0,"def select(points, end, limit):
+    """"""Minimize the sum of squared gaps, using page numbers as positions.
+
+    A uniformly located edit in a gap of length d replays d/2 pages on
+    average. Both 0 and the rounded file length are fixed endpoints. Pick
+    at most limit strictly interior states, breaking ties by earlier pages.
+    """"""
+    if limit < 0 or end <= 0 or any(not 0 < x < end for x in points):
+        raise ValueError(""Invalid checkpoint positions"")
+    points = sorted(set(points))
+    if len(points) <= limit:
+        return tuple(points)
+    # Minimum cost of reaching a candidate with a given number of states.
+    previous = {0: (0, ())}
+    for i in range(limit):
+        current = {}
+        for x in points[i:]:
+            current[x] = min(
+                (cost + (x - y) ** 2, path + (x,))
+                for y, (cost, path) in previous.items()
+                if y < x
+            )
+        previous = current
+    _, best = min((cost + (end - y) ** 2, path) for y, (cost, path) in previous.items())
+    return best",0,13.927446,
+check-32768-edit-aligned-1,32768,edit,aligned,check-32768-edit-aligned,1,0,0,query,context/bench.py,book,0,False,False,True,32943,32256,408,408,0.431,2,stop,folder,1,folder,0,0.487312,32256
+check-32768-edit-aligned-2,32768,edit,aligned,check-32768-edit-aligned,2,1,0,query,context/holdout.py,suffix,0,False,False,True,32944,32256,387,387,0.411,2,stop,suffix,0,extra,0,0.459811,32256
+check-32768-edit-aligned-3,32768,edit,aligned,check-32768-edit-aligned,3,2,0,query,context/junction.py,choose,0,False,False,True,32943,32256,387,387,0.41,2,stop,hint,1,hint,0,0.458867,32256
+check-32768-edit-aligned-4,32768,edit,aligned,check-32768-edit-aligned,4,3,0,query,rtx3060/qwen35/stride/analyse.py,group_pairs,0,False,False,True,32955,32256,390,390,0.413,2,stop,rows,1,rows,0,0.468751,32256
+check-32768-edit-aligned-5,32768,edit,aligned,check-32768-edit-aligned,5,4,0,query,rtx3060/qwen35/stride/audit.py,check_complete,1,False,False,True,32955,32256,393,393,0.417,2,stop,plan,1,plan,0,0.468147,32256
+check-32768-edit-aligned-6,32768,edit,aligned,check-32768-edit-aligned,6,5,0,query,rtx3060/qwen35/stride/bench.py,generate,1,False,False,True,32954,32256,390,390,0.413,2,stop,limit,0,greedy,0,0.466633,32256
+check-32768-edit-aligned-7,32768,edit,aligned,check-32768-edit-aligned,7,6,0,query,rtx3060/qwen35/warm/run.py,run,1,False,False,True,32953,32256,394,394,0.418,2,stop,limit,1,limit,0,0.469202,32256
+check-32768-edit-aligned-8,32768,edit,aligned,check-32768-edit-aligned,8,7,0,query,rtx3060/qwen35/stride/analyse.py,summarise,1,False,False,True,32955,32256,391,391,0.415,2,stop,files,0,rows,0,0.46693,32256
+check-32768-edit-aligned-9,32768,edit,aligned,check-32768-edit-aligned,9,8,0,query,rtx3060/qwen35/warm/working_set.py,library_pages,1,False,False,True,32956,32256,393,393,0.417,3,stop,pids,1,pids,0,0.46768,32256
+check-32768-edit-aligned-10,32768,edit,aligned,check-32768-edit-aligned,10,9,0,query,rtx3060/qwen35/warm/track.py,snapshot,1,False,False,True,32954,32256,389,389,0.413,2,stop,group,1,group,0,0.469195,32256
+check-32768-edit-aligned-11,32768,edit,aligned,check-32768-edit-aligned,11,10,0,query,rtx3060/qwen35/stride/baseline.py,check,1,False,False,True,32954,32256,393,393,0.417,2,stop,mode,1,mode,0,0.467954,32256
+check-32768-edit-aligned-12,32768,edit,aligned,check-32768-edit-aligned,12,11,0,query,rtx3060/qwen35/stride/analyse.py,compare,1,False,False,True,32954,32256,390,390,0.413,2,stop,base,1,base,0,0.467851,32256
+check-32768-preload-aligned-0,32768,preload,aligned,check-32768-preload-aligned,0,0,0,query,context/bench.py,book,0,False,True,False,32943,32896,12910,12910,12.928,2,stop,parts,0,folder,13.809,13.935981,
+check-32768-preload-aligned-1,32768,preload,aligned,check-32768-preload-aligned,1,0,0,query,context/bench.py,book,0,False,False,True,32943,32256,394,394,0.417,2,stop,folder,1,folder,0,0.467737,32256
+check-32768-preload-aligned-2,32768,preload,aligned,check-32768-preload-aligned,2,1,0,query,context/holdout.py,suffix,0,False,False,True,32944,32256,383,383,0.406,2,stop,suffix,0,extra,0,0.456231,32256
+check-32768-preload-aligned-3,32768,preload,aligned,check-32768-preload-aligned,3,2,0,query,context/junction.py,choose,0,False,False,True,32943,32256,383,383,0.406,2,stop,hint,1,hint,0,0.457086,32256
+check-32768-preload-aligned-4,32768,preload,aligned,check-32768-preload-aligned,4,3,0,query,rtx3060/qwen35/stride/analyse.py,group_pairs,0,False,False,True,32955,32256,388,388,0.411,2,stop,rows,1,rows,0,0.461939,32256
+check-32768-preload-aligned-5,32768,preload,aligned,check-32768-preload-aligned,5,4,0,query,rtx3060/qwen35/stride/audit.py,check_complete,1,False,False,True,32955,32256,388,388,0.411,2,stop,plan,1,plan,0,0.464873,32256
+check-32768-preload-aligned-6,32768,preload,aligned,check-32768-preload-aligned,6,5,0,query,rtx3060/qwen35/stride/bench.py,generate,1,False,False,True,32954,32256,389,389,0.412,2,stop,limit,0,greedy,0,0.461658,32256
+check-32768-preload-aligned-7,32768,preload,aligned,check-32768-preload-aligned,7,6,0,query,rtx3060/qwen35/warm/run.py,run,1,False,False,True,32953,32256,388,388,0.411,2,stop,limit,1,limit,0,0.462251,32256
+check-32768-preload-aligned-8,32768,preload,aligned,check-32768-preload-aligned,8,7,0,query,rtx3060/qwen35/stride/analyse.py,summarise,1,False,False,True,32955,32256,389,389,0.413,2,stop,files,0,rows,0,0.462067,32256
+check-32768-preload-aligned-9,32768,preload,aligned,check-32768-preload-aligned,9,8,0,query,rtx3060/qwen35/warm/working_set.py,library_pages,1,False,False,True,32956,32256,388,388,0.411,3,stop,pids,1,pids,0,0.462416,32256
+check-32768-preload-aligned-10,32768,preload,aligned,check-32768-preload-aligned,10,9,0,query,rtx3060/qwen35/warm/track.py,snapshot,1,False,False,True,32954,32256,389,389,0.412,2,stop,group,1,group,0,0.461182,32256
+check-32768-preload-aligned-11,32768,preload,aligned,check-32768-preload-aligned,11,10,0,query,rtx3060/qwen35/stride/baseline.py,check,1,False,False,True,32954,32256,389,389,0.413,2,stop,mode,1,mode,0,0.462575,32256
+check-32768-preload-aligned-12,32768,preload,aligned,check-32768-preload-aligned,12,11,0,query,rtx3060/qwen35/stride/analyse.py,compare,1,False,False,True,32954,32256,393,393,0.416,2,stop,base,1,base,0,0.465219,32256
+check-32768-preload-normal-0,32768,preload,normal,check-32768-preload-normal,0,0,0,query,context/bench.py,book,0,False,True,False,32943,32896,12905,12905,12.923,2,stop,parts,0,folder,13.805,13.930518,
+check-32768-preload-normal-1,32768,preload,normal,check-32768-preload-normal,1,0,0,query,context/bench.py,book,0,False,False,False,32943,32896,55,55,0.073,2,stop,parts,0,folder,0,0.122157,
+check-32768-preload-normal-2,32768,preload,normal,check-32768-preload-normal,2,1,0,query,context/holdout.py,suffix,0,False,False,False,32944,32896,55,55,0.073,2,stop,extra,1,extra,0,0.122366,
+check-32768-preload-normal-3,32768,preload,normal,check-32768-preload-normal,3,2,0,query,context/junction.py,choose,0,False,False,False,32943,32896,59,59,0.077,2,stop,hint,1,hint,0,0.131502,
+check-32768-preload-normal-4,32768,preload,normal,check-32768-preload-normal,4,3,0,query,rtx3060/qwen35/stride/analyse.py,group_pairs,0,False,False,False,32955,32896,74,74,0.092,2,stop,rows,1,rows,0,0.141253,
+check-32768-preload-normal-5,32768,preload,normal,check-32768-preload-normal,5,4,0,query,rtx3060/qwen35/stride/audit.py,check_complete,1,False,False,False,32955,32896,66,66,0.085,2,stop,plan,1,plan,0,0.137998,
+check-32768-preload-normal-6,32768,preload,normal,check-32768-preload-normal,6,5,0,query,rtx3060/qwen35/stride/bench.py,generate,1,False,False,False,32954,32896,69,69,0.088,2,stop,limit,0,greedy,0,0.138716,
+check-32768-preload-normal-7,32768,preload,normal,check-32768-preload-normal,7,6,0,query,rtx3060/qwen35/warm/run.py,run,1,False,False,False,32953,32896,65,65,0.084,2,stop,limit,1,limit,0,0.132334,
+check-32768-preload-normal-8,32768,preload,normal,check-32768-preload-normal,8,7,0,query,rtx3060/qwen35/stride/analyse.py,summarise,1,False,False,False,32955,32896,65,65,0.083,2,stop,files,0,rows,0,0.135269,
+check-32768-preload-normal-9,32768,preload,normal,check-32768-preload-normal,9,8,0,query,rtx3060/qwen35/warm/working_set.py,library_pages,1,False,False,False,32956,32896,62,62,0.081,3,stop,pids,1,pids,0,0.133667,
+check-32768-preload-normal-10,32768,preload,normal,check-32768-preload-normal,10,9,0,query,rtx3060/qwen35/warm/track.py,snapshot,1,False,False,False,32954,32896,67,67,0.085,2,stop,group,1,group,0,0.138247,
+check-32768-preload-normal-11,32768,preload,normal,check-32768-preload-normal,11,10,0,query,rtx3060/qwen35/stride/baseline.py,check,1,False,False,False,32954,32896,63,63,0.081,2,stop,mode,1,mode,0,0.13434,
+check-32768-preload-normal-12,32768,preload,normal,check-32768-preload-normal,12,11,0,query,rtx3060/qwen35/stride/analyse.py,compare,1,False,False,False,32954,32896,65,65,0.084,2,stop,base,1,base,0,0.134845,
+check-49152-fresh-0-0,49152,fresh,cold,check-49152-fresh-0,0,0,1,query,rtx3060/qwen35/stride/audit.py,planned,0,False,False,False,48719,0,22417,22417,22.44,2,stop,limit,1,limit,0,22.49467,
+check-49152-fresh-1-0,49152,fresh,cold,check-49152-fresh-1,0,1,1,query,rtx3060/qwen35/stride/bench.py,parse_widths,0,False,False,False,48721,0,22385,22385,22.408,2,stop,text,1,text,0,22.460088,
+check-49152-fresh-2-0,49152,fresh,cold,check-49152-fresh-2,0,2,1,query,rtx3060/qwen35/stride/position_report.py,comparison,0,False,False,False,48720,0,22382,22382,22.422,3,stop,input_tokens,0,arm,0,22.482967,
+check-49152-fresh-3-0,49152,fresh,cold,check-49152-fresh-3,0,3,1,query,rtx3060/qwen35/warm/cold.py,snapshot,0,False,False,False,48719,0,22401,22401,22.423,2,stop,phase,1,phase,0,22.474415,
+check-49152-fresh-4-0,49152,fresh,cold,check-49152-fresh-4,0,4,1,query,context/probe.py,document,1,False,False,False,48708,0,22396,22396,22.418,2,stop,document,0,trial,0,22.476299,
+check-49152-fresh-5-0,49152,fresh,cold,check-49152-fresh-5,0,5,1,query,rtx3060/qwen35/warm/review.py,label,1,False,False,False,48719,0,22403,22403,22.425,2,stop,name,1,name,0,22.480276,
+check-49152-fresh-6-0,49152,fresh,cold,check-49152-fresh-6,0,6,1,query,rtx3060/qwen35/stride/analyse.py,write,1,False,False,False,48719,0,22398,22398,22.419,2,stop,path,0,rows,0,22.470873,
+check-49152-fresh-7-0,49152,fresh,cold,check-49152-fresh-7,0,7,1,query,context/probe.py,logs,1,False,False,False,48708,0,22402,22402,22.424,2,stop,lines,1,lines,0,22.475262,
+check-49152-fresh-8-0,49152,fresh,cold,check-49152-fresh-8,0,8,1,query,rtx3060/qwen35/stride/analyse.py,percentile,1,False,False,False,48719,0,22412,22412,22.434,2,stop,values,0,p,0,22.489493,
+check-49152-fresh-9-0,49152,fresh,cold,check-49152-fresh-9,0,9,1,query,rtx3060/qwen35/stride/client_check.py,source,1,False,False,False,48719,0,22403,22403,22.425,2,stop,root,0,k,0,22.481259,
+check-49152-fresh-10-0,49152,fresh,cold,check-49152-fresh-10,0,10,1,query,rtx3060/qwen35/warm/disk.py,delta,1,False,False,False,48719,0,22391,22391,22.414,2,stop,s,0,b,0,22.470342,
+check-49152-fresh-11-0,49152,fresh,cold,check-49152-fresh-11,0,11,1,query,rtx3060/qwen35/warm/trial.py,sample,1,False,False,False,48719,0,22401,22401,22.424,2,stop,group,0,cgroup,0,22.480556,
+check-49152-edit-aligned-0,49152,edit,aligned,check-49152-edit-aligned,0,4,1,edit,,edit,0,False,False,False,48965,0,22577,22577,23.122,245,stop,"```python
+def summary(block, rows, total, policies=POLICIES):
+    for key in policies:
+        chosen = [x for x in rows if x[""policy""] == key]
+        out = {
+            ""block"": block,
+            ""policy"": key,
+            ""requests"": len(chosen),
+            ""correct"": sum(r[""correct""] for r in chosen),
+        }
+        for visit, category in enumerate((""open"", ""edit"", ""follow""), 1):
+            subset = [r for r in chosen if r[""visit""] == visit]
+            out.update(
+                {
+                    category + ""_hits"": sum(x[""reused""] > 0 for x in subset),
+                    category + ""_tokens"": sum(x[""reused""] for x in subset),
+                    category + ""_s"": round(total(subset), 6),
+                }
+            )
+        out[""return_s""] = round(total([r for r in chosen if r[""visit""] > 1]), 6)
+        out[""all_s""] = round(total(chosen), 6)
+        yield out
+```",1,"def summary(block, rows, total, policies=POLICIES):
+    for key in policies:
+        chosen = [x for x in rows if x[""policy""] == key]
+        out = {
+            ""block"": block,
+            ""policy"": key,
+            ""requests"": len(chosen),
+            ""correct"": sum(r[""correct""] for r in chosen),
+        }
+        for visit, category in enumerate((""open"", ""edit"", ""follow""), 1):
+            subset = [r for r in chosen if r[""visit""] == visit]
+            out.update(
+                {
+                    category + ""_hits"": sum(x[""reused""] > 0 for x in subset),
+                    category + ""_tokens"": sum(x[""reused""] for x in subset),
+                    category + ""_s"": round(total(subset), 6),
+                }
+            )
+        out[""return_s""] = round(total([r for r in chosen if r[""visit""] > 1]), 6)
+        out[""all_s""] = round(total(chosen), 6)
+        yield out",0,23.174026,
+check-49152-edit-aligned-1,49152,edit,aligned,check-49152-edit-aligned,1,0,1,query,rtx3060/qwen35/stride/audit.py,planned,0,False,False,True,48719,48384,286,286,0.31,2,stop,limit,1,limit,0,0.362759,48384
+check-49152-edit-aligned-2,49152,edit,aligned,check-49152-edit-aligned,2,1,1,query,rtx3060/qwen35/stride/bench.py,parse_widths,0,False,False,True,48721,48384,282,282,0.305,2,stop,text,1,text,0,0.358348,48384
+check-49152-edit-aligned-3,49152,edit,aligned,check-49152-edit-aligned,3,2,1,query,rtx3060/qwen35/stride/position_report.py,comparison,0,False,False,True,48720,48384,272,272,0.311,3,stop,input_tokens,0,arm,0,0.363649,48384
+check-49152-edit-aligned-4,49152,edit,aligned,check-49152-edit-aligned,4,3,1,query,rtx3060/qwen35/warm/cold.py,snapshot,0,False,False,True,48719,48384,280,280,0.302,2,stop,phase,1,phase,0,0.353698,48384
+check-49152-edit-aligned-5,49152,edit,aligned,check-49152-edit-aligned,5,4,1,query,context/probe.py,document,1,False,False,True,48708,48384,273,273,0.296,2,stop,document,0,trial,0,0.346764,48384
+check-49152-edit-aligned-6,49152,edit,aligned,check-49152-edit-aligned,6,5,1,query,rtx3060/qwen35/warm/review.py,label,1,False,False,True,48719,48384,275,275,0.297,2,stop,name,1,name,0,0.352142,48384
+check-49152-edit-aligned-7,49152,edit,aligned,check-49152-edit-aligned,7,6,1,query,rtx3060/qwen35/stride/analyse.py,write,1,False,False,True,48719,48384,273,273,0.295,2,stop,path,0,rows,0,0.348102,48384
+check-49152-edit-aligned-8,49152,edit,aligned,check-49152-edit-aligned,8,7,1,query,context/probe.py,logs,1,False,False,True,48708,48384,271,271,0.294,2,stop,lines,1,lines,0,0.352167,48384
+check-49152-edit-aligned-9,49152,edit,aligned,check-49152-edit-aligned,9,8,1,query,rtx3060/qwen35/stride/analyse.py,percentile,1,False,False,True,48719,48384,279,279,0.303,2,stop,values,0,p,0,0.353321,48384
+check-49152-edit-aligned-10,49152,edit,aligned,check-49152-edit-aligned,10,9,1,query,rtx3060/qwen35/stride/client_check.py,source,1,False,False,True,48719,48384,273,273,0.295,2,stop,root,0,k,0,0.347065,48384
+check-49152-edit-aligned-11,49152,edit,aligned,check-49152-edit-aligned,11,10,1,query,rtx3060/qwen35/warm/disk.py,delta,1,False,False,True,48719,48384,282,282,0.304,2,stop,s,0,b,0,0.356456,48384
+check-49152-edit-aligned-12,49152,edit,aligned,check-49152-edit-aligned,12,11,1,query,rtx3060/qwen35/warm/trial.py,sample,1,False,False,True,48719,48384,274,274,0.297,2,stop,group,0,cgroup,0,0.34882,48384
+check-49152-edit-normal-0,49152,edit,normal,check-49152-edit-normal,0,4,1,edit,,edit,0,False,False,False,48965,0,22580,22580,23.158,245,stop,"```python
+def summary(block, rows, total, policies=POLICIES):
+    for key in policies:
+        chosen = [x for x in rows if x[""policy""] == key]
+        out = {
+            ""block"": block,
+            ""policy"": key,
+            ""requests"": len(chosen),
+            ""correct"": sum(r[""correct""] for r in chosen),
+        }
+        for visit, category in enumerate((""open"", ""edit"", ""follow""), 1):
+            subset = [r for r in chosen if r[""visit""] == visit]
+            out.update(
+                {
+                    category + ""_hits"": sum(x[""reused""] > 0 for x in subset),
+                    category + ""_tokens"": sum(x[""reused""] for x in subset),
+                    category + ""_s"": round(total(subset), 6),
+                }
+            )
+        out[""return_s""] = round(total([r for r in chosen if r[""visit""] > 1]), 6)
+        out[""all_s""] = round(total(chosen), 6)
+        yield out
+```",1,"def summary(block, rows, total, policies=POLICIES):
+    for key in policies:
+        chosen = [x for x in rows if x[""policy""] == key]
+        out = {
+            ""block"": block,
+            ""policy"": key,
+            ""requests"": len(chosen),
+            ""correct"": sum(r[""correct""] for r in chosen),
+        }
+        for visit, category in enumerate((""open"", ""edit"", ""follow""), 1):
+            subset = [r for r in chosen if r[""visit""] == visit]
+            out.update(
+                {
+                    category + ""_hits"": sum(x[""reused""] > 0 for x in subset),
+                    category + ""_tokens"": sum(x[""reused""] for x in subset),
+                    category + ""_s"": round(total(subset), 6),
+                }
+            )
+        out[""return_s""] = round(total([r for r in chosen if r[""visit""] > 1]), 6)
+        out[""all_s""] = round(total(chosen), 6)
+        yield out",0,23.213193,
+check-49152-edit-normal-1,49152,edit,normal,check-49152-edit-normal,1,0,1,query,rtx3060/qwen35/stride/audit.py,planned,0,False,False,False,48719,48640,104,104,0.128,2,stop,limit,1,limit,0,0.182204,
+check-49152-edit-normal-2,49152,edit,normal,check-49152-edit-normal,2,1,1,query,rtx3060/qwen35/stride/bench.py,parse_widths,0,False,False,False,48721,48640,105,105,0.129,2,stop,text,1,text,0,0.183214,
+check-49152-edit-normal-3,49152,edit,normal,check-49152-edit-normal,3,2,1,query,rtx3060/qwen35/stride/position_report.py,comparison,0,False,False,False,48720,48640,103,103,0.143,3,stop,input_tokens,0,arm,0,0.198848,
+check-49152-edit-normal-4,49152,edit,normal,check-49152-edit-normal,4,3,1,query,rtx3060/qwen35/warm/cold.py,snapshot,0,False,False,False,48719,48640,97,97,0.12,2,stop,phase,1,phase,0,0.170321,
+check-49152-edit-normal-5,49152,edit,normal,check-49152-edit-normal,5,4,1,query,context/probe.py,document,1,False,False,False,48708,48640,94,94,0.117,2,stop,document,0,trial,0,0.170876,
+check-49152-edit-normal-6,49152,edit,normal,check-49152-edit-normal,6,5,1,query,rtx3060/qwen35/warm/review.py,label,1,False,False,False,48719,48640,95,95,0.117,2,stop,name,1,name,0,0.170058,
+check-49152-edit-normal-7,49152,edit,normal,check-49152-edit-normal,7,6,1,query,rtx3060/qwen35/stride/analyse.py,write,1,False,False,False,48719,48640,92,92,0.114,2,stop,path,0,rows,0,0.166259,
+check-49152-edit-normal-8,49152,edit,normal,check-49152-edit-normal,8,7,1,query,context/probe.py,logs,1,False,False,False,48708,48640,95,95,0.117,2,stop,lines,1,lines,0,0.16864,
+check-49152-edit-normal-9,49152,edit,normal,check-49152-edit-normal,9,8,1,query,rtx3060/qwen35/stride/analyse.py,percentile,1,False,False,False,48719,48640,94,94,0.117,2,stop,values,0,p,0,0.16827,
+check-49152-edit-normal-10,49152,edit,normal,check-49152-edit-normal,10,9,1,query,rtx3060/qwen35/stride/client_check.py,source,1,False,False,False,48719,48640,98,98,0.12,2,stop,root,0,k,0,0.172373,
+check-49152-edit-normal-11,49152,edit,normal,check-49152-edit-normal,11,10,1,query,rtx3060/qwen35/warm/disk.py,delta,1,False,False,False,48719,48640,98,98,0.121,2,stop,s,0,b,0,0.173112,
+check-49152-edit-normal-12,49152,edit,normal,check-49152-edit-normal,12,11,1,query,rtx3060/qwen35/warm/trial.py,sample,1,False,False,False,48719,48640,94,94,0.117,2,stop,group,0,cgroup,0,0.16921,
+check-49152-preload-normal-0,49152,preload,normal,check-49152-preload-normal,0,0,1,query,rtx3060/qwen35/stride/audit.py,planned,0,False,True,False,48719,48640,21637,21637,21.66,2,stop,limit,1,limit,22.494,22.66927,
+check-49152-preload-normal-1,49152,preload,normal,check-49152-preload-normal,1,0,1,query,rtx3060/qwen35/stride/audit.py,planned,0,False,False,False,48719,48704,54,54,0.097,2,stop,limit,1,limit,0,0.148289,
+check-49152-preload-normal-2,49152,preload,normal,check-49152-preload-normal,2,1,1,query,rtx3060/qwen35/stride/bench.py,parse_widths,0,False,False,False,48721,48640,112,112,0.136,2,stop,text,1,text,0,0.189136,
+check-49152-preload-normal-3,49152,preload,normal,check-49152-preload-normal,3,2,1,query,rtx3060/qwen35/stride/position_report.py,comparison,0,False,False,False,48720,48640,96,96,0.136,3,stop,input_tokens,0,arm,0,0.186937,
+check-49152-preload-normal-4,49152,preload,normal,check-49152-preload-normal,4,3,1,query,rtx3060/qwen35/warm/cold.py,snapshot,0,False,False,False,48719,48640,98,98,0.12,2,stop,phase,1,phase,0,0.17273,
+check-49152-preload-normal-5,49152,preload,normal,check-49152-preload-normal,5,4,1,query,context/probe.py,document,1,False,False,False,48708,48640,93,93,0.115,2,stop,document,0,trial,0,0.165213,
+check-49152-preload-normal-6,49152,preload,normal,check-49152-preload-normal,6,5,1,query,rtx3060/qwen35/warm/review.py,label,1,False,False,False,48719,48640,95,95,0.117,2,stop,name,1,name,0,0.170675,
+check-49152-preload-normal-7,49152,preload,normal,check-49152-preload-normal,7,6,1,query,rtx3060/qwen35/stride/analyse.py,write,1,False,False,False,48719,48640,94,94,0.117,2,stop,path,0,rows,0,0.175887,
+check-49152-preload-normal-8,49152,preload,normal,check-49152-preload-normal,8,7,1,query,context/probe.py,logs,1,False,False,False,48708,48640,100,100,0.122,2,stop,lines,1,lines,0,0.17324,
+check-49152-preload-normal-9,49152,preload,normal,check-49152-preload-normal,9,8,1,query,rtx3060/qwen35/stride/analyse.py,percentile,1,False,False,False,48719,48640,94,94,0.116,2,stop,values,0,p,0,0.168936,
+check-49152-preload-normal-10,49152,preload,normal,check-49152-preload-normal,10,9,1,query,rtx3060/qwen35/stride/client_check.py,source,1,False,False,False,48719,48640,94,94,0.116,2,stop,run,0,k,0,0.167203,
+check-49152-preload-normal-11,49152,preload,normal,check-49152-preload-normal,11,10,1,query,rtx3060/qwen35/warm/disk.py,delta,1,False,False,False,48719,48640,94,94,0.116,2,stop,s,0,b,0,0.168746,
+check-49152-preload-normal-12,49152,preload,normal,check-49152-preload-normal,12,11,1,query,rtx3060/qwen35/warm/trial.py,sample,1,False,False,False,48719,48640,92,92,0.114,2,stop,group,0,cgroup,0,0.167257,
+check-49152-preload-aligned-0,49152,preload,aligned,check-49152-preload-aligned,0,0,1,query,rtx3060/qwen35/stride/audit.py,planned,0,False,True,False,48719,48640,21674,21674,21.696,2,stop,limit,1,limit,22.493,22.70667,
+check-49152-preload-aligned-1,49152,preload,aligned,check-49152-preload-aligned,1,0,1,query,rtx3060/qwen35/stride/audit.py,planned,0,False,False,True,48719,48384,296,296,0.319,2,stop,limit,1,limit,0,0.372401,48384
+check-49152-preload-aligned-2,49152,preload,aligned,check-49152-preload-aligned,2,1,1,query,rtx3060/qwen35/stride/bench.py,parse_widths,0,False,False,True,48721,48384,287,287,0.31,2,stop,text,1,text,0,0.363151,48384
+check-49152-preload-aligned-3,49152,preload,aligned,check-49152-preload-aligned,3,2,1,query,rtx3060/qwen35/stride/position_report.py,comparison,0,False,False,True,48720,48384,273,273,0.312,3,stop,input_tokens,0,arm,0,0.368452,48384
+check-49152-preload-aligned-4,49152,preload,aligned,check-49152-preload-aligned,4,3,1,query,rtx3060/qwen35/warm/cold.py,snapshot,0,False,False,True,48719,48384,272,272,0.308,2,stop,phase,1,phase,0,0.361909,48384
+check-49152-preload-aligned-5,49152,preload,aligned,check-49152-preload-aligned,5,4,1,query,context/probe.py,document,1,False,False,True,48708,48384,277,277,0.298,2,stop,document,0,trial,0,0.349454,48384
+check-49152-preload-aligned-6,49152,preload,aligned,check-49152-preload-aligned,6,5,1,query,rtx3060/qwen35/warm/review.py,label,1,False,False,True,48719,48384,276,276,0.298,2,stop,name,1,name,0,0.351662,48384
+check-49152-preload-aligned-7,49152,preload,aligned,check-49152-preload-aligned,7,6,1,query,rtx3060/qwen35/stride/analyse.py,write,1,False,False,True,48719,48384,272,272,0.294,2,stop,path,0,rows,0,0.346608,48384
+check-49152-preload-aligned-8,49152,preload,aligned,check-49152-preload-aligned,8,7,1,query,context/probe.py,logs,1,False,False,True,48708,48384,273,273,0.295,2,stop,lines,1,lines,0,0.350857,48384
+check-49152-preload-aligned-9,49152,preload,aligned,check-49152-preload-aligned,9,8,1,query,rtx3060/qwen35/stride/analyse.py,percentile,1,False,False,True,48719,48384,272,272,0.315,2,stop,values,0,p,0,0.377534,48384
+check-49152-preload-aligned-10,49152,preload,aligned,check-49152-preload-aligned,10,9,1,query,rtx3060/qwen35/stride/client_check.py,source,1,False,False,True,48719,48384,274,274,0.296,2,stop,root,0,k,0,0.347398,48384
+check-49152-preload-aligned-11,49152,preload,aligned,check-49152-preload-aligned,11,10,1,query,rtx3060/qwen35/warm/disk.py,delta,1,False,False,True,48719,48384,272,272,0.294,2,stop,s,0,b,0,0.35039,48384
+check-49152-preload-aligned-12,49152,preload,aligned,check-49152-preload-aligned,12,11,1,query,rtx3060/qwen35/warm/trial.py,sample,1,False,False,True,48719,48384,273,273,0.295,2,stop,group,0,cgroup,0,0.345624,48384
+check-65536-fresh-0-0,65536,fresh,cold,check-65536-fresh-0,0,0,2,query,rtx3060/qwen35/warm/interactive.py,wait_read,0,False,False,False,64689,0,32711,32711,32.74,2,stop,timeout,1,timeout,0,32.799551,
+check-65536-fresh-1-0,65536,fresh,cold,check-65536-fresh-1,0,1,2,query,rtx3060/qwen35/warm/messages.py,request,0,False,False,False,64687,0,32605,32605,32.633,2,stop,timeout,0,limit,0,32.689985,
+check-65536-fresh-2-0,65536,fresh,cold,check-65536-fresh-2,0,2,2,query,rtx3060/qwen35/warm/run.py,repeated,0,False,False,False,64687,0,32635,32635,32.665,2,stop,high,0,n,0,32.727197,
+check-65536-fresh-3-0,65536,fresh,cold,check-65536-fresh-3,0,3,2,query,rtx3060/qwen35/warm/track.py,take,0,False,False,False,64688,0,32616,32616,32.644,2,stop,params,1,params,0,32.700858,
+check-65536-fresh-4-0,65536,fresh,cold,check-65536-fresh-4,0,4,2,query,rtx3060/qwen35/warm/review.py,disk_report,1,False,False,False,64689,0,32631,32631,32.685,2,stop,device,0,data,0,32.737487,
+check-65536-fresh-5-0,65536,fresh,cold,check-65536-fresh-5,0,5,2,query,rtx3060/qwen35/warm/trial.py,mark,1,False,False,False,64688,0,32627,32627,32.656,2,stop,mode,1,mode,0,32.707856,
+check-65536-fresh-6-0,65536,fresh,cold,check-65536-fresh-6,0,6,2,query,rtx3060/qwen35/warm/prefill.py,progress_metric,1,False,False,False,64690,0,32628,32628,32.675,2,stop,key,1,key,0,32.725873,
+check-65536-fresh-7-0,65536,fresh,cold,check-65536-fresh-7,0,7,2,query,rtx3060/qwen35/warm/review.py,emit,1,False,False,False,64688,0,32618,32618,32.646,2,stop,results,1,results,0,32.706917,
+check-65536-fresh-8-0,65536,fresh,cold,check-65536-fresh-8,0,8,2,query,rtx3060/qwen35/warm/prefill.py,sized,1,False,False,False,64689,0,32626,32626,32.655,2,stop,target,0,size,0,33.487661,
+check-65536-fresh-9-0,65536,fresh,cold,check-65536-fresh-9,0,9,2,query,context/unpack.py,expand,1,False,False,False,64677,0,32626,32626,32.654,2,stop,out,1,out,0,32.707461,
+check-65536-fresh-10-0,65536,fresh,cold,check-65536-fresh-10,0,10,2,query,rtx3060/qwen35/stride/position_report.py,test_pair,1,False,False,False,64690,0,32640,32640,32.688,3,stop,losses,1,losses,0,32.781677,
+check-65536-fresh-11-0,65536,fresh,cold,check-65536-fresh-11,0,11,2,query,context/build.py,profile,1,False,False,False,64676,0,32619,32619,32.646,2,stop,chunk,0,cache,0,32.699226,
+check-65536-edit-normal-0,65536,edit,normal,check-65536-edit-normal,0,8,2,edit,,edit,0,False,False,False,65036,0,32882,32882,33.514,336,stop,"def tasks(size, files, backoff=False):
+    plan = list(function_check.plan(size, files))
+    for slot in (0, 1):
+        yield ""load"", slot, slot, ""neural"", plan[0]
+    questions = list(source_trials.cases(size, files))
+
+    def ask(index, width, temp):
+        name, _, text, suffix, answer, _ = questions[index]
+        return name, messages(text + suffix), suffix, 766, 24, temp, answer, width
+
+    # Compile the prompt scan on a separate, short-output request.
+    for slot, mode in enumerate((""neural"", ""source"")):
+        yield (
+            ""warm"",
+            slot,
+            slot,
+            mode,
+            ask(3, 7 if backoff and mode == ""source"" else 6, 0),
+        )
+    for i, order, slot, mode in design(size):
+        task = plan[i + 1]
+        if backoff and mode == ""source"":
+            task = (*task[:-1], 7)
+        yield ""edit"", order, slot, mode, task
+    # Even an explicit marker must be ignored for sampled requests.
+    for slot, mode in enumerate((""source"", ""neural"")):
+        yield (
+            ""sample"",
+            slot,
+            slot,
+            mode,
+            ask(6, 7 if backoff and mode == ""source"" else 6, 0.7),
+        )",1,"def tasks(size, files, backoff=False):
+    plan = list(function_check.plan(size, files))
+    for slot in (0, 1):
+        yield ""load"", slot, slot, ""neural"", plan[0]
+    questions = list(source_trials.cases(size, files))
+
+    def ask(index, width, temp):
+        name, _, text, suffix, answer, _ = questions[index]
+        return name, messages(text + suffix), suffix, 766, 24, temp, answer, width
+
+    # Compile the prompt scan on a separate, short-output request.
+    for slot, mode in enumerate((""neural"", ""source"")):
+        yield (
+            ""warm"",
+            slot,
+            slot,
+            mode,
+            ask(3, 7 if backoff and mode == ""source"" else 6, 0),
+        )
+    for i, order, slot, mode in design(size):
+        task = plan[i + 1]
+        if backoff and mode == ""source"":
+            task = (*task[:-1], 7)
+        yield ""edit"", order, slot, mode, task
+    # Even an explicit marker must be ignored for sampled requests.
+    for slot, mode in enumerate((""source"", ""neural"")):
+        yield (
+            ""sample"",
+            slot,
+            slot,
+            mode,
+            ask(6, 7 if backoff and mode == ""source"" else 6, 0.7),
+        )",0,33.567543,
+check-65536-edit-normal-1,65536,edit,normal,check-65536-edit-normal,1,0,2,query,rtx3060/qwen35/warm/interactive.py,wait_read,0,False,False,False,64689,64576,165,165,0.194,2,stop,timeout,1,timeout,0,0.244827,
+check-65536-edit-normal-2,65536,edit,normal,check-65536-edit-normal,2,1,2,query,rtx3060/qwen35/warm/messages.py,request,0,False,False,False,64687,64640,80,80,0.103,2,stop,timeout,0,limit,0,0.156172,
+check-65536-edit-normal-3,65536,edit,normal,check-65536-edit-normal,3,2,2,query,rtx3060/qwen35/warm/run.py,repeated,0,False,False,False,64687,64640,81,81,0.104,2,stop,high,0,n,0,0.155373,
+check-65536-edit-normal-4,65536,edit,normal,check-65536-edit-normal,4,3,2,query,rtx3060/qwen35/warm/track.py,take,0,False,False,False,64688,64640,84,84,0.107,2,stop,params,1,params,0,0.16092,
+check-65536-edit-normal-5,65536,edit,normal,check-65536-edit-normal,5,4,2,query,rtx3060/qwen35/warm/review.py,disk_report,1,False,False,False,64689,64640,90,90,0.114,2,stop,device,0,data,0,0.17105,
+check-65536-edit-normal-6,65536,edit,normal,check-65536-edit-normal,6,5,2,query,rtx3060/qwen35/warm/trial.py,mark,1,False,False,False,64688,64640,79,79,0.101,2,stop,mode,1,mode,0,0.156922,
+check-65536-edit-normal-7,65536,edit,normal,check-65536-edit-normal,7,6,2,query,rtx3060/qwen35/warm/prefill.py,progress_metric,1,False,False,False,64690,64640,94,94,0.118,2,stop,key,1,key,0,0.172784,
+check-65536-edit-normal-8,65536,edit,normal,check-65536-edit-normal,8,7,2,query,rtx3060/qwen35/warm/review.py,emit,1,False,False,False,64688,64640,73,73,0.095,2,stop,results,1,results,0,0.151576,
+check-65536-edit-normal-9,65536,edit,normal,check-65536-edit-normal,9,8,2,query,rtx3060/qwen35/warm/prefill.py,sized,1,False,False,False,64689,64640,96,96,0.119,2,stop,target,0,size,0,0.177729,
+check-65536-edit-normal-10,65536,edit,normal,check-65536-edit-normal,10,9,2,query,context/unpack.py,expand,1,False,False,False,64677,64576,139,139,0.168,2,stop,out,1,out,0,0.224062,
+check-65536-edit-normal-11,65536,edit,normal,check-65536-edit-normal,11,10,2,query,rtx3060/qwen35/stride/position_report.py,test_pair,1,False,False,False,64690,64640,95,95,0.139,3,stop,losses,1,losses,0,0.191294,
+check-65536-edit-normal-12,65536,edit,normal,check-65536-edit-normal,12,11,2,query,context/build.py,profile,1,False,False,False,64676,64576,144,144,0.171,2,stop,chunk,0,cache,0,0.224068,
+check-65536-edit-aligned-0,65536,edit,aligned,check-65536-edit-aligned,0,8,2,edit,,edit,0,False,False,False,65036,0,32847,32847,33.479,336,stop,"def tasks(size, files, backoff=False):
+    plan = list(function_check.plan(size, files))
+    for slot in (0, 1):
+        yield ""load"", slot, slot, ""neural"", plan[0]
+    questions = list(source_trials.cases(size, files))
+
+    def ask(index, width, temp):
+        name, _, text, suffix, answer, _ = questions[index]
+        return name, messages(text + suffix), suffix, 766, 24, temp, answer, width
+
+    # Compile the prompt scan on a separate, short-output request.
+    for slot, mode in enumerate((""neural"", ""source"")):
+        yield (
+            ""warm"",
+            slot,
+            slot,
+            mode,
+            ask(3, 7 if backoff and mode == ""source"" else 6, 0),
+        )
+    for i, order, slot, mode in design(size):
+        task = plan[i + 1]
+        if backoff and mode == ""source"":
+            task = (*task[:-1], 7)
+        yield ""edit"", order, slot, mode, task
+    # Even an explicit marker must be ignored for sampled requests.
+    for slot, mode in enumerate((""source"", ""neural"")):
+        yield (
+            ""sample"",
+            slot,
+            slot,
+            mode,
+            ask(6, 7 if backoff and mode == ""source"" else 6, 0.7),
+        )",1,"def tasks(size, files, backoff=False):
+    plan = list(function_check.plan(size, files))
+    for slot in (0, 1):
+        yield ""load"", slot, slot, ""neural"", plan[0]
+    questions = list(source_trials.cases(size, files))
+
+    def ask(index, width, temp):
+        name, _, text, suffix, answer, _ = questions[index]
+        return name, messages(text + suffix), suffix, 766, 24, temp, answer, width
+
+    # Compile the prompt scan on a separate, short-output request.
+    for slot, mode in enumerate((""neural"", ""source"")):
+        yield (
+            ""warm"",
+            slot,
+            slot,
+            mode,
+            ask(3, 7 if backoff and mode == ""source"" else 6, 0),
+        )
+    for i, order, slot, mode in design(size):
+        task = plan[i + 1]
+        if backoff and mode == ""source"":
+            task = (*task[:-1], 7)
+        yield ""edit"", order, slot, mode, task
+    # Even an explicit marker must be ignored for sampled requests.
+    for slot, mode in enumerate((""source"", ""neural"")):
+        yield (
+            ""sample"",
+            slot,
+            slot,
+            mode,
+            ask(6, 7 if backoff and mode == ""source"" else 6, 0.7),
+        )",0,33.532432,
+check-65536-edit-aligned-1,65536,edit,aligned,check-65536-edit-aligned,1,0,2,query,rtx3060/qwen35/warm/interactive.py,wait_read,0,False,False,True,64689,64512,224,224,0.254,2,stop,timeout,1,timeout,0,0.30657,64512
+check-65536-edit-aligned-2,65536,edit,aligned,check-65536-edit-aligned,2,1,2,query,rtx3060/qwen35/warm/messages.py,request,0,False,False,True,64687,64512,206,206,0.233,2,stop,timeout,0,limit,0,0.290191,64512
+check-65536-edit-aligned-3,65536,edit,aligned,check-65536-edit-aligned,3,2,2,query,rtx3060/qwen35/warm/run.py,repeated,0,False,False,True,64687,64512,201,201,0.228,2,stop,high,0,n,0,0.288906,64512
+check-65536-edit-aligned-4,65536,edit,aligned,check-65536-edit-aligned,4,3,2,query,rtx3060/qwen35/warm/track.py,take,0,False,False,True,64688,64512,199,199,0.227,2,stop,params,1,params,0,0.283542,64512
+check-65536-edit-aligned-5,65536,edit,aligned,check-65536-edit-aligned,5,4,2,query,rtx3060/qwen35/warm/review.py,disk_report,1,False,False,True,64689,64512,217,217,0.246,2,stop,device,0,data,0,0.297212,64512
+check-65536-edit-aligned-6,65536,edit,aligned,check-65536-edit-aligned,6,5,2,query,rtx3060/qwen35/warm/trial.py,mark,1,False,False,True,64688,64512,196,196,0.225,2,stop,mode,1,mode,0,0.282898,64512
+check-65536-edit-aligned-7,65536,edit,aligned,check-65536-edit-aligned,7,6,2,query,rtx3060/qwen35/warm/prefill.py,progress_metric,1,False,False,True,64690,64512,214,214,0.243,2,stop,key,1,key,0,0.294866,64512
+check-65536-edit-aligned-8,65536,edit,aligned,check-65536-edit-aligned,8,7,2,query,rtx3060/qwen35/warm/review.py,emit,1,False,False,True,64688,64512,204,204,0.231,2,stop,results,1,results,0,0.282928,64512
+check-65536-edit-aligned-9,65536,edit,aligned,check-65536-edit-aligned,9,8,2,query,rtx3060/qwen35/warm/prefill.py,sized,1,False,False,True,64689,64512,211,211,0.241,2,stop,target,0,size,0,0.293443,64512
+check-65536-edit-aligned-10,65536,edit,aligned,check-65536-edit-aligned,10,9,2,query,context/unpack.py,expand,1,False,False,True,64677,64512,199,199,0.227,2,stop,out,1,out,0,0.278984,64512
+check-65536-edit-aligned-11,65536,edit,aligned,check-65536-edit-aligned,11,10,2,query,rtx3060/qwen35/stride/position_report.py,test_pair,1,False,False,True,64690,64512,212,212,0.259,3,stop,losses,1,losses,0,0.314724,64512
+check-65536-edit-aligned-12,65536,edit,aligned,check-65536-edit-aligned,12,11,2,query,context/build.py,profile,1,False,False,True,64676,64512,201,201,0.23,2,stop,chunk,0,cache,0,0.281828,64512
+check-65536-preload-aligned-0,65536,preload,aligned,check-65536-preload-aligned,0,0,2,query,rtx3060/qwen35/warm/interactive.py,wait_read,0,False,True,False,64689,64576,31962,31962,31.991,2,stop,timeout,1,timeout,32.768,33.0037,
+check-65536-preload-aligned-1,65536,preload,aligned,check-65536-preload-aligned,1,0,2,query,rtx3060/qwen35/warm/interactive.py,wait_read,0,False,False,True,64689,64512,224,224,0.255,2,stop,timeout,1,timeout,0,0.31278,64512
+check-65536-preload-aligned-2,65536,preload,aligned,check-65536-preload-aligned,2,1,2,query,rtx3060/qwen35/warm/messages.py,request,0,False,False,True,64687,64512,206,206,0.234,2,stop,timeout,0,limit,0,0.294635,64512
+check-65536-preload-aligned-3,65536,preload,aligned,check-65536-preload-aligned,3,2,2,query,rtx3060/qwen35/warm/run.py,repeated,0,False,False,True,64687,64512,204,204,0.232,2,stop,high,0,n,0,0.285601,64512
+check-65536-preload-aligned-4,65536,preload,aligned,check-65536-preload-aligned,4,3,2,query,rtx3060/qwen35/warm/track.py,take,0,False,False,True,64688,64512,206,206,0.233,2,stop,params,1,params,0,0.285642,64512
+check-65536-preload-aligned-5,65536,preload,aligned,check-65536-preload-aligned,5,4,2,query,rtx3060/qwen35/warm/review.py,disk_report,1,False,False,True,64689,64512,221,221,0.249,2,stop,device,0,data,0,0.304303,64512
+check-65536-preload-aligned-6,65536,preload,aligned,check-65536-preload-aligned,6,5,2,query,rtx3060/qwen35/warm/trial.py,mark,1,False,False,True,64688,64512,195,195,0.223,2,stop,mode,1,mode,0,0.277269,64512
+check-65536-preload-aligned-7,65536,preload,aligned,check-65536-preload-aligned,7,6,2,query,rtx3060/qwen35/warm/prefill.py,progress_metric,1,False,False,True,64690,64512,211,211,0.24,2,stop,key,1,key,0,0.295105,64512
+check-65536-preload-aligned-8,65536,preload,aligned,check-65536-preload-aligned,8,7,2,query,rtx3060/qwen35/warm/review.py,emit,1,False,False,True,64688,64512,197,197,0.224,2,stop,results,1,results,0,0.279653,64512
+check-65536-preload-aligned-9,65536,preload,aligned,check-65536-preload-aligned,9,8,2,query,rtx3060/qwen35/warm/prefill.py,sized,1,False,False,True,64689,64512,219,219,0.249,2,stop,target,0,size,0,0.303395,64512
+check-65536-preload-aligned-10,65536,preload,aligned,check-65536-preload-aligned,10,9,2,query,context/unpack.py,expand,1,False,False,True,64677,64512,202,202,0.23,2,stop,out,1,out,0,0.285649,64512
+check-65536-preload-aligned-11,65536,preload,aligned,check-65536-preload-aligned,11,10,2,query,rtx3060/qwen35/stride/position_report.py,test_pair,1,False,False,True,64690,64512,210,210,0.257,3,stop,losses,1,losses,0,0.314539,64512
+check-65536-preload-aligned-12,65536,preload,aligned,check-65536-preload-aligned,12,11,2,query,context/build.py,profile,1,False,False,True,64676,64512,203,203,0.231,2,stop,chunk,0,cache,0,0.283349,64512
+check-65536-preload-normal-0,65536,preload,normal,check-65536-preload-normal,0,0,2,query,rtx3060/qwen35/warm/interactive.py,wait_read,0,False,True,False,64689,64576,31948,31948,31.978,2,stop,timeout,1,timeout,32.749,32.990878,
+check-65536-preload-normal-1,65536,preload,normal,check-65536-preload-normal,1,0,2,query,rtx3060/qwen35/warm/interactive.py,wait_read,0,False,False,False,64689,64640,105,105,0.131,2,stop,timeout,1,timeout,0,0.185047,
+check-65536-preload-normal-2,65536,preload,normal,check-65536-preload-normal,2,1,2,query,rtx3060/qwen35/warm/messages.py,request,0,False,False,False,64687,64640,77,77,0.099,2,stop,timeout,0,limit,0,0.152516,
+check-65536-preload-normal-3,65536,preload,normal,check-65536-preload-normal,3,2,2,query,rtx3060/qwen35/warm/run.py,repeated,0,False,False,False,64687,64640,76,76,0.099,2,stop,high,0,n,0,0.150918,
+check-65536-preload-normal-4,65536,preload,normal,check-65536-preload-normal,4,3,2,query,rtx3060/qwen35/warm/track.py,take,0,False,False,False,64688,64640,72,72,0.095,2,stop,params,1,params,0,0.148436,
+check-65536-preload-normal-5,65536,preload,normal,check-65536-preload-normal,5,4,2,query,rtx3060/qwen35/warm/review.py,disk_report,1,False,False,False,64689,64640,89,89,0.113,2,stop,device,0,data,0,0.167521,
+check-65536-preload-normal-6,65536,preload,normal,check-65536-preload-normal,6,5,2,query,rtx3060/qwen35/warm/trial.py,mark,1,False,False,False,64688,64640,75,75,0.098,2,stop,mode,1,mode,0,0.149458,
+check-65536-preload-normal-7,65536,preload,normal,check-65536-preload-normal,7,6,2,query,rtx3060/qwen35/warm/prefill.py,progress_metric,1,False,False,False,64690,64640,93,93,0.117,2,stop,key,1,key,0,0.169888,
+check-65536-preload-normal-8,65536,preload,normal,check-65536-preload-normal,8,7,2,query,rtx3060/qwen35/warm/review.py,emit,1,False,False,False,64688,64640,82,82,0.107,2,stop,results,1,results,0,0.160197,
+check-65536-preload-normal-9,65536,preload,normal,check-65536-preload-normal,9,8,2,query,rtx3060/qwen35/warm/prefill.py,sized,1,False,False,False,64689,64640,97,97,0.124,2,stop,target,0,size,0,0.179374,
+check-65536-preload-normal-10,65536,preload,normal,check-65536-preload-normal,10,9,2,query,context/unpack.py,expand,1,False,False,False,64677,64576,130,130,0.157,2,stop,out,1,out,0,0.212422,
+check-65536-preload-normal-11,65536,preload,normal,check-65536-preload-normal,11,10,2,query,rtx3060/qwen35/stride/position_report.py,test_pair,1,False,False,False,64690,64640,89,89,0.132,3,stop,losses,1,losses,0,0.186089,
+check-65536-preload-normal-12,65536,preload,normal,check-65536-preload-normal,12,11,2,query,context/build.py,profile,1,False,False,False,64676,64576,139,139,0.168,2,stop,chunk,0,cache,0,0.222235,

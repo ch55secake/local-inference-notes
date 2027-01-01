@@ -18,8 +18,19 @@ PREFIX = "local-inference-notes"
 GUIDE = """Local Inference Notes
 {revision}
 
-Open index.html to choose a client and explore all seven papers offline.
+Open index.html to choose a client and explore all nine papers offline.
 Open focus.html to compare retrieval and edits at 32K, 49K and 65K.
+See index.html#typing for time to first text and index.html#switching
+for two files. For Note 8, inspect edits at index.html#ordering and
+individual Python answers at index.html#declarations.
+For Note 9, open index.html#growing. Use “See the two-token miss” to
+inspect the changed reply. Select the fixed conversation and compare
+the wait for first text with the time remaining after text appeared.
+The 16 new returns below that chart use deliberately chosen lengths.
+Open index.html#later-turns to see six additional switches on the original
+conversations. Toggle between first text and reused tokens. For the measured
+91% setting, start with the README inside return91.zip. The separate
+turn91.zip client also asks for extra checkpoints.
 For an optional chat experiment, see focus.html#chat. Put ask_history.py
 in the extracted focus/ directory and pass --chat --retain-header. This
 keeps the fixed empty Qwen assistant header and can change later answers.
@@ -49,6 +60,19 @@ focus-pair.zip         Optional BF16 worker for two alternating file chats
 focus-edit.zip         Optional prompt lookup with a neural fallback for edits
 focus-name.zip         Optional function-name continuations for the edit client
 focus-fast.zip         Two active file paths and a choice of 7 or 13 source proposals
+focus-ready.zip        Adds optional --preload for reading a file while you type
+laststep.zip           Refresh both file prefixes through the last prefill step
+                       Use ~/qwen35/laststep for the 88% memory setting
+prior90.zip            Two long chats with priority before the Qwen marker
+                       Use ~/qwen35/prior90 for the 90% memory setting
+return91.zip           Recommended for two growing chats on a dedicated 12 GiB card
+                       Use ~/qwen35/return91 for the smaller buffer and 91% setting
+turn91.zip             Experimental early checkpoint requests at the same setting
+                       Use ~/qwen35/turn91 for the additional write hint
+pool90.zip             Same client as Focus Ready with a larger cache for two 65K inputs
+                       Use ~/qwen35/pool90 instead of ~/qwen35/focus-ready
+pack_context.py        Build a text attachment from a fixed list of files
+ORDER.md               Examples and limits for changing Python projects
 projects.zip           Experimental four-draft BF16 client for three files
 projects-during.zip    Optional version with checkpoints during file reads
 long.zip               Original 131,072-token service with a BF16 cache
@@ -138,7 +162,7 @@ Author ch55secake. Research assistance by Codex.
 
 
 def overview(tree, revision):
-    """Read the verified requests and command logs from Notes 6 and 7."""
+    """Read the verified requests and command logs from Notes 6 to 9."""
 
     def read(name):
         with (tree / "midrange" / (name + ".csv")).open() as stream:
@@ -254,7 +278,346 @@ def overview(tree, revision):
         set(c) != {"7", "13"} for c in commands.values()
     ):
         raise ValueError("Missing terminal width")
+    typing = {}
+    for r in read("typing_pairs"):
+        if r["turn"] != "first":
+            continue
+        group = typing.setdefault(r["size"], {})
+        if r["delay"] in group or r["read"] not in ("skipped", "completed", "failed"):
+            raise ValueError("Unexpected first question")
+        group[r["delay"]] = {
+            "status": r["read"],
+            "preload_s": float(r["preload_s"]),
+            "reused": int(r["preload_reused"]),
+            "size": int(r["preload_input"]),
+            "exact": int(r["preload_exact"]) + int(r["plain_exact"]),
+            "elapsed": [float(r[k + "_launch_text_s"]) for k in ("plain", "preload")],
+            "wait": [int(r[k + "_text_ms"]) for k in ("plain", "preload")],
+        }
+    if set(typing) != {"32768", "49152", "65536"} or any(
+        set(x) != {"0", "10", "38"} for x in typing.values()
+    ):
+        raise ValueError("Incomplete file preload timings")
+    pools = {r["profile"]: r for r in read("capacity")}
+    rotations = {k: [] for k in (*typing, "rotated")}
+    different = read("rotated_commands")
+    if len(different) != 32:
+        raise ValueError("Missing second-layout commands")
+    different.extend(
+        {"profile": "laststep", **row} for row in read("final_rotated_commands")
+    )
+    for index, (filename, worker, after) in enumerate(
+        (
+            ("mixed_commands", "focus-mixed", "pool88"),
+            ("pool_commands", "pool90", "pool90"),
+            ("laststep_commands", "laststep", "laststep"),
+        )
+    ):
+        records = read(filename)
+        if len(records) != 48:
+            raise ValueError("Check the mixed command captures")
+        for size, settings in rotations.items():
+            if size == "rotated":
+                stats = pools[after]
+                group = [r for r in different if r["profile"] == after]
+            else:
+                stats = pools[worker]
+                group = [r for r in records if r["size"] == size]
+            if int(stats["thermal_slowdown_samples"]):
+                raise ValueError("Check GPU clock limits")
+            if len(group) != 16 or any(
+                int(r["turn"]) != i // 2 for i, r in enumerate(group)
+            ):
+                raise ValueError("Unexpected command order")
+            commands_here = []
+            for i, r in enumerate(group):
+                if index and settings[0]["entries"][i]["id"] != r["case"]:
+                    raise ValueError("The mixed trials do not match")
+                question = r["role"] == "query"
+                commands_here.append(
+                    {
+                        "id": r["case"],
+                        "slot": "AB"[int(r["slot"])],
+                        "task": r["query"].split("function ")[-1].split("?")[0],
+                        "question": question,
+                        "first": int(r["first_text_ms"]),
+                        "seconds": float(r["command_s"]),
+                        "reused": int(r["reused"]),
+                        "exact": int(r["exact"]),
+                        "reply": r["reply"] if question else "",
+                        "want": r["expected"] if question else "",
+                    }
+                )
+            settings.append(
+                {
+                    "entries": commands_here,
+                    "peak": int(stats["peak_mib"]),
+                    "tokens": int(stats["tokens"]),
+                }
+            )
+
+    def edits_and_undos(sheet, labels):
+        rows = read(sheet)
+        if len(rows) != 45:
+            raise ValueError("Expected 45 matched project questions")
+        by_size = {}
+        for size in typing:
+            full = [r for r in rows if r["size"] == size]
+            if [r["phase"] for r in full] != ["before", "edit", "restore"] * 5:
+                raise ValueError("Expected five changes and undos in each project")
+            if sum(int(r["active"]) for r in full[1::3]) != 3:
+                raise ValueError("Expected three planned and two other edits")
+
+            def answer(r, prefix):
+                length = (
+                    r["characters"] if "characters" in r else r[prefix + "_characters"]
+                )
+                return {
+                    "file": r["path"].rsplit("/", 1)[-1],
+                    "task": r["subject"],
+                    "planned": bool(int(r["active"])),
+                    "percent": 100 * int(r[prefix + "_first_change"]) / int(length),
+                    "first": int(r[prefix + "_first_text_ms"]),
+                    "hit": int(r[prefix + "_reused"]),
+                    "reply": r[prefix + "_reply"],
+                    "correct": bool(int(r[prefix + "_exact"])),
+                    "expected": r["expected"],
+                }
+
+            by_size[size] = [
+                {
+                    "correct": sum(int(r[prefix + "_exact"]) for r in full),
+                    "seconds": sum(float(r[prefix + "_command_s"]) for r in full),
+                    **{
+                        phase: [answer(r, prefix) for r in full[i::3]]
+                        for i, phase in enumerate(("before", "edits", "restore"))
+                    },
+                }
+                for prefix in labels
+            ]
+        return by_size
+
+    def lookup_records(sheet, modes, field, lengths):
+        records = {}
+        rows = read(sheet)
+        if len(rows) != sum(lengths):
+            raise ValueError(f"Incomplete question comparison in {sheet}")
+        for size, count in zip(("32768", "49152", "65536"), lengths, strict=True):
+            group = [r for r in rows if r["size"] == size]
+            if [int(r[field]) for r in group] != list(range(1, count + 1)):
+                raise ValueError(f"Unexpected question order in {sheet}")
+            records[size] = [
+                {
+                    "file": r["path"],
+                    "fn": r["subject"],
+                    "want": r["expected"],
+                    "fresh": r["subset"] == "new",
+                    "answers": [
+                        {
+                            "text": r[mode + "_reply"],
+                            "exact": bool(int(r[mode + "_exact"])),
+                            "tokens": int(r[mode + "_input"]),
+                            "first": int(r[mode + "_first_text_ms"]),
+                            "time": round(float(r[mode + "_command_s"]) * 1000),
+                            "limit": r[mode + "_finish"] == "length",
+                        }
+                        for mode in modes
+                    ],
+                }
+                for r in group
+            ]
+        return records
+
+    def alignments():
+        if not (tree / "midrange/alignment_tokens.csv").is_file():
+            return []
+        rows = read("alignment_tokens")
+        trials = []
+        for name in ("alignend", "alignsafe"):
+            times = [row for row in rows if row["profile"] == name]
+            if len(times) != 16:
+                raise ValueError("Expected 16 controlled returns per worker")
+            trials.append(times)
+        for name in ("alignkey", "alignwrite"):
+            if (tree / f"midrange/{name}_tokens.csv").is_file():
+                times = read(name + "_tokens")
+                if len(times) != 16 or any(x["profile"] != name for x in times):
+                    raise ValueError("Unexpected follow-up on prompt boundaries")
+                trials.append(times)
+        records = []
+        for i, group in enumerate(zip(*trials, strict=True), 5):
+            a = group[0]
+            if (
+                int(a["turn"]) != i
+                or int(a["previous"]) != i - 2
+                or any(
+                    a[k] != b[k]
+                    for b in group[1:]
+                    for k in ("turn", "previous", "log", "asked")
+                )
+            ):
+                raise ValueError("The alignment trials use different schedules")
+            records.append(
+                {
+                    "turn": i,
+                    "log": a["log"],
+                    "offset": int(a["asked"]) % 64,
+                    "matched": all(
+                        a[k] == b[k]
+                        for b in group[1:]
+                        for k in ("digest", "previous_digest")
+                    ),
+                    "runs": [
+                        {
+                            k: int(row[k])
+                            for k in (
+                                "before",
+                                "common",
+                                "target",
+                                "found",
+                                "reused",
+                                "remainder",
+                                "first_ms",
+                                "correct",
+                            )
+                        }
+                        for row in group
+                    ],
+                }
+            )
+        return records
+
+    def histories():
+        if not (tree / "midrange/growing_final_commands.csv").is_file():
+            return []
+        regular = read("growing_commands")
+        trials = [
+            [x for x in regular if x["profile"] == profile]
+            for profile in ("room88", "room90")
+        ]
+        trials.append(read("growing_final_commands"))
+        if (tree / "midrange/extended_commands.csv").is_file():
+            trials.append(read("extended_commands"))
+            if (tree / "midrange/latest_commands.csv").is_file():
+                trials.append(read("latest_commands"))
+                if (tree / "midrange/marker_commands.csv").is_file():
+                    trials.append(read("marker_commands"))
+                if (tree / "midrange/fixed_commands.csv").is_file():
+                    fixed = read("fixed_commands")
+                    trials.extend(
+                        [x for x in fixed if x["profile"] == profile]
+                        for profile in ("fixedbase", "fixedfile", "fixedturn")
+                    )
+        if any(len(t) != 34 for t in trials):
+            raise ValueError("Expected 17 turns per conversation on each worker")
+        audits = {}
+        if len(trials) >= 6:
+            audit = read("marker_tokens")
+            for name in ("turn90", "prior90"):
+                for row in (x for x in audit if x["profile"] == name):
+                    audits[int(row["turn"]), name] = row
+            if len(audits) != 64:
+                raise ValueError("Missing prompt boundary measurements")
+        totals = [0.0] * len(trials)
+        records = []
+        for i, group in enumerate(zip(*trials, strict=True)):
+            a = group[0]
+            if a["case"] != f"pair-1-0-{i}" or any(
+                any(row[k] != a[k] for k in ("case", "kind", "task", "log", "expected"))
+                for row in group
+            ):
+                raise ValueError("Two-chat schedules differ")
+            histories = [row["history"] for row in group]
+            if any(h != histories[1] for h in histories[6:]):
+                raise ValueError("The replay must match the reference conversation")
+            answers = [(row["reply"], row["finish"]) for row in group]
+            steps = []
+            for j, row in enumerate(group):
+                duration = float(row["client_s"])
+                totals[j] += duration
+                steps.append(
+                    {
+                        "input": int(row["input"]),
+                        "reused": int(row["reused"]),
+                        "output": int(row["output"]),
+                        "limited": row["finish"] == "length",
+                        "first": int(row["first_ms"]),
+                        "context": histories.index(histories[j]),
+                        "answer": answers.index(answers[j]),
+                        "seconds": duration,
+                        "total": totals[j],
+                        "correct": None
+                        if row["correct"] == ""
+                        else bool(int(row["correct"])),
+                    }
+                )
+            records.append(
+                {
+                    "log": a["log"],
+                    "kind": a["kind"],
+                    "task": int(a["task"]),
+                    "trials": steps,
+                    "replies": {
+                        str(j): text
+                        for j, (text, _) in enumerate(answers)
+                        if steps[j]["answer"] == j
+                    },
+                    "boundary": [
+                        {
+                            k: int(row[k] or 0)
+                            for k in ("previous", "common", "found", "last_safe")
+                        }
+                        for profile in ("turn90", "prior90")
+                        if (row := audits.get((i + 1, profile)))
+                    ],
+                }
+            )
+        return records
+
+    def switches():
+        path = tree / "midrange/return_summary.csv"
+        if not path.is_file():
+            return []
+        rows = read("return_tokens")
+        capacity = {r["profile"]: r for r in read("capacity")}
+        switches = []
+        for case in read("return_summary"):
+            if case["sample"] != "extra_switches":
+                continue
+            name = case["profile"]
+            stream = [r for r in rows if r["profile"] == name]
+            if [int(r["turn"]) for r in stream] != list(range(3, 41)):
+                raise ValueError(f"Missing chat turn in {name}")
+            last = stream[-6:]
+            if "".join(r["log"] for r in last) != "ABABAB":
+                raise ValueError(f"Unexpected order for {name}")
+            switches.append(
+                {
+                    "name": name,
+                    "peak": int(capacity[name]["peak_mib"]),
+                    "seconds": float(case["client_s"]),
+                    "correct": int(case["correct"]),
+                    "hits": [int(r["reused"]) for r in last],
+                    "waits": [int(r["first_ms"]) for r in last],
+                }
+            )
+        return switches
+
     data = {
+        "switches": switches(),
+        "histories": histories(),
+        "alignments": alignments(),
+        "indexes": lookup_records(
+            "declaration_pairs", ("none", "front", "end"), "turn", (24, 24, 24)
+        ),
+        "calls": lookup_records("body_pairs", ("none", "end"), "turn", (22, 24, 24)),
+        "questions": lookup_records(
+            "locate_pairs", ("original", "short", "excerpt"), "task", (22, 24, 24)
+        ),
+        "orders": edits_and_undos("arrange_pairs", ("original", "tail")),
+        "joined": edits_and_undos("joined_pairs", ("tail", "indexed")),
+        "rotations": rotations,
+        "typing": typing,
         "commands": commands,
         "drafts": drafts,
         "mixed": terminal_pair("two_files_long", 0),
@@ -354,6 +717,12 @@ def export(dest, linux=False):
             ["export_long.py", package / "focus8.zip", "--focus8"],
             ["export_long.py", package / "focus-edit.zip", "--focus-edit"],
             ["export_long.py", package / "focus-fast.zip", "--focus-fast"],
+            ["export_long.py", package / "focus-ready.zip", "--focus-ready"],
+            ["export_long.py", package / "pool90.zip", "--pool90"],
+            ["export_long.py", package / "laststep.zip", "--laststep"],
+            ["export_long.py", package / "prior90.zip", "--prior90"],
+            ["export_long.py", package / "return91.zip", "--return91"],
+            ["export_long.py", package / "turn91.zip", "--turn91"],
             ["export_long.py", package / "focus-name.zip", "--focus-name"],
             ["export_long.py", package / "focus-pair.zip", "--focus-pair"],
             ["export_long.py", package / "projects.zip", "--projects"],
@@ -399,6 +768,8 @@ def export(dest, linux=False):
                 check=True,
             )
             editor = f"prompt-editor.zip      Edit one function with 15 or {width} proposals and the original output head"
+        for name in ("pack_context.py", "ORDER.md"):
+            shutil.copyfile(tree / "midrange" / name, package / name)
         export_repro(tree, package / "copy-repro.zip")
         shutil.copyfile(tree / "midrange/explorer.html", package / "focus.html")
         shutil.copyfile(tree / "context/explorer.html", package / "window.html")

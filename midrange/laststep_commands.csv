@@ -1,0 +1,1139 @@
+case,size,turn,slot,role,task,group,query,expected,lookups,fallback,input,reused,first_token_ms,first_text_ms,client_s,output,finish,reply,exact,command_s,checks_s,boundary,active
+mix-32768-0-0-query,32768,0,0,query,0,mix-32768-0,"In context/bench.py, what is the name of the last positional parameter of the top-level Python function book? Return only its name without quotes.",folder,0,0,32943,0,13928,13928,13.951,2,stop,folder,1,14.00536,0.030735,32896,1
+mix-32768-0-1-edit,32768,0,1,edit,0,mix-32768-1,placement.select,"def select(points, end, limit):
+    """"""Minimize the sum of squared gaps, using page numbers as positions.
+
+    A uniformly located edit in a gap of length d replays d/2 pages on
+    average. Both 0 and the rounded file length are fixed endpoints. Pick
+    at most limit strictly interior states, breaking ties by earlier pages.
+    """"""
+    if limit < 0 or end <= 0 or any(not 0 < x < end for x in points):
+        raise ValueError(""Invalid checkpoint positions"")
+    points = sorted(set(points))
+    if len(points) <= limit:
+        return tuple(points)
+    # Minimum cost of reaching a candidate with a given number of states.
+    previous = {0: (0, ())}
+    for i in range(limit):
+        current = {}
+        for x in points[i:]:
+            current[x] = min(
+                (cost + (x - y) ** 2, path + (x,))
+                for y, (cost, path) in previous.items()
+                if y < x
+            )
+        previous = current
+    _, best = min((cost + (end - y) ** 2, path) for y, (cost, path) in previous.items())
+    return best",4,0,33242,0,13889,13889,13.923,10,stop,Invalid checkpoint positions for a bad page budget.,0,13.978546,0.033504,32896,2
+mix-32768-1-1-query,32768,1,1,query,0,mix-32768-1,"In context/bench.py, what is the name of the last positional parameter of the top-level Python function book? Return only its name without quotes.",folder,0,0,32943,32896,57,57,0.074,2,stop,parts,0,0.123691,10.344486,32896,2
+mix-32768-1-0-edit,32768,1,0,edit,0,mix-32768-0,placement.select,"def select(points, end, limit):
+    """"""Minimize the sum of squared gaps, using page numbers as positions.
+
+    A uniformly located edit in a gap of length d replays d/2 pages on
+    average. Both 0 and the rounded file length are fixed endpoints. Pick
+    at most limit strictly interior states, breaking ties by earlier pages.
+    """"""
+    if limit < 0 or end <= 0 or any(not 0 < x < end for x in points):
+        raise ValueError(""Invalid checkpoint positions"")
+    points = sorted(set(points))
+    if len(points) <= limit:
+        return tuple(points)
+    # Minimum cost of reaching a candidate with a given number of states.
+    previous = {0: (0, ())}
+    for i in range(limit):
+        current = {}
+        for x in points[i:]:
+            current[x] = min(
+                (cost + (x - y) ** 2, path + (x,))
+                for y, (cost, path) in previous.items()
+                if y < x
+            )
+        previous = current
+    _, best = min((cost + (end - y) ** 2, path) for y, (cost, path) in previous.items())
+    return best",4,0,33242,32896,230,230,0.271,10,stop,Invalid checkpoint positions for a bad page budget.,0,0.327699,0.028753,32896,2
+mix-32768-2-1-edit,32768,2,1,edit,1,mix-32768-1,switch_trial.schedule,"def schedule(*, rejected=False):
+    # A clean cache namespace separates the recorded trial from the
+    # discarded first attempt, even when reusing the running process.
+    prefix = ""cycle"" if rejected else ""checked""
+    for label, (trial, sizes, order, policies) in SCENARIOS.items():
+        for policy in policies:
+            for step, file in enumerate(order, 1):
+                index = ""ABC"".index(file)
+                visit = order[:step].count(file)
+                flag = (""willow"", ""amber"", ""harbour"")[visit - 1]
+                yield {
+                    ""case"": f""{label}-{policy}-{step}"",
+                    ""scenario"": label,
+                    ""step"": step,
+                    ""visit"": visit,
+                    ""kind"": flag,
+                    ""document"": file,
+                    ""trial"": trial + index,
+                    ""size"": sizes[index],
+                    ""policy"": policy,
+                    ""salt"": f""{prefix}-{label}-{policy}"",
+                }",24,0,33183,32896,187,187,0.599,227,stop,"```python
+def schedule(*, rejected=False):
+    # A clean cache namespace separates the recorded trial from the
+    # discarded first attempt, even when reusing the running process.
+    prefix = ""cycle"" if rejected else ""checked""
+    for label, (trial, sizes, order, policies) in SCENARIOS.items():
+        for policy in policies:
+            for step, file in enumerate(order, 1):
+                index = ""ABC"".index(file)
+                visit = order[:step].count(file)
+                flag = (""willow"", ""amber"", ""harbour"")[visit - 1]
+                yield {
+                    ""case"": f""{label}-{policy}-{step}"",
+                    ""scenario"": label,
+                    ""step"": step,
+                    ""visit"": visit,
+                    ""kind"": flag,
+                    ""document"": file,
+                    ""trial"": trial + index,
+                    ""size"": sizes[index],
+                    ""policy"": policy,
+                    ""salt"": f""{prefix}-{label}-{policy}"",
+                }
+```",1,0.64819,0.029734,32896,2
+mix-32768-2-0-query,32768,2,0,query,1,mix-32768-0,"In context/holdout.py, what is the name of the last positional parameter of the top-level Python function suffix? Return only its name without quotes.",extra,0,0,32944,32896,56,56,0.074,2,stop,suffix,0,0.12569,0.029541,32896,2
+mix-32768-3-0-edit,32768,3,0,edit,1,mix-32768-0,switch_trial.schedule,"def schedule(*, rejected=False):
+    # A clean cache namespace separates the recorded trial from the
+    # discarded first attempt, even when reusing the running process.
+    prefix = ""cycle"" if rejected else ""checked""
+    for label, (trial, sizes, order, policies) in SCENARIOS.items():
+        for policy in policies:
+            for step, file in enumerate(order, 1):
+                index = ""ABC"".index(file)
+                visit = order[:step].count(file)
+                flag = (""willow"", ""amber"", ""harbour"")[visit - 1]
+                yield {
+                    ""case"": f""{label}-{policy}-{step}"",
+                    ""scenario"": label,
+                    ""step"": step,
+                    ""visit"": visit,
+                    ""kind"": flag,
+                    ""document"": file,
+                    ""trial"": trial + index,
+                    ""size"": sizes[index],
+                    ""policy"": policy,
+                    ""salt"": f""{prefix}-{label}-{policy}"",
+                }",24,0,33183,32896,186,186,0.598,227,stop,"```python
+def schedule(*, rejected=False):
+    # A clean cache namespace separates the recorded trial from the
+    # discarded first attempt, even when reusing the running process.
+    prefix = ""cycle"" if rejected else ""checked""
+    for label, (trial, sizes, order, policies) in SCENARIOS.items():
+        for policy in policies:
+            for step, file in enumerate(order, 1):
+                index = ""ABC"".index(file)
+                visit = order[:step].count(file)
+                flag = (""willow"", ""amber"", ""harbour"")[visit - 1]
+                yield {
+                    ""case"": f""{label}-{policy}-{step}"",
+                    ""scenario"": label,
+                    ""step"": step,
+                    ""visit"": visit,
+                    ""kind"": flag,
+                    ""document"": file,
+                    ""trial"": trial + index,
+                    ""size"": sizes[index],
+                    ""policy"": policy,
+                    ""salt"": f""{prefix}-{label}-{policy}"",
+                }
+```",1,0.648747,0.028611,32896,2
+mix-32768-3-1-query,32768,3,1,query,1,mix-32768-1,"In context/holdout.py, what is the name of the last positional parameter of the top-level Python function suffix? Return only its name without quotes.",extra,0,0,32944,32896,55,55,0.072,2,stop,extra,1,0.122665,0.030522,32896,2
+mix-32768-4-0-query,32768,4,0,query,2,mix-32768-0,"In context/junction.py, what is the name of the last positional parameter of the top-level Python function choose? Return only its name without quotes.",hint,0,0,32943,32896,60,60,0.078,2,stop,hint,1,0.132821,0.032975,32896,2
+mix-32768-4-1-edit,32768,4,1,edit,2,mix-32768-1,source_proposals.eligible,"def eligible(req):
+    p = req.sampling_params
+    if p is None:
+        return False
+    flags = p.extra_args or {}
+    width = flags.get(""rake_steps"")
+    return (
+        flags.get(""rake_proposal"") == ""source""
+        and not flags.get(""rake_quick"")
+        and type(width) is int
+        and width in (6, 7)
+        and 24576 <= req.prompt_len <= 67584
+        and not req.mm_features
+        and p.temperature == 0
+        and p.n == 1
+        and p.top_p == 1
+        and p.top_k in (0, -1)
+        and p.min_p == 0
+        and p.presence_penalty == p.frequency_penalty == 0
+        and p.repetition_penalty == 1
+        and p.logprobs is p.prompt_logprobs is None
+        and p.structured_outputs is None
+        and not (p.watermarking or p.allowed_token_ids or p.bad_words or p.logit_bias)
+    )",28,0,33202,32896,195,195,0.681,243,stop,"```python
+def eligible(req):
+    p = req.sampling_params
+    if p is None:
+        return False
+    flags = p.extra_args or {}
+    width = flags.get(""rake_steps"")
+    return (
+        flags.get(""rake_proposal"") == ""source""
+        and not flags.get(""rake_quick"")
+        and type(width) is int
+        and width in (6, 7)
+        and 24576 <= req.prompt_len <= 67584
+        and not req.mm_features
+        and p.temperature == 0
+        and p.n == 1
+        and p.top_p == 1
+        and p.top_k in (0, -1)
+        and p.min_p == 0
+        and p.presence_penalty == p.frequency_penalty == 0
+        and p.repetition_penalty == 1
+        and p.logprobs is p.prompt_logprobs is None
+        and p.structured_outputs is None
+        and not (p.watermarking or p.allowed_token_ids or p.bad_words or p.logit_bias)
+    )
+```",1,0.739328,0.036351,32896,2
+mix-32768-5-1-query,32768,5,1,query,2,mix-32768-1,"In context/junction.py, what is the name of the last positional parameter of the top-level Python function choose? Return only its name without quotes.",hint,0,0,32943,32896,61,61,0.078,2,stop,hint,1,0.130361,0.036079,32896,2
+mix-32768-5-0-edit,32768,5,0,edit,2,mix-32768-0,source_proposals.eligible,"def eligible(req):
+    p = req.sampling_params
+    if p is None:
+        return False
+    flags = p.extra_args or {}
+    width = flags.get(""rake_steps"")
+    return (
+        flags.get(""rake_proposal"") == ""source""
+        and not flags.get(""rake_quick"")
+        and type(width) is int
+        and width in (6, 7)
+        and 24576 <= req.prompt_len <= 67584
+        and not req.mm_features
+        and p.temperature == 0
+        and p.n == 1
+        and p.top_p == 1
+        and p.top_k in (0, -1)
+        and p.min_p == 0
+        and p.presence_penalty == p.frequency_penalty == 0
+        and p.repetition_penalty == 1
+        and p.logprobs is p.prompt_logprobs is None
+        and p.structured_outputs is None
+        and not (p.watermarking or p.allowed_token_ids or p.bad_words or p.logit_bias)
+    )",28,0,33202,32896,193,193,0.679,243,stop,"```python
+def eligible(req):
+    p = req.sampling_params
+    if p is None:
+        return False
+    flags = p.extra_args or {}
+    width = flags.get(""rake_steps"")
+    return (
+        flags.get(""rake_proposal"") == ""source""
+        and not flags.get(""rake_quick"")
+        and type(width) is int
+        and width in (6, 7)
+        and 24576 <= req.prompt_len <= 67584
+        and not req.mm_features
+        and p.temperature == 0
+        and p.n == 1
+        and p.top_p == 1
+        and p.top_k in (0, -1)
+        and p.min_p == 0
+        and p.presence_penalty == p.frequency_penalty == 0
+        and p.repetition_penalty == 1
+        and p.logprobs is p.prompt_logprobs is None
+        and p.structured_outputs is None
+        and not (p.watermarking or p.allowed_token_ids or p.bad_words or p.logit_bias)
+    )
+```",1,0.732255,0.030468,32896,2
+mix-32768-6-1-edit,32768,6,1,edit,3,mix-32768-1,offset_trial.tasks,"def tasks(size, lines, padding):
+    n = target(size)
+    text, keys = source(f""R{TRIAL}-{n - 64}"", lines)
+    for revision, (offset, ticket) in enumerate(design(size)):
+        doc = version_trial.insert(text, ticket) + "" ok"" * (padding + offset)
+        for sequence, label in enumerate(
+            (""willow"", ""iris"", ""amber"") if revision else (""willow"",)
+        ):
+            key = ticket if label == ""iris"" else keys[label]
+            yield (
+                {
+                    ""case"": f""{size}-{revision}-{label}"",
+                    ""kind"": ""open""
+                    if not revision
+                    else ""change""
+                    if not sequence
+                    else ""follow"",
+                    ""label"": label,
+                    ""salt"": f""vary-end-{size}-{TRIAL}"",
+                    ""version"": revision,
+                    ""size"": size,
+                    ""lines"": lines,
+                    ""padding"": padding,
+                    ""offset"": offset,
+                },
+                doc,
+                question(label),
+                key,
+            )",25,0,33212,32896,199,199,0.629,253,stop,"```python
+def tasks(size, lines, padding):
+    n = target(size)
+    text, keys = source(f""R{TRIAL}-{n - 64}"", lines)
+    for revision, (offset, ticket) in enumerate(design(size)):
+        doc = version_trial.insert(text, ticket) + "" ok"" * (padding + offset)
+        for sequence, label in enumerate(
+            (""willow"", ""iris"", ""amber"") if revision else (""willow"",)
+        ):
+            key = ticket if label == ""iris"" else keys[label]
+            yield (
+                {
+                    ""case"": f""{size}-{revision}-{label}"",
+                    ""kind"": ""open""
+                    if not revision
+                    else ""change""
+                    if not sequence
+                    else ""follow"",
+                    ""label"": label,
+                    ""salt"": f""vary-end-{size}-{TRIAL}"",
+                    ""version"": revision,
+                    ""size"": size,
+                    ""lines"": lines,
+                    ""padding"": padding,
+                    ""offset"": offset,
+                },
+                doc,
+                question(label),
+                key,
+            )
+```",1,0.686739,0.02908,32896,2
+mix-32768-6-0-query,32768,6,0,query,3,mix-32768-0,"In rtx3060/qwen35/stride/analyse.py, what is the name of the last positional parameter of the top-level Python function group_pairs? Return only its name without quotes.",rows,0,0,32955,32896,69,69,0.086,2,stop,rows,1,0.140735,0.034628,32896,2
+mix-32768-7-0-edit,32768,7,0,edit,3,mix-32768-0,offset_trial.tasks,"def tasks(size, lines, padding):
+    n = target(size)
+    text, keys = source(f""R{TRIAL}-{n - 64}"", lines)
+    for revision, (offset, ticket) in enumerate(design(size)):
+        doc = version_trial.insert(text, ticket) + "" ok"" * (padding + offset)
+        for sequence, label in enumerate(
+            (""willow"", ""iris"", ""amber"") if revision else (""willow"",)
+        ):
+            key = ticket if label == ""iris"" else keys[label]
+            yield (
+                {
+                    ""case"": f""{size}-{revision}-{label}"",
+                    ""kind"": ""open""
+                    if not revision
+                    else ""change""
+                    if not sequence
+                    else ""follow"",
+                    ""label"": label,
+                    ""salt"": f""vary-end-{size}-{TRIAL}"",
+                    ""version"": revision,
+                    ""size"": size,
+                    ""lines"": lines,
+                    ""padding"": padding,
+                    ""offset"": offset,
+                },
+                doc,
+                question(label),
+                key,
+            )",25,0,33212,32896,196,196,0.627,253,stop,"```python
+def tasks(size, lines, padding):
+    n = target(size)
+    text, keys = source(f""R{TRIAL}-{n - 64}"", lines)
+    for revision, (offset, ticket) in enumerate(design(size)):
+        doc = version_trial.insert(text, ticket) + "" ok"" * (padding + offset)
+        for sequence, label in enumerate(
+            (""willow"", ""iris"", ""amber"") if revision else (""willow"",)
+        ):
+            key = ticket if label == ""iris"" else keys[label]
+            yield (
+                {
+                    ""case"": f""{size}-{revision}-{label}"",
+                    ""kind"": ""open""
+                    if not revision
+                    else ""change""
+                    if not sequence
+                    else ""follow"",
+                    ""label"": label,
+                    ""salt"": f""vary-end-{size}-{TRIAL}"",
+                    ""version"": revision,
+                    ""size"": size,
+                    ""lines"": lines,
+                    ""padding"": padding,
+                    ""offset"": offset,
+                },
+                doc,
+                question(label),
+                key,
+            )
+```",1,0.6921,0.028978,32896,2
+mix-32768-7-1-query,32768,7,1,query,3,mix-32768-1,"In rtx3060/qwen35/stride/analyse.py, what is the name of the last positional parameter of the top-level Python function group_pairs? Return only its name without quotes.",rows,0,0,32955,32896,67,67,0.086,2,stop,rows,1,0.144957,0.031551,32896,2
+mix-49152-0-0-edit,49152,0,0,edit,4,mix-49152-0,shift_stats.summary,"def summary(block, rows, total, policies=POLICIES):
+    for key in policies:
+        chosen = [x for x in rows if x[""policy""] == key]
+        out = {
+            ""block"": block,
+            ""policy"": key,
+            ""requests"": len(chosen),
+            ""correct"": sum(r[""correct""] for r in chosen),
+        }
+        for visit, category in enumerate((""open"", ""edit"", ""follow""), 1):
+            subset = [r for r in chosen if r[""visit""] == visit]
+            out.update(
+                {
+                    category + ""_hits"": sum(x[""reused""] > 0 for x in subset),
+                    category + ""_tokens"": sum(x[""reused""] for x in subset),
+                    category + ""_s"": round(total(subset), 6),
+                }
+            )
+        out[""return_s""] = round(total([r for r in chosen if r[""visit""] > 1]), 6)
+        out[""all_s""] = round(total(chosen), 6)
+        yield out",28,0,48965,0,22624,22624,23.169,245,stop,"```python
+def summary(block, rows, total, policies=POLICIES):
+    for key in policies:
+        chosen = [x for x in rows if x[""policy""] == key]
+        out = {
+            ""block"": block,
+            ""policy"": key,
+            ""requests"": len(chosen),
+            ""correct"": sum(r[""correct""] for r in chosen),
+        }
+        for visit, category in enumerate((""open"", ""edit"", ""follow""), 1):
+            subset = [r for r in chosen if r[""visit""] == visit]
+            out.update(
+                {
+                    category + ""_hits"": sum(x[""reused""] > 0 for x in subset),
+                    category + ""_tokens"": sum(x[""reused""] for x in subset),
+                    category + ""_s"": round(total(subset), 6),
+                }
+            )
+        out[""return_s""] = round(total([r for r in chosen if r[""visit""] > 1]), 6)
+        out[""all_s""] = round(total(chosen), 6)
+        yield out
+```",1,23.221516,0.03061,48640,2
+mix-49152-0-1-query,49152,0,1,query,4,mix-49152-1,"In rtx3060/qwen35/stride/audit.py, what is the name of the last positional parameter of the top-level Python function planned? Return only its name without quotes.",limit,0,0,48719,0,22363,22363,22.387,2,stop,limit,1,22.44728,11.379374,48640,2
+mix-49152-1-1-edit,49152,1,1,edit,4,mix-49152-1,shift_stats.summary,"def summary(block, rows, total, policies=POLICIES):
+    for key in policies:
+        chosen = [x for x in rows if x[""policy""] == key]
+        out = {
+            ""block"": block,
+            ""policy"": key,
+            ""requests"": len(chosen),
+            ""correct"": sum(r[""correct""] for r in chosen),
+        }
+        for visit, category in enumerate((""open"", ""edit"", ""follow""), 1):
+            subset = [r for r in chosen if r[""visit""] == visit]
+            out.update(
+                {
+                    category + ""_hits"": sum(x[""reused""] > 0 for x in subset),
+                    category + ""_tokens"": sum(x[""reused""] for x in subset),
+                    category + ""_s"": round(total(subset), 6),
+                }
+            )
+        out[""return_s""] = round(total([r for r in chosen if r[""visit""] > 1]), 6)
+        out[""all_s""] = round(total(chosen), 6)
+        yield out",28,0,48965,48640,272,272,0.816,245,stop,"```python
+def summary(block, rows, total, policies=POLICIES):
+    for key in policies:
+        chosen = [x for x in rows if x[""policy""] == key]
+        out = {
+            ""block"": block,
+            ""policy"": key,
+            ""requests"": len(chosen),
+            ""correct"": sum(r[""correct""] for r in chosen),
+        }
+        for visit, category in enumerate((""open"", ""edit"", ""follow""), 1):
+            subset = [r for r in chosen if r[""visit""] == visit]
+            out.update(
+                {
+                    category + ""_hits"": sum(x[""reused""] > 0 for x in subset),
+                    category + ""_tokens"": sum(x[""reused""] for x in subset),
+                    category + ""_s"": round(total(subset), 6),
+                }
+            )
+        out[""return_s""] = round(total([r for r in chosen if r[""visit""] > 1]), 6)
+        out[""all_s""] = round(total(chosen), 6)
+        yield out
+```",1,0.876262,11.376326,48640,2
+mix-49152-1-0-query,49152,1,0,query,4,mix-49152-0,"In rtx3060/qwen35/stride/audit.py, what is the name of the last positional parameter of the top-level Python function planned? Return only its name without quotes.",limit,0,0,48719,48640,97,97,0.119,2,stop,limit,1,0.17308,0.03263,48640,2
+mix-49152-2-1-query,49152,2,1,query,5,mix-49152-1,"In rtx3060/qwen35/stride/bench.py, what is the name of the last positional parameter of the top-level Python function parse_widths? Return only its name without quotes.",text,0,0,48721,48640,106,106,0.13,2,stop,text,1,0.181485,0.031569,48640,2
+mix-49152-2-0-edit,49152,2,0,edit,5,mix-49152-0,board.integrate,"def integrate(points, start, end, lag=0.25):
+    """"""Linear interpolation with constant extension at the recording edges.
+
+    Shift the integration window forward by half the preceding second to
+    place each rolling average at its midpoint. Return joules and the
+    duration outside the sample range. Times are in seconds.
+    """"""
+    if end <= start:
+        raise ValueError(""Reversed interval"")
+    start += lag
+    end += lag
+    before = max(0, points[0][0] - start)
+    after = max(0, end - points[-1][0])
+    if before + after >= end - start:
+        raise ValueError(""No board samples covering the interval"")
+    energy = before * points[0][1] + after * points[-1][1]
+    for (a, x), (b, y) in pairwise(points):
+        lo = max(a, start)
+        hi = min(b, end)
+        if hi > lo:
+            power = x + (y - x) * ((lo - a) + (hi - lo) / 2) / (b - a)
+            energy += power * (hi - lo)
+    return energy, before + after",30,0,48995,48640,290,290,0.873,275,stop,"```python
+def integrate(points, start, end, lag=0.25):
+    """"""Linear interpolation with constant extension at the recording edges.
+
+    Shift the integration window forward by half the preceding second to
+    place each rolling average at its midpoint. Return joules and the
+    duration outside the sample range. Times are in seconds.
+    """"""
+    if end <= start:
+        raise ValueError(""Reversed interval"")
+    start += lag
+    end += lag
+    before = max(0, points[0][0] - start)
+    after = max(0, end - points[-1][0])
+    if before + after >= end - start:
+        raise ValueError(""No board samples covering the interval"")
+    energy = before * points[0][1] + after * points[-1][1]
+    for (a, x), (b, y) in pairwise(points):
+        lo = max(a, start)
+        hi = min(b, end)
+        if hi > lo:
+            power = x + (y - x) * ((lo - a) + (hi - lo) / 2) / (b - a)
+            energy += power * (hi - lo)
+    return energy, before + after
+```",1,0.928298,11.07141,48640,2
+mix-49152-3-0-query,49152,3,0,query,5,mix-49152-0,"In rtx3060/qwen35/stride/bench.py, what is the name of the last positional parameter of the top-level Python function parse_widths? Return only its name without quotes.",text,0,0,48721,48640,104,104,0.129,2,stop,text,1,0.182617,0.031772,48640,2
+mix-49152-3-1-edit,49152,3,1,edit,5,mix-49152-1,board.integrate,"def integrate(points, start, end, lag=0.25):
+    """"""Linear interpolation with constant extension at the recording edges.
+
+    Shift the integration window forward by half the preceding second to
+    place each rolling average at its midpoint. Return joules and the
+    duration outside the sample range. Times are in seconds.
+    """"""
+    if end <= start:
+        raise ValueError(""Reversed interval"")
+    start += lag
+    end += lag
+    before = max(0, points[0][0] - start)
+    after = max(0, end - points[-1][0])
+    if before + after >= end - start:
+        raise ValueError(""No board samples covering the interval"")
+    energy = before * points[0][1] + after * points[-1][1]
+    for (a, x), (b, y) in pairwise(points):
+        lo = max(a, start)
+        hi = min(b, end)
+        if hi > lo:
+            power = x + (y - x) * ((lo - a) + (hi - lo) / 2) / (b - a)
+            energy += power * (hi - lo)
+    return energy, before + after",30,0,48995,48640,272,272,0.857,275,stop,"```python
+def integrate(points, start, end, lag=0.25):
+    """"""Linear interpolation with constant extension at the recording edges.
+
+    Shift the integration window forward by half the preceding second to
+    place each rolling average at its midpoint. Return joules and the
+    duration outside the sample range. Times are in seconds.
+    """"""
+    if end <= start:
+        raise ValueError(""Reversed interval"")
+    start += lag
+    end += lag
+    before = max(0, points[0][0] - start)
+    after = max(0, end - points[-1][0])
+    if before + after >= end - start:
+        raise ValueError(""No board samples covering the interval"")
+    energy = before * points[0][1] + after * points[-1][1]
+    for (a, x), (b, y) in pairwise(points):
+        lo = max(a, start)
+        hi = min(b, end)
+        if hi > lo:
+            power = x + (y - x) * ((lo - a) + (hi - lo) / 2) / (b - a)
+            energy += power * (hi - lo)
+    return energy, before + after
+```",1,0.918754,0.029416,48640,2
+mix-49152-4-0-edit,49152,4,0,edit,6,mix-49152-0,elapsed.measure,"def measure(name, suite, policy, rows, checks, total, require):
+    for i, (row, gap) in enumerate(zip(rows, checks, strict=True)):
+        require(
+            gap.case == row[""case""]
+            and gap.start + gap.seconds <= row[""start""] + 0.00001
+            and (not i or rows[i - 1][""end""] <= gap.start)
+            and abs((row[""end""] - row[""start""]) * 1000 - row[""e2e_ms""]) <= 0.0001,
+            (name, suite, i),
+        )
+    # The hint for the first request was timed immediately before the
+    # gate. Later hint calls are already in the measured interval.
+    wall = rows[-1][""end""] - checks[0].start + rows[0].get(""hint_ms"", 0) / 1000
+    active = total(rows)
+    paused = sum(r.seconds for r in checks if r.waits)
+    checking = sum(r.seconds for r in checks if not r.waits)
+    other = wall - active - paused - checking
+    require(other >= -0.0001, (name, suite, wall, other))
+    return {
+        ""launch"": name,
+        ""suite"": suite,
+        ""policy"": policy,
+        ""requests"": len(rows),
+        ""requests_s"": round(active, 4),
+        ""pauses"": sum(r.waits > 0 for r in checks),
+        ""cooling_s"": round(paused, 3),
+        ""other_checks_s"": round(checking, 4),
+        ""remaining_s"": round(other, 4),
+        ""elapsed_s"": round(wall, 4),
+    }",36,0,49119,48640,339,339,1.053,401,stop,"```python
+def measure(name, suite, policy, rows, checks, total, require):
+    for i, (row, gap) in enumerate(zip(rows, checks, strict=True)):
+        require(
+            gap.case == row[""case""]
+            and gap.start + gap.seconds <= row[""start""] + 0.00001
+            and (not i or rows[i - 1][""end""] <= gap.start)
+            and abs((row[""end""] - row[""start""]) * 1000 - row[""e2e_ms""]) <= 0.0001,
+            (name, suite, i),
+        )
+    # The hint for the first request was timed immediately before the
+    # gate. Later hint calls are already in the measured interval.
+    wall = rows[-1][""end""] - checks[0].start + rows[0].get(""hint_ms"", 0) / 1000
+    active = total(rows)
+    paused = sum(r.seconds for r in checks if r.waits)
+    checking = sum(r.seconds for r in checks if not r.waits)
+    other = wall - active - paused - checking
+    require(other >= -0.0001, (name, suite, wall, other))
+    return {
+        ""launch"": name,
+        ""suite"": suite,
+        ""policy"": policy,
+        ""requests"": len(rows),
+        ""requests_s"": round(active, 4),
+        ""pauses"": sum(r.waits > 0 for r in checks),
+        ""cooling_s"": round(paused, 4),
+        ""other_checks_s"": round(checking, 4),
+        ""remaining_s"": round(other, 4),
+        ""elapsed_s"": round(wall, 4),
+    }
+```",0,1.108716,0.030586,48640,2
+mix-49152-4-1-query,49152,4,1,query,6,mix-49152-1,"In rtx3060/qwen35/stride/position_report.py, what is the name of the last positional parameter of the top-level Python function comparison? Return only its name without quotes.",arm,0,0,48720,48640,107,107,0.147,3,stop,input_tokens,0,0.197295,0.030614,48640,2
+mix-49152-5-1-edit,49152,5,1,edit,6,mix-49152-1,elapsed.measure,"def measure(name, suite, policy, rows, checks, total, require):
+    for i, (row, gap) in enumerate(zip(rows, checks, strict=True)):
+        require(
+            gap.case == row[""case""]
+            and gap.start + gap.seconds <= row[""start""] + 0.00001
+            and (not i or rows[i - 1][""end""] <= gap.start)
+            and abs((row[""end""] - row[""start""]) * 1000 - row[""e2e_ms""]) <= 0.0001,
+            (name, suite, i),
+        )
+    # The hint for the first request was timed immediately before the
+    # gate. Later hint calls are already in the measured interval.
+    wall = rows[-1][""end""] - checks[0].start + rows[0].get(""hint_ms"", 0) / 1000
+    active = total(rows)
+    paused = sum(r.seconds for r in checks if r.waits)
+    checking = sum(r.seconds for r in checks if not r.waits)
+    other = wall - active - paused - checking
+    require(other >= -0.0001, (name, suite, wall, other))
+    return {
+        ""launch"": name,
+        ""suite"": suite,
+        ""policy"": policy,
+        ""requests"": len(rows),
+        ""requests_s"": round(active, 4),
+        ""pauses"": sum(r.waits > 0 for r in checks),
+        ""cooling_s"": round(paused, 3),
+        ""other_checks_s"": round(checking, 4),
+        ""remaining_s"": round(other, 4),
+        ""elapsed_s"": round(wall, 4),
+    }",36,0,49119,48640,338,338,1.053,401,stop,"```python
+def measure(name, suite, policy, rows, checks, total, require):
+    for i, (row, gap) in enumerate(zip(rows, checks, strict=True)):
+        require(
+            gap.case == row[""case""]
+            and gap.start + gap.seconds <= row[""start""] + 0.00001
+            and (not i or rows[i - 1][""end""] <= gap.start)
+            and abs((row[""end""] - row[""start""]) * 1000 - row[""e2e_ms""]) <= 0.0001,
+            (name, suite, i),
+        )
+    # The hint for the first request was timed immediately before the
+    # gate. Later hint calls are already in the measured interval.
+    wall = rows[-1][""end""] - checks[0].start + rows[0].get(""hint_ms"", 0) / 1000
+    active = total(rows)
+    paused = sum(r.seconds for r in checks if r.waits)
+    checking = sum(r.seconds for r in checks if not r.waits)
+    other = wall - active - paused - checking
+    require(other >= -0.0001, (name, suite, wall, other))
+    return {
+        ""launch"": name,
+        ""suite"": suite,
+        ""policy"": policy,
+        ""requests"": len(rows),
+        ""requests_s"": round(active, 4),
+        ""pauses"": sum(r.waits > 0 for r in checks),
+        ""cooling_s"": round(paused, 4),
+        ""other_checks_s"": round(checking, 4),
+        ""remaining_s"": round(other, 4),
+        ""elapsed_s"": round(wall, 4),
+    }
+```",0,1.112843,0.029896,48640,2
+mix-49152-5-0-query,49152,5,0,query,6,mix-49152-0,"In rtx3060/qwen35/stride/position_report.py, what is the name of the last positional parameter of the top-level Python function comparison? Return only its name without quotes.",arm,0,0,48720,48640,95,95,0.135,3,stop,input_tokens,0,0.188036,0.032969,48640,2
+mix-49152-6-1-query,49152,6,1,query,7,mix-49152-1,"In rtx3060/qwen35/warm/cold.py, what is the name of the last positional parameter of the top-level Python function snapshot? Return only its name without quotes.",phase,0,0,48719,48640,103,103,0.127,2,stop,phase,1,0.178227,0.032724,48640,2
+mix-49152-6-0-edit,49152,6,0,edit,7,mix-49152-0,paths.summary,"def summary(groups, root, require):
+    for i in range(2):
+        arm, stem = f""during{i}"", f""keep{i}""
+        if (arm, stem) in groups:
+            # Both arms use spread on completed files. In-flight moves are
+            # logged separately and verified in shift_stats.
+            entries = ({**row, ""policy"": ""spread""} for row in groups[arm, stem])
+            yield from parse(root / arm / (stem + "".check""), entries, arm, require)
+    for arm in (
+        ""history"",
+        ""resident"",
+        ""trio"",
+        ""anchors"",
+        ""spread0"",
+        ""spread1"",
+        ""spread2"",
+    ):
+        if (arm, ""rotation"") in groups:
+            rows = groups[arm, ""rotation""] + groups[arm, ""edits""]
+            yield from parse(root / arm / ""priority.check"", iter(rows), arm, require)
+        for suite in (""switches"", ""projects"", ""shift0"", ""shift1"", ""shift2""):
+            if (arm, suite) in groups:
+                yield from parse(
+                    root / arm / (suite + "".check""),
+                    iter(groups[arm, suite]),
+                    arm,
+                    require,
+                )",28,0,49013,48640,279,279,0.825,293,stop,"```python
+def summary(groups, root, require):
+    for i in range(2):
+        arm, stem = f""during{i}"", f""keep{i}""
+        if (arm, stem) in groups:
+            # Both arms use spread on completed files. In-flight moves are
+            # logged separately and verified in shift_stats.
+            entries = ({**row, ""policy"": ""spread""} for row in groups[arm, stem])
+            yield from parse(root / arm / (stem + "".check""), entries, arm, require)
+    for arm in (
+        ""history"",
+        ""resident"",
+        ""trio"",
+        ""anchors"",
+        ""spread0"",
+        ""spread1"",
+        ""spread2"",
+    ):
+        if (arm, ""rotation"") in groups:
+            rows = groups[arm, ""rotation""] + groups[arm, ""edits""]
+            yield from parse(root / arm / ""prior.check"", iter(rows), arm, require)
+        for suite in (""switches"", ""projects"", ""shift0"", ""shift1"", ""shift2""):
+            if (arm, suite) in groups:
+                yield from parse(
+                    root / arm / (suite + "".check""),
+                    iter(groups[arm, suite]),
+                    arm,
+                    require,
+                )
+```",0,0.877409,0.03394,48640,2
+mix-49152-7-0-query,49152,7,0,query,7,mix-49152-0,"In rtx3060/qwen35/warm/cold.py, what is the name of the last positional parameter of the top-level Python function snapshot? Return only its name without quotes.",phase,0,0,48719,48640,95,95,0.117,2,stop,phase,1,0.168798,0.030657,48640,2
+mix-49152-7-1-edit,49152,7,1,edit,7,mix-49152-1,paths.summary,"def summary(groups, root, require):
+    for i in range(2):
+        arm, stem = f""during{i}"", f""keep{i}""
+        if (arm, stem) in groups:
+            # Both arms use spread on completed files. In-flight moves are
+            # logged separately and verified in shift_stats.
+            entries = ({**row, ""policy"": ""spread""} for row in groups[arm, stem])
+            yield from parse(root / arm / (stem + "".check""), entries, arm, require)
+    for arm in (
+        ""history"",
+        ""resident"",
+        ""trio"",
+        ""anchors"",
+        ""spread0"",
+        ""spread1"",
+        ""spread2"",
+    ):
+        if (arm, ""rotation"") in groups:
+            rows = groups[arm, ""rotation""] + groups[arm, ""edits""]
+            yield from parse(root / arm / ""priority.check"", iter(rows), arm, require)
+        for suite in (""switches"", ""projects"", ""shift0"", ""shift1"", ""shift2""):
+            if (arm, suite) in groups:
+                yield from parse(
+                    root / arm / (suite + "".check""),
+                    iter(groups[arm, suite]),
+                    arm,
+                    require,
+                )",28,0,49013,48640,276,276,0.822,293,stop,"```python
+def summary(groups, root, require):
+    for i in range(2):
+        arm, stem = f""during{i}"", f""keep{i}""
+        if (arm, stem) in groups:
+            # Both arms use spread on completed files. In-flight moves are
+            # logged separately and verified in shift_stats.
+            entries = ({**row, ""policy"": ""spread""} for row in groups[arm, stem])
+            yield from parse(root / arm / (stem + "".check""), entries, arm, require)
+    for arm in (
+        ""history"",
+        ""resident"",
+        ""trio"",
+        ""anchors"",
+        ""spread0"",
+        ""spread1"",
+        ""spread2"",
+    ):
+        if (arm, ""rotation"") in groups:
+            rows = groups[arm, ""rotation""] + groups[arm, ""edits""]
+            yield from parse(root / arm / ""prior.check"", iter(rows), arm, require)
+        for suite in (""switches"", ""projects"", ""shift0"", ""shift1"", ""shift2""):
+            if (arm, suite) in groups:
+                yield from parse(
+                    root / arm / (suite + "".check""),
+                    iter(groups[arm, suite]),
+                    arm,
+                    require,
+                )
+```",0,0.876053,0.030303,48640,2
+mix-65536-0-0-query,65536,0,0,query,8,mix-65536-0,"In rtx3060/qwen35/warm/interactive.py, what is the name of the last positional parameter of the top-level Python function wait_read? Return only its name without quotes.",timeout,0,0,64689,0,32637,32637,32.667,2,stop,timeout,1,32.725866,0.029936,64576,2
+mix-65536-0-1-edit,65536,0,1,edit,8,mix-65536-1,span_trial.tasks,"def tasks(size, files, backoff=False):
+    plan = list(function_check.plan(size, files))
+    for slot in (0, 1):
+        yield ""load"", slot, slot, ""neural"", plan[0]
+    questions = list(source_trials.cases(size, files))
+
+    def ask(index, width, temp):
+        name, _, text, suffix, answer, _ = questions[index]
+        return name, messages(text + suffix), suffix, 766, 24, temp, answer, width
+
+    # Compile the prompt scan on a separate, short-output request.
+    for slot, mode in enumerate((""neural"", ""source"")):
+        yield (
+            ""warm"",
+            slot,
+            slot,
+            mode,
+            ask(3, 7 if backoff and mode == ""source"" else 6, 0),
+        )
+    for i, order, slot, mode in design(size):
+        task = plan[i + 1]
+        if backoff and mode == ""source"":
+            task = (*task[:-1], 7)
+        yield ""edit"", order, slot, mode, task
+    # Even an explicit marker must be ignored for sampled requests.
+    for slot, mode in enumerate((""source"", ""neural"")):
+        yield (
+            ""sample"",
+            slot,
+            slot,
+            mode,
+            ask(6, 7 if backoff and mode == ""source"" else 6, 0.7),
+        )",29,0,65036,0,32827,32827,33.462,336,stop,"def tasks(size, files, backoff=False):
+    plan = list(function_check.plan(size, files))
+    for slot in (0, 1):
+        yield ""load"", slot, slot, ""neural"", plan[0]
+    questions = list(source_trials.cases(size, files))
+
+    def ask(index, width, temp):
+        name, _, text, suffix, answer, _ = questions[index]
+        return name, messages(text + suffix), suffix, 766, 24, temp, answer, width
+
+    # Compile the prompt scan on a separate, short-output request.
+    for slot, mode in enumerate((""neural"", ""source"")):
+        yield (
+            ""warm"",
+            slot,
+            slot,
+            mode,
+            ask(3, 7 if backoff and mode == ""source"" else 6, 0),
+        )
+    for i, order, slot, mode in design(size):
+        task = plan[i + 1]
+        if backoff and mode == ""source"":
+            task = (*task[:-1], 7)
+        yield ""edit"", order, slot, mode, task
+    # Even an explicit marker must be ignored for sampled requests.
+    for slot, mode in enumerate((""source"", ""neural"")):
+        yield (
+            ""sample"",
+            slot,
+            slot,
+            mode,
+            ask(6, 7 if backoff and mode == ""source"" else 6, 0.7),
+        )",1,33.513642,12.403981,64576,2
+mix-65536-1-1-query,65536,1,1,query,8,mix-65536-1,"In rtx3060/qwen35/warm/interactive.py, what is the name of the last positional parameter of the top-level Python function wait_read? Return only its name without quotes.",timeout,0,0,64689,64576,151,151,0.18,2,stop,timeout,1,0.236488,13.416202,64576,2
+mix-65536-1-0-edit,65536,1,0,edit,8,mix-65536-0,span_trial.tasks,"def tasks(size, files, backoff=False):
+    plan = list(function_check.plan(size, files))
+    for slot in (0, 1):
+        yield ""load"", slot, slot, ""neural"", plan[0]
+    questions = list(source_trials.cases(size, files))
+
+    def ask(index, width, temp):
+        name, _, text, suffix, answer, _ = questions[index]
+        return name, messages(text + suffix), suffix, 766, 24, temp, answer, width
+
+    # Compile the prompt scan on a separate, short-output request.
+    for slot, mode in enumerate((""neural"", ""source"")):
+        yield (
+            ""warm"",
+            slot,
+            slot,
+            mode,
+            ask(3, 7 if backoff and mode == ""source"" else 6, 0),
+        )
+    for i, order, slot, mode in design(size):
+        task = plan[i + 1]
+        if backoff and mode == ""source"":
+            task = (*task[:-1], 7)
+        yield ""edit"", order, slot, mode, task
+    # Even an explicit marker must be ignored for sampled requests.
+    for slot, mode in enumerate((""source"", ""neural"")):
+        yield (
+            ""sample"",
+            slot,
+            slot,
+            mode,
+            ask(6, 7 if backoff and mode == ""source"" else 6, 0.7),
+        )",29,0,65036,64576,387,387,1.015,336,stop,"def tasks(size, files, backoff=False):
+    plan = list(function_check.plan(size, files))
+    for slot in (0, 1):
+        yield ""load"", slot, slot, ""neural"", plan[0]
+    questions = list(source_trials.cases(size, files))
+
+    def ask(index, width, temp):
+        name, _, text, suffix, answer, _ = questions[index]
+        return name, messages(text + suffix), suffix, 766, 24, temp, answer, width
+
+    # Compile the prompt scan on a separate, short-output request.
+    for slot, mode in enumerate((""neural"", ""source"")):
+        yield (
+            ""warm"",
+            slot,
+            slot,
+            mode,
+            ask(3, 7 if backoff and mode == ""source"" else 6, 0),
+        )
+    for i, order, slot, mode in design(size):
+        task = plan[i + 1]
+        if backoff and mode == ""source"":
+            task = (*task[:-1], 7)
+        yield ""edit"", order, slot, mode, task
+    # Even an explicit marker must be ignored for sampled requests.
+    for slot, mode in enumerate((""source"", ""neural"")):
+        yield (
+            ""sample"",
+            slot,
+            slot,
+            mode,
+            ask(6, 7 if backoff and mode == ""source"" else 6, 0.7),
+        )",1,1.064666,0.037896,64576,2
+mix-65536-2-1-edit,65536,2,1,edit,9,mix-65536-1,shift_trial.design,"def design(block, during=True):
+    if during:
+        seed = DURING_SEEDS[block]
+        rng = random.Random(seed)
+        return [
+            (n, seed + i, pos, str(rng.randrange(100000, 1000000)))
+            for i, (n, pos) in enumerate(
+                zip(SIZES, DURING_POSITIONS[block], strict=True)
+            )
+        ]
+    seed = SEEDS[block]
+    rng = random.Random(seed)
+    return [
+        (
+            n,
+            seed + i,
+            rng.randrange(*BANDS[(i + block) % 3]),
+            str(rng.randrange(100000, 1000000)),
+        )
+        for i, n in enumerate(SIZES)
+    ]",14,130,64880,64576,265,265,3.253,768,length,"```python
+import random
+
+DURING_SEEDS = {
+    ""small"": 100000,
+    ""medium"": 200000,
+    ""large"": 300000,
+}
+
+SIZES = [64, 128, 256, 512, 1024, 2048, 3072, 4096]
+
+DURING_POSITIONS = {
+    ""small"": [0, 1, 2, 3, 4, 5, 6, 7],
+    ""medium"": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+    ""large"": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 1",0,3.303016,0.035678,64576,2
+mix-65536-2-0-query,65536,2,0,query,9,mix-65536-0,"In rtx3060/qwen35/warm/messages.py, what is the name of the last positional parameter of the top-level Python function request? Return only its name without quotes.",limit,0,0,64687,64576,158,158,0.181,2,stop,timeout,0,0.233659,0.028613,64576,2
+mix-65536-3-0-edit,65536,3,0,edit,9,mix-65536-0,shift_trial.design,"def design(block, during=True):
+    if during:
+        seed = DURING_SEEDS[block]
+        rng = random.Random(seed)
+        return [
+            (n, seed + i, pos, str(rng.randrange(100000, 1000000)))
+            for i, (n, pos) in enumerate(
+                zip(SIZES, DURING_POSITIONS[block], strict=True)
+            )
+        ]
+    seed = SEEDS[block]
+    rng = random.Random(seed)
+    return [
+        (
+            n,
+            seed + i,
+            rng.randrange(*BANDS[(i + block) % 3]),
+            str(rng.randrange(100000, 1000000)),
+        )
+        for i, n in enumerate(SIZES)
+    ]",14,130,64880,64576,258,258,3.25,768,length,"```python
+import random
+
+DURING_SEEDS = {
+    ""small"": 100000,
+    ""medium"": 200000,
+    ""large"": 300000,
+}
+
+SIZES = [64, 128, 256, 512, 1024, 2048, 3072, 4096]
+
+DURING_POSITIONS = {
+    ""small"": [0, 1, 2, 3, 4, 5, 6, 7],
+    ""medium"": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+    ""large"": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 1",0,3.300443,0.029953,64576,2
+mix-65536-3-1-query,65536,3,1,query,9,mix-65536-1,"In rtx3060/qwen35/warm/messages.py, what is the name of the last positional parameter of the top-level Python function request? Return only its name without quotes.",limit,0,0,64687,64576,133,133,0.16,2,stop,timeout,0,0.214074,0.029781,64576,2
+mix-65536-4-0-query,65536,4,0,query,10,mix-65536-0,"In rtx3060/qwen35/warm/run.py, what is the name of the last positional parameter of the top-level Python function repeated? Return only its name without quotes.",n,0,0,64687,64640,78,78,0.101,2,stop,high,0,0.155294,0.030769,64576,2
+mix-65536-4-1-edit,65536,4,1,edit,10,mix-65536-1,text_blocks.blocks,"def blocks(text):
+    """"""End pieces after LF, with a printable non-space ASCII successor.
+
+    NFC cannot compose across LF. No added token touches a newline or
+    consumes whitespace. The split pattern can end a punctuation or
+    whitespace run with LF, but it cannot join LF to the next visible
+    ASCII character. Byte-level BPE acts inside each resulting part.
+    """"""
+    parts = []
+    start = 0
+    while start + LIMIT < len(text):
+        m = BREAK.search(text, start + PIECE - 1, start + LIMIT + 1)
+        if m is None:
+            return []
+        parts.append(text[start : m.end()])
+        start = m.end()
+    parts.append(text[start:])
+    return parts",3,0,64863,64576,259,259,0.286,2,stop,[],0,0.339295,0.030678,64576,2
+mix-65536-5-1-query,65536,5,1,query,10,mix-65536-1,"In rtx3060/qwen35/warm/run.py, what is the name of the last positional parameter of the top-level Python function repeated? Return only its name without quotes.",n,0,0,64687,64640,76,76,0.099,2,stop,high,0,0.151293,0.028824,64576,2
+mix-65536-5-0-edit,65536,5,0,edit,10,mix-65536-0,text_blocks.blocks,"def blocks(text):
+    """"""End pieces after LF, with a printable non-space ASCII successor.
+
+    NFC cannot compose across LF. No added token touches a newline or
+    consumes whitespace. The split pattern can end a punctuation or
+    whitespace run with LF, but it cannot join LF to the next visible
+    ASCII character. Byte-level BPE acts inside each resulting part.
+    """"""
+    parts = []
+    start = 0
+    while start + LIMIT < len(text):
+        m = BREAK.search(text, start + PIECE - 1, start + LIMIT + 1)
+        if m is None:
+            return []
+        parts.append(text[start : m.end()])
+        start = m.end()
+    parts.append(text[start:])
+    return parts",3,0,64863,64576,252,252,0.279,2,stop,[],0,0.328913,0.031269,64576,2
+mix-65536-6-1-edit,65536,6,1,edit,11,mix-65536-1,within.repeat_copy,"def repeat_copy(server, shared, out, size, doc, lines, original):
+    """"""Keep the ordered planner and single log fixed across proposal counts.""""""
+    for trial, slot, drafts in copy_order(size):
+        COUNTERS.pack_into(shared, 0, 1, 0, 0, 0, 0)
+        row = run_one(
+            server,
+            f""{size}-repeat-{trial}-{slot}"",
+            messages(doc + SUFFIX),
+            11438,
+            384,
+            0,
+            REFERENCE,
+            drafts,
+            kind=""copy"",
+            size=size,
+            trial=trial,
+            slot=slot,
+            salt=f""within-{size}"",
+            lines=lines,
+            base_sha256=original,
+        )
+        mode, views, runs, payload, active = COUNTERS.unpack_from(shared)
+        if mode != 1 or active != views:
+            raise RuntimeError(""Expected ordered copies throughout"")
+        row.update(views=views, runs=runs, payload=payload, ordered_views=active)
+        print(json.dumps(row, separators=("","", "":"")), file=out, flush=True)",14,83,64965,64576,332,332,2.333,294,stop,"I cannot execute code or modify files. However, I can provide the edited Python function based on your instructions:
+
+```python
+def repeat_copy(server, shared, out, size, doc, lines, original):
+    """"""Keep the ordered planner and single log fixed across proposal counts.""""""
+    for trial, slot, drafts in copy_order(size):
+        COUNTERS.pack_into(shared, 0, 1, 0, 0, 0, 0)
+        row = run_one(
+            server,
+            f""{size}-repeat-{trial}-{slot}"",
+            messages(doc + SUFFIX),
+            11438,
+            384,
+            0,
+            REFERENCE,
+            drafts,
+            kind=""copy"",
+            size=size,
+            trial=trial,
+            slot=slot,
+            salt=f""within-{size}"",
+            lines=lines,
+            base_sha256=original,
+        )
+        mode, views, runs, payload, active = COUNTERS.unpack_from(shared)
+        if mode != 1 or active != views:
+            raise RuntimeError(""Expected ordered copies throughout"")
+        row.update(views=views, runs=runs, payload=payload, ordered_views=active)
+        print(json.dumps(row, separators=("","", "":"")), file=out, flush=True)
+```",0,2.393413,0.029932,64576,2
+mix-65536-6-0-query,65536,6,0,query,11,mix-65536-0,"In rtx3060/qwen35/warm/track.py, what is the name of the last positional parameter of the top-level Python function take? Return only its name without quotes.",params,0,0,64688,64576,153,153,0.176,2,stop,params,1,0.230987,0.031711,64576,2
+mix-65536-7-0-edit,65536,7,0,edit,11,mix-65536-0,within.repeat_copy,"def repeat_copy(server, shared, out, size, doc, lines, original):
+    """"""Keep the ordered planner and single log fixed across proposal counts.""""""
+    for trial, slot, drafts in copy_order(size):
+        COUNTERS.pack_into(shared, 0, 1, 0, 0, 0, 0)
+        row = run_one(
+            server,
+            f""{size}-repeat-{trial}-{slot}"",
+            messages(doc + SUFFIX),
+            11438,
+            384,
+            0,
+            REFERENCE,
+            drafts,
+            kind=""copy"",
+            size=size,
+            trial=trial,
+            slot=slot,
+            salt=f""within-{size}"",
+            lines=lines,
+            base_sha256=original,
+        )
+        mode, views, runs, payload, active = COUNTERS.unpack_from(shared)
+        if mode != 1 or active != views:
+            raise RuntimeError(""Expected ordered copies throughout"")
+        row.update(views=views, runs=runs, payload=payload, ordered_views=active)
+        print(json.dumps(row, separators=("","", "":"")), file=out, flush=True)",14,83,64965,64576,338,338,2.341,294,stop,"I cannot execute code or modify files. However, I can provide the edited Python function based on your instructions:
+
+```python
+def repeat_copy(server, shared, out, size, doc, lines, original):
+    """"""Keep the ordered planner and single log fixed across proposal counts.""""""
+    for trial, slot, drafts in copy_order(size):
+        COUNTERS.pack_into(shared, 0, 1, 0, 0, 0, 0)
+        row = run_one(
+            server,
+            f""{size}-repeat-{trial}-{slot}"",
+            messages(doc + SUFFIX),
+            11438,
+            384,
+            0,
+            REFERENCE,
+            drafts,
+            kind=""copy"",
+            size=size,
+            trial=trial,
+            slot=slot,
+            salt=f""within-{size}"",
+            lines=lines,
+            base_sha256=original,
+        )
+        mode, views, runs, payload, active = COUNTERS.unpack_from(shared)
+        if mode != 1 or active != views:
+            raise RuntimeError(""Expected ordered copies throughout"")
+        row.update(views=views, runs=runs, payload=payload, ordered_views=active)
+        print(json.dumps(row, separators=("","", "":"")), file=out, flush=True)
+```",0,2.398749,0.044663,64576,2
+mix-65536-7-1-query,65536,7,1,query,11,mix-65536-1,"In rtx3060/qwen35/warm/track.py, what is the name of the last positional parameter of the top-level Python function take? Return only its name without quotes.",params,0,0,64688,64576,136,136,0.163,2,stop,params,1,0.213648,0.030615,64576,2

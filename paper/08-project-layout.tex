@@ -1,0 +1,278 @@
+% Local Inference Notes. Companion files are layout.tex and the replay archive.
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{mathptmx}
+\usepackage{microtype}
+\usepackage[a4paper,hmargin=29mm,top=26mm,bottom=26mm,headheight=14pt,headsep=15pt]{geometry}
+\usepackage{booktabs}
+\usepackage[font=small,labelfont=bf,labelsep=period]{caption}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Where should the files go in a long Python prompt?},
+ pdfauthor={ch55secake},pdfsubject={File order, declaration indexes and cached answers on a 12 GiB RTX 3060}}
+\pdfinfoomitdate=1
+\pdftrailerid{}
+\input{glyphtounicode}
+\pdfgentounicode=1
+\input{layout}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\itshape Local Inference Notes}
+\fancyhead[R]{\small\itshape Python project layout}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\newtheorem{prop}{Proposition}
+\setlength{\parindent}{1.35em}
+\linespread{1.045}
+\setlength{\emergencystretch}{1.25em}
+\renewcommand{\arraystretch}{1.18}
+\setlength{\textfloatsep}{14pt plus 2pt minus 2pt}
+\setlength{\intextsep}{12pt plus 2pt minus 2pt}
+\raggedbottom
+\title{\vspace{-1.1cm}\LARGE\bfseries Where should the files go in a long Python prompt?}
+\author{ch55secake}
+\date{\normalsize 1 January 2027}
+\begin{document}
+\maketitle
+\begin{abstract}
+An attached Python project presents two costs. Editing an early file can make a prefix cache unusable. A model can also fail to find a definition among tens of thousands of tokens. We measure these costs with one Qwen3.5-4B service on an RTX 3060. We keep every file in the input as we vary either file order or the position of a static index of declarations. A separate comparison asks how much agreement with a fresh read tells us about correctness against a Python parser.
+The nine changes in files we had moved to the end took 24.76 seconds, down from 138.14. Including six changes elsewhere, the initial reads and all unchanged and restored questions, 45 commands took 215.97 seconds, down from 341.48. Correct answers fell from 45 to 43. Both errors concerned the same unchanged default. In a separate experiment a list of declarations following the project improved parameter identification from 48 to 63 correct answers out of 72. It made little difference on questions about calls in the function body.
+\end{abstract}
+
+\section{One file, two different answers}
+One of our source files defines \texttt{book(name, folder)}. When we asked Qwen for the last positional parameter, a fresh read correctly returned \texttt{folder} after 13.92 seconds. A repeat on an already loaded prefix returned \texttt{parts} after 59 milliseconds. A second function, \texttt{suffix}, showed the opposite problem. The fresh read gave the name of the function. Some warm reads gave the correct argument, \texttt{extra}. These two cases from Note~6~\cite{changing} motivated the comparisons here. We return to them separately from the new questions.
+
+There are two reasons to think about the order of a project in a prompt. First, a change near the beginning can invalidate almost the entire cached computation. Second, a model can miss information even when all the source is in view. Liu et al.~\cite{middle} measured position effects on document questions and key retrieval. Coding tools also provide shorter representations of a project. Aider selects identifiers and displays signatures in its repository map~\cite{aider}. RepoCoder retrieves code during repeated rounds of completion~\cite{repocoder}. We test a simpler intervention. We keep every original file and repeat its top-level function declarations in one place. The same list serves every question about an archive.
+
+Our three questions have different units of analysis. We compare a fresh answer with two warm answers to the same question. We then compare the number of correct answers on a fixed list of functions across three layouts. Finally, we compare time spent on a session of changes with and without advance knowledge of which files will change. For that last comparison we leave out the declaration list.
+
+\paragraph{Apparatus.}
+We used one 12\,GiB RTX 3060 and the four-bit AWQ checkpoint of Qwen3.5-4B~\cite{checkpoint}. A local vLLM 0.36.0 server handled one request at a time. It kept weights and the BF16 attention cache on the device. The Sprint configuration uses approximate target scores with a second pass over the 64 leading candidates~\cite{scoring}. All proposals went through the normal verifier. We disabled thinking and used temperature zero, seed 731 and an output limit of 24 tokens for parameter questions. The memory fraction was 0.88 for the first comparison and 0.90 for the remaining experiments. These are comparisons within each experiment. We do not treat one setting as a control for the other across experiments.
+
+\paragraph{Source and clocks.}
+The three snapshots contain 29, 33 and 53 complete Python files from this collection. We label them 32K, 49K and 65K after the target lengths of the source study. Actual input length depends on the files, additions and question. The first-text clock starts inside the client and ends when visible output arrives. The command clock covers the Python process from launch through exit, including local input and the complete reply. We report server startup, file construction and the checks between requests separately. Cooling pauses never enter the reported command times. Background build jobs also used the host. The protocol records temporary limits on their CPU time.
+
+\paragraph{Checking each answer.}
+For a parameter question we supplied the full relative path and name of a top-level Python function. The requested answer was its final ordinary positional parameter. The reference comes from the parsed function definition. The scorer accepts extra whitespace around the reply, but no explanation, quotation marks or extra code. Success requires a normal stop. We measured the model on a lookup with a known answer. For an application that only needs this value, a parser can return it directly.
+
+\section{Comparing warm answers with fresh reads}
+We kept the twelve parameter questions and added 24 distinct functions. For each archive, we parsed all top-level function definitions with at least two ordinary positional arguments. After excluding previous questions and earlier selections, we took the first eight in digest order. We compared each answer with the last positional argument recorded by the parser. We also compared the full answer and finish reason with one fresh read of the same prompt. Agreement can include a shared error.
+
+We ran twelve fresh reads in separate namespaces per archive. We then opened four new namespaces, crossing two opening commands with two rules for reuse. The opening was an edit or a question with a one-token preload. Each subsequent question used a new terminal process with no history. We reversed the order of the two rules across openings and across successive archive sizes. All requests went to one loaded server with the memory fraction restored to 0.88.
+
+The usual rule let the scheduler select a prefix up to its normal limit. Under the second rule we also required the hit to end at or before the last complete prefill chunk in the shared text. Seven pages of 576 tokens fit in the 4,096-token budget. For a shared file ending at position $p$, this gives the upper bound $4032\lfloor p/4032\rfloor$. We recorded the actual hit. This test retains the full input and can change the work done on the final portion of the file.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{rlrrrrr}
+\toprule
+Archive & Policy & Queries & Correct & Agree & Reused & First (ms) \\
+\midrule
+\RecheckTimes
+\bottomrule
+\end{tabular}
+\caption{Answers to questions about Python parameters. Each fresh answer serves as a reference for two openings. The final columns give median prefix length in tokens and median time to first visible text. Four opening commands per size are excluded. The two observations per question within a warm row share a prompt.}
+\label{tab:recheck}
+\end{table}
+
+\paragraph{Reproducing an answer.}
+The fresh read was correct on 21 of 36 questions. With ordinary reuse, 67 of 72 replies matched that read. Four disagreements involved the two questions that motivated the test. Both openings lost the correct answer for \texttt{book} and gained it for \texttt{suffix}. Only one of 48 comparisons on the additional questions disagreed. On \texttt{source}, the model gave \texttt{root} on a fresh read and \texttt{run} on one warm read. The correct answer was \texttt{k}.
+
+\paragraph{Cost of agreement.}
+The chunk limit restored agreement on all five comparisons, giving 72 of 72. The median wait for first text rose from 89 to 273.5\,ms and the 72 terminal commands took 26.71 instead of 11.64 seconds. Each policy gave 42 correct answers, including 26 of 48 on the additional questions. At 65K the ordinary policy already matched every fresh answer. The same five errors occurred for both openings. Restricting reuse reproduced the errors as well as the correct answers. These results do not establish that the chunk limit can enforce deterministic output on other inputs.
+
+\section{Repeating the declarations}
+One way to help with a long file is to give the reader a short list of the relevant lines. How should we choose them without using the question? We copied all top-level function declarations from each Python file, including multi-line signatures and stopping at the colon before the function body. The index groups them by path, in file order. The code neither executes a module nor highlights a particular parameter. We compare the unmodified archive with the same index just after its introductory line and with the index after the last source file. The two indexed versions contain identical text in different positions. They can differ by a few tokens at the joins.
+
+\paragraph{Question selection.}
+We included the 36 questions in Table~\ref{tab:recheck} and identified every remaining eligible file and function pair across the three archives. This left another 36. We assigned twelve to each size, taking functions unavailable in larger snapshots first and breaking ties in digest order. Previous and new questions alternate. We selected this task because it produced errors in the previous experiment. The additional functions test transfer within this task and repository. They do not test a different type of programming question.
+
+\paragraph{Schedule.}
+All three layouts have separate cache namespaces per archive. A neutral request for the string \texttt{OK} opens each. The same 24 questions follow with no transcript. We rotate the layout order across the three archive sizes. This gives 225 commands on one server, including nine opening reads. We check the input and question digests, prefix length, first visible text, total command time and parsed reference on every request.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{rlrrrrrrr}
+\toprule
+& & & \multicolumn{2}{c}{Correct} & First & \multicolumn{3}{c}{Command time (s)} \\
+\cmidrule(lr){4-5}\cmidrule(lr){7-9}
+Archive & Index & Added & /24 & New /12 & (ms) & Open & Ask & Total \\
+\midrule
+\DeclarationRows
+\bottomrule
+\end{tabular}
+\caption{A fixed index before or after the full collection of files. Added is the median number of extra input tokens relative to the plain layout. First is the median wait for visible text over 24 questions. Total includes the opening command.}
+\label{tab:decl}
+\end{table}
+
+\paragraph{Who benefited?}
+With the index at the end, 63 of 72 answers were correct, compared with 48 using the plain source. Fifteen wrong answers became correct and none went the other way. On the 36 additional functions, the counts were 33 and 27. The front index produced 56 correct answers overall, with twelve gains and four losses. At 65K it cost one correct answer on balance. No response reached the output limit in this test.
+
+\paragraph{What did it cost?}
+The two versions with an index required the same number of added input tokens in each comparison. At 65K the extra 1,913 tokens increased the cost of the first command from 32.66 to 34.11 seconds with the index at the end. The median wait on a subsequent question was 84\,ms in both layouts. All 216 follow-up questions reused a prefix. Pooled over the three sizes, the end index increased the time for three opening commands by 2.35 seconds and for the 72 subsequent commands by 0.07 seconds. The time per correct response, including opening the archives, was 1.68 seconds for the original layout and 1.32 seconds with the index at the end. This ratio describes these batches. It is sensitive to the number of questions per file.
+
+\paragraph{Interpretation.}
+A caller with the path and function name can read the parameter directly with a parser. We use this lookup because we can check it exactly. The experiment shows that repeating the relevant declarations can improve retrieval with the same model. It does not isolate position from the added tokens or changes in computation at cache boundaries.
+
+\subsection{Does the index help locate code it does not repeat?}
+We chose a second question after seeing gains on parameter names at 32K and 49K. For the same functions, we asked for the name of the first function or method called inside the body. We used the position of the opening parenthesis in source order. For instance, both \texttt{f(g())} and \texttt{f().g()} give \texttt{f}. The parser ignores the signature, including calls that compute default arguments. Two of the 72 functions contain no calls. We retained every other function.
+
+The index gives the function header and path. It does not say which call comes first. We repeated the neutral opening and compared the original archive with an index at the end, using new namespaces on the same server. The indexed version ran first at 32K and 65K. The plain version ran first at 49K. This gave six openings and 140 questions. This is a second task on the same functions. It shares the source files and question subjects with the first experiment.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{lrrrrrrr}
+\toprule
+& & \multicolumn{2}{c}{Correct} & \multicolumn{2}{c}{Changes} & \multicolumn{2}{c}{Command time (s)} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+Archive & Questions & Plain & End & Gains & Losses & Plain & End \\
+\midrule
+\BodyRows
+\bottomrule
+\end{tabular}
+\caption{Identifying the first call in a function body. A gain changes a wrong answer to a correct one. A loss changes a correct answer to a wrong one. Times include each opening.}
+\label{tab:body}
+\end{table}
+
+\paragraph{A different task.}
+The 15 gains in the parameter experiment did not carry over. The plain layout gave three correct answers to 70 questions. The end index gave four, including the same three. Only 28 of the 70 replies were identical across layouts. The model reached the 24-token limit 19 times without the index and 20 with it. In several responses it used this space to restate the question. Even among answers that stopped naturally, only three of 51 and four of 50 were exactly right. The test measures the ability to supply a usable bare name under these instructions. An error can reflect a failure to find the function, interpret call order or follow the output format.
+
+\subsection{Can a shorter question help?}
+In the first 32K comparison the model often started a sentence and used its entire output allowance. We designed a follow-up with the same output limit. We opened the three plain archives once each in new namespaces. For every function we rotated among three requests. The initial request repeats the earlier wording. The brief version asks for the first call in the named function body in source order and specifies a bare name. The third version places the entire named definition before the brief question in the user message. Every request retains the complete original source. None includes previous answers.
+
+The question already specifies a path and function name. We used these to select the definition, including the entire body. We did not use the reference answer to select lines. Generating the 70 excerpts happens before timing the commands. Each question receives an excerpt at most once. An earlier version of the same question in another mode can leave some extra prefix tokens for reuse. We count hits as observed.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{llrrrrrrr}
+\toprule
+Archive & Request & Asked & Right & Limit & Output & Added & First & Time \\
+\midrule
+\LocateRows
+\bottomrule
+\end{tabular}
+\caption{First calls in the same 70 functions with different questions. Limit counts replies that reached 24 tokens. Output counts all generated tokens. Added is the median change in input tokens from the initial wording. First is median time to first text in milliseconds. Time sums the corresponding commands in seconds, excluding the shared openings.}
+\label{tab:locate}
+\end{table}
+
+\paragraph{A shorter answer can still be wrong.}
+All 70 replies to the initial wording reproduced the plain answers from Table~\ref{tab:body}. Shortening the question removed all 19 cases that hit the limit and reduced generated tokens from 582 to 164. The time for 70 commands fell by 4.54 seconds, or 27.6\%. Only three more answers were correct. The three shared opening commands took 68.82 seconds.
+
+\paragraph{Repeating the function.}
+Compared with the brief question alone, providing the definition fixed fourteen errors and introduced two. The result was still only 18 of 70 correct answers. The median wait for first text increased from 90.5 to 271\,ms. Although the two brief conditions generated almost the same number of tokens, the one with the added definition took 26.85 seconds, compared with 11.93 seconds without it. This cost excludes preparing the excerpts. These observations suggest checking the operation the user cares about directly before adopting an index or a prompt change on the strength of a single lookup test.
+
+\section{Can a fixed file order reduce the cost of changes?}
+In a separate terminal experiment we changed where three files appeared in the attachment. We designated the three files whose default arguments we had changed in the source trial in Note~6~\cite{changing}. We moved their files to the end, in descending order of initial byte length, before the first request. The order then stayed fixed. We also changed two other files that we had left in their original relative order. Both arrangements contained every source file and the same questions.
+
+Each of the five cases comprises a question about the original value, the same question after changing it and a third after restoring it. We used separate namespaces per length and order on a single 0.90 server. The middle length ran the moved order first. The smaller and larger lengths ran the original first.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{rlrrrrrr}
+\toprule
+Archive & Order & First & Planned & Other & Repeat & Total & Correct \\
+\midrule
+\OrderTimes
+\bottomrule
+\end{tabular}
+\caption{Terminal elapsed time in seconds and answers correct out of fifteen. The first read, three changes in designated files, two other changes and nine questions on the unchanged or restored file partition each row. The timer includes reading the attachment from disk and excludes creating it.}
+\label{tab:orders}
+\end{table}
+
+\paragraph{Planned and unplanned changes.}
+Across the three sizes, the nine planned changes took 138.14 seconds in the original order and 24.76 seconds after moving the files. The server reused a prefix on four of nine changes in the original order and on all nine in the new order. In both cases all nine answers were correct. The six other changes took 129.84 and 118.10 seconds. They took longer after reordering in the smallest and largest archives. Much of the difference in the middle archive came from one change in \texttt{interactive.py}, for which reuse rose from 2,304 to 36,288 tokens. The results are conditional on which checkpoints had survived earlier changes.
+
+Across all 45 commands in each order, elapsed command time fell by 36.8\%, including the three original reads. The checks between commands, including any wait for cooling or other work on the host, occupied a further 178.80 and 111.62 seconds respectively. The three sizes share several source files and the same five functions.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{llrrrrrr}
+\toprule
+& & \multicolumn{2}{c}{Position (\%)} & \multicolumn{2}{c}{Tokens reused} & \multicolumn{2}{c}{First (s)}\\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+File & Planned & Orig. & Moved & Orig. & Moved & Orig. & Moved \\
+\midrule
+\LocationRows
+\bottomrule
+\end{tabular}
+\caption{The five edits in the 53-file snapshot. Position counts characters before the first difference. Reuse counts tokens, which can stop earlier at an available checkpoint.}
+\label{tab:locations}
+\end{table}
+
+\paragraph{The cost of an error.}
+The change in \texttt{track.py} moved from the first 5\% of the 53-file attachment to the last 1\%. The first visible text arrived in 3.24 seconds instead of 32.54. Both answers gave the changed limit of 1762. The original limit was 1536. In the new order, both the question before the change and the question after restoring the file gave 359, each after reusing 64,640 tokens. The declaration contains \texttt{seed=359, limit=1536}. The returned value is the default of the preceding argument. These were the only two disagreements between the orders. This comparison cannot separate a change in what the model reads from a change in which intermediate states the server reuses.
+
+\paragraph{A simple rule for ordering the group.}
+Suppose file $i$ has length $l_i$ and probability $p_i$ of containing the next change. Measure work by how much text follows that change. For two adjacent files $i,j$, placing $i$ first adds $p_i l_j$ in expectation to the work within and after the pair. Reversing them adds $p_j l_i$. The contributions within the edited file and outside the pair are unchanged. Thus placing $i$ first is weakly preferable when $p_i/l_i \leq p_j/l_j$. For equally likely files this places the longest first. The argument assumes additive lengths and a single edit. Actual latency depends on tokenization, nonuniform attention costs and which checkpoints survive. We applied this rule only within the three designated files and used bytes for length.
+
+\subsection{Adding the index to a reordered project}
+We chose this follow-up after seeing the incorrect answers about \texttt{track.py}. We opened a new server with the same memory fraction. This time both orders placed the three designated files last. One condition appended the full declaration list, which we rebuilt after each change and undo. We asked the same 15 questions in each archive and condition, starting with the indexed version at 32K and 65K and the unindexed version at 49K. The repeated unindexed condition provides a check against the earlier server.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{rlrrrrr}
+\toprule
+Archive & Index & First & Planned & Other & Total & Correct \\
+\midrule
+\JoinedRows
+\bottomrule
+\end{tabular}
+\caption{Both conditions put the designated files last. Times in seconds include the commands that read the attachment. The total also includes unchanged and restored questions. Correct answers are out of fifteen per row.}
+\label{tab:joined}
+\end{table}
+Across the 45 commands in each condition, adding the index changed elapsed time from 219.55 to 220.48 seconds. The number of correct answers fell from 43 to 41. Both conditions gave the wrong original limit in the 65K archive, twice. With the index the model made the same two errors in the 49K archive. All nine answers immediately after changing a designated file were correct with either method.
+
+\paragraph{A cache miss changed places.}
+The two unindexed runs agreed on all 45 replies. Their timings for individual changes could still differ substantially. On the first server, the 65K change in \texttt{analyse.py} reused 58,176 tokens and took 4.37 seconds to first text. On the second server it reused none and took 32.59 seconds. For \texttt{interactive.py}, reuse went from zero to 52,416 tokens and first text from 32.56 to 7.97 seconds. The unindexed total for this size rose from 110.37 to 113.87 seconds. Each condition in Table~\ref{tab:joined} had six reads with no reuse across all sizes, including three openings. A difference on one file cannot establish a per-edit cost for the index.
+
+\section{The cost of preparing the file}
+The standalone program reads only the specified paths. It writes one UTF-8 attachment. We timed a fresh Python process on each run, including reading the source and writing the result. We rotated five methods over five repetitions at each size. Each method occupied every position in the order once. Files were already present on the host. The ordinary tool header omits the study's archive-size label. We check the generated bytes against the expected rendering for that header. These times are separate from the model commands and do not include transferring files between machines.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{rlrrrrrr}
+\toprule
+& & \multicolumn{5}{c}{Round} & \\
+\cmidrule(lr){3-7}
+Archive & Layout & 1 & 2 & 3 & 4 & 5 & Median \\
+\midrule
+\PreparationRows
+\bottomrule
+\end{tabular}
+\caption{Wall time in milliseconds to create one attachment on the serving host. We rotated the starting layout between rounds. Reordering the files requires no Python parsing. Building the index reads the syntax tree and tokenizes each Python file.}
+\label{tab:packing}
+\end{table}
+
+In the largest archive the two layouts without an index both produced 234,455 bytes. Their median preparation times differed by 1.01\,ms. The moved layout with the index produced 240,185 bytes and took a median of 118.53\,ms. An attachment prepared once incurs that cost once. Rebuilding it for each command could add more than a typical warm lookup. These five repetitions measure a host that had already read the source. A vLLM worker was idle on the host and one build job had a temporary CPU limit.
+
+\section{Limits and reproduction}
+The snapshots overlap and contain code from one project. Each method sees each question once in a given namespace, and both warm repetitions in the first comparison use the same underlying file. The counts describe paired changes on these particular inputs. Repeated prompts do not provide independent tests of generalization. Neither the latency of the first token nor a shared correct lookup establishes that a generated edit will pass tests.
+
+The disclosure of which files are likely to change is an input to the ordering experiment. We change one default at a time and then restore it, using the same number of digits for the replacement. Predicting the files incorrectly, changing several at once or moving them after an edit can produce different costs. The signature index deliberately repeats the part of the source that contains the answer to a parameter question. It supplies neither an execution trace nor an explanation of the code. Changing a declaration requires rebuilding that index.
+
+The accompanying \texttt{midrange} directory contains the archive layouts, command specifications, raw answers, receipt checks and timing tables. The programs \texttt{recheck\_trial.py}, \texttt{index\_trial.py}, \texttt{arrange\_trial.py}, \texttt{body\_trial.py}, \texttt{locate\_trial.py} and \texttt{pack\_trial.py} define the experiments. The repository replay reconstructs the prompts and parses the reference answers offline. See the protocol for the hardware checks, cache settings and startup records.
+
+\paragraph{Research assistance.}
+Codex assisted with implementation, experiments, analysis and writing.
+
+\begin{thebibliography}{9}
+\bibitem{changing}
+ch55secake. \emph{How much of a changed file must a model read again?} Local Inference Notes, no.~6.
+\bibitem{middle}
+Nelson F. Liu, Kevin Lin, John Hewitt, Ashwin Paranjape, Michele Bevilacqua, Fabio Petroni and Percy Liang.
+\href{https://aclanthology.org/2024.tacl-1.9/}{\emph{Lost in the Middle: How Language Models Use Long Contexts}}.
+Transactions of the Association for Computational Linguistics, 2024.
+\bibitem{aider}
+Aider developers. \href{https://aider.chat/docs/repomap.html}{\emph{Repository map}}. Aider documentation.
+\bibitem{repocoder}
+Fengji Zhang, Bei Chen, Yue Zhang, Jacky Keung, Jin Liu, Daoguang Zan, Yi Mao, Jian-Guang Lou and Weizhu Chen.
+\href{https://aclanthology.org/2023.emnlp-main.151/}{\emph{RepoCoder: Repository-Level Code Completion Through Iterative Retrieval and Generation}}. EMNLP, 2023.
+\bibitem{checkpoint}
+cyankiwi. \href{https://huggingface.co/cyankiwi/Qwen3.5-4B-AWQ-4bit}{\emph{Qwen3.5-4B-AWQ-4bit}}. Hugging Face model repository.
+\bibitem{scoring}
+ch55secake. \emph{Two costs of vocabulary scoring in speculative decoding}. Local Inference Notes, no.~4, 2026.
+\end{thebibliography}
+\end{document}

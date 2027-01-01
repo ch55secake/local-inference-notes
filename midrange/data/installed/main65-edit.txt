@@ -1,0 +1,29 @@
+Use 0.25 seconds as the default lag. 
+
+```python
+def integrate(points, start, end, lag=0.25):
+    """Linear interpolation with constant extension at the recording edges.
+
+    Shift the integration window forward by half the preceding second to
+    place each rolling average at its midpoint. Return joules and the
+    duration outside the sample range. Times are in seconds.
+    """
+    if end <= start:
+        raise ValueError("Reversed interval")
+    start += lag
+    end += lag
+    before = max(0, points[0][0] - start)
+    after = max(0, end - points[-1][0])
+    if before + after >= end - start:
+        raise ValueError("No board samples covering the interval")
+    energy = before * points[0][1] + after * points[-1][1]
+    for (a, x), (b, y) in pairwise(points):
+        lo = max(a, start)
+        hi = min(b, end)
+        if hi > lo:
+            power = x + (y - x) * ((lo - a) + (hi - lo) / 2) / (b - a)
+            energy += power * (hi - lo)
+    return energy, before + after
+```
+
+Exact match after removing an outer fence = True. Total 33.521 s.

@@ -17,24 +17,33 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import temperatures
 
 
+def worker_count(proc=Path("/proc")):
+    """Count Linux process names without spawning a process during model load."""
+    count = 0
+    for entry in proc.iterdir():
+        if not entry.name.isdecimal():
+            continue
+        try:
+            label = (entry / "comm").read_bytes().removesuffix(b"\n")
+        except (FileNotFoundError, ProcessLookupError):
+            # A process can exit after the directory listing.
+            continue
+        count += label == b"Runner.Worker"
+    return count
+
+
 def sample(writer, stream):
     reading = temperatures.read()
     stamp = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime())
     print(stamp, *reading, sep=",", flush=True)
     if reading.reason() or reading.gpu >= 80:
         raise RuntimeError(reading.reason() or "GPU test limit")
-    jobs = subprocess.run(
-        ["pgrep", "-x", "Runner.Worker"], capture_output=True, timeout=2, check=False
-    )
-    if jobs.returncode not in (0, 1):
-        raise RuntimeError("Could not count the build workers")
+    jobs = worker_count()
     with Path("/proc/meminfo").open() as info:
         available = next(
             int(x.split()[1]) for x in info if x.startswith("MemAvailable:")
         )
-    writer.writerow(
-        [stamp, len(jobs.stdout.splitlines()), available, os.getloadavg()[0]]
-    )
+    writer.writerow([stamp, jobs, available, os.getloadavg()[0]])
     stream.flush()
 
 

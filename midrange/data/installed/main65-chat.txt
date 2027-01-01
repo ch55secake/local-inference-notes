@@ -1,0 +1,19 @@
+Chat remembers this session. Type :reset to clear turns and keep the document. Ctrl-D to exit. Type :reload to reread the file. A change clears earlier turns.
+120
+64,682 input tokens, 0 reused. Context used 64,686 of 131,072 tokens.
+Client setup took 5 ms, included in the times below.
+32758 ms to first reported token.
+32758 ms to first text, 114.6 tokens/s while streaming, 4 tokens in 32.785 s (0.1 tokens/s including initial delay), finish stop
+Text gaps in ms, median 26.2, p95 26.2, longest 26.2, 0 over 100 ms
+120
+64,706 input tokens, 64,640 reused. Context used 64,710 of 131,072 tokens.
+Client setup took 0 ms, included in the times below.
+122 ms to first reported token.
+122 ms to first text, 138.6 tokens/s while streaming, 4 tokens in 0.145 s (27.6 tokens/s including initial delay), finish stop
+Text gaps in ms, median 21.7, p95 21.7, longest 21.7, 0 over 100 ms
+120
+64,738 input tokens, 64,640 reused. Context used 64,742 of 131,072 tokens.
+Client setup took 1 ms, included in the times below.
+134 ms to first reported token.
+134 ms to first text, 112.1 tokens/s while streaming, 4 tokens in 0.162 s (24.7 tokens/s including initial delay), finish stop
+Text gaps in ms, median 26.8, p95 26.8, longest 26.8, 0 over 100 ms

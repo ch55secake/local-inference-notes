@@ -1,0 +1,1 @@
+Temperature check failed. 2027-01-01T02:43:52 CPU at 86.75°C reached the 84°C test cutoff

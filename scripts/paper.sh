@@ -37,3 +37,5 @@ typeset_note 04-scoring-costs projections
 typeset_note 05-long-context windows
 typeset_note 06-changing-files revisions
 typeset_note 07-python-completions starts
+typeset_note 08-project-layout layout
+typeset_note 09-chat-checkpoints turns

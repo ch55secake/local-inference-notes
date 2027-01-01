@@ -1,0 +1,1606 @@
+profile,case,log,task,kind,input,reused,output,first_ms,client_s,turn_s,checks_s,finish,paths,target,found,moved,history,reply,expected,correct
+room88,pair-1-0-0,A,0,open,65356,0,7,33178,33.241,33.244639,0.032245,stop,1,65280,65280,117,4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945,131162,131162,1
+room88,pair-1-0-1,B,0,open,65336,0,7,33024,33.091,33.090838,0.032562,stop,2,65280,65280,234,4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945,258504,258504,1
+room88,pair-1-0-2,A,1,write,65394,65344,85,98,0.751,0.751111,8.26727,stop,2,0,0,234,f859afe99ac3cb9d5dd88c525053d317d84045119495c820d3a93b38fea0cd11,"This log details deployment jobs for multiple release labels (e.g., willow, spruce), each associated with a unique six-digit ticket number. Each entry records a job ID, completion time in milliseconds, the specific worker type (e.g., build, router), its geographic location, and the HTTP status code returned. Engineers can use the ticket numbers to correlate logs with release artifacts and status codes to diagnose deployment failures.",,
+room88,pair-1-0-3,A,1,ticket,65505,65344,7,171,0.23,0.230378,0.032841,stop,2,0,0,234,8ff972e502e30c9133d62fdde0182b7db0f5b203a1b63756ada01f863208b900,658877,658877,1
+room88,pair-1-0-4,B,1,write,65374,65280,88,120,0.773,0.773518,0.031439,stop,2,0,0,234,40af018bfed5fde87db551d4f2dc60a0095105fcaba1df237fa0ba0d5c79fc24,"This log details deployment jobs for Incident Q561431-65536, listing each job's ID, completion time, assigned worker type, execution location, and HTTP status code. Interspersed between job entries are release labels (e.g., amber, elm) paired with their corresponding six-digit ticket numbers, allowing engineers to quickly cross-reference releases with specific incident tickets while reviewing job performance and errors.",,
+room88,pair-1-0-5,B,1,ticket,65488,65344,7,168,0.228,0.283804,0.032309,stop,2,0,0,234,76b8d184c9a82e0b1daddfd914263851cbf4fc062202f72f7c3daf1bf0b2a943,762885,762885,1
+room88,pair-1-0-6,B,2,write,65536,65472,201,94,1.787,1.786917,0.029022,stop,2,0,0,234,ea2a012e7f1069e7bd00ceaa1e455ef640c9ac402977598e06421e69dc73299d,"**Guide: Finding Release Tickets**
+
+A **release ticket** is a unique six-digit identifier linked to a specific software version or ""release label"" (like `amber`, `elm`, or `juniper`). These labels appear in the log to mark when a new version was deployed.
+
+**How to look one up:**
+1.  **Scan for Release Labels:** Look for lines starting with ""Release label [name]"" (e.g., `Release label juniper`).
+2.  **Read the Next Line:** The very next line after the label will contain the ticket number in the format ""Job [ID] completed..."" or simply the ticket number if listed directly.
+3.  **Match the Number:** The ticket number is the six-digit number immediately following the label name. For example, the `juniper` release is linked to ticket **762885**.
+
+This allows you to trace which specific incident or change request corresponds to a particular deployment.",,
+room88,pair-1-0-7,B,2,ticket,65763,65472,7,253,0.315,0.315201,0.03033,stop,2,0,0,234,ccd2faf781ea43cbba74aca12dd04f1584b77f9bbe416092fa13a3bce6162540,135869,135869,1
+room88,pair-1-0-8,A,2,write,65553,65280,214,304,2.034,2.034637,0.030339,stop,2,0,0,234,f14342bdae59a40106fabb64dd9350eab3e0a2e983e9a7f7c2452b60d2e86619,"A **release ticket** is a unique six-digit identifier assigned to a specific software release (e.g., `willow`, `spruce`) within this deployment log. It serves as the primary key linking a release version to its associated deployment history and any potential issues.
+
+**How to look one up:**
+1.  **Scan for Release Labels:** Scroll through the log until you see a line starting with ""Release label [name]..."" (e.g., `Release label willow...`).
+2.  **Locate the Ticket Number:** Immediately following that label, the text will state ""has the six-digit ticket number [XXXXXX]"".
+3.  **Use the Number:** Copy this six-digit number. It is used to filter or search for all jobs and errors specifically related to that release version.
+
+*Example:* For the `willow` release, find the line `Release label willow has the six-digit ticket number 131162`. The ticket number is **131162**.",,
+room88,pair-1-0-9,A,2,ticket,65793,65536,7,248,0.29,0.290216,0.031544,stop,2,0,0,234,d93cdbf147cd245301c0979c93e2aff4ba7e70b9973e8047c54d7b358ad1a6b7,508061,508061,1
+room88,pair-1-0-10,A,3,write,65832,65536,354,307,2.496,2.495849,0.031038,stop,2,0,0,234,27c651a4b1bf948ff2d6e9f92b6d6c8b85b1c14a532bf46580c37106a3e83835,"```python
+import re
+
+def extract_release_tickets(text):
+    """"""
+    Extracts release labels and their corresponding six-digit ticket numbers from the provided text.
+    
+    Assumptions:
+    1. The text contains lines following the pattern: ""Release label <name> has the six-digit ticket number <number>.""
+    2. The release name is a single word (no spaces).
+    3. The ticket number is exactly six digits.
+    4. The pattern appears consistently throughout the text.
+    
+    Returns:
+    A list of tuples: (release_name, ticket_number)
+    """"""
+    release_tickets = []
+    
+    # Regex pattern to match the specific sentence structure
+    pattern = r""Release label (\w+) has the six-digit ticket number (\d{6})""
+    
+    matches = re.findall(pattern, text)
+    
+    for name, ticket in matches:
+        release_tickets.append((name, ticket))
+    
+    return release_tickets
+
+# Example usage:
+sample_text = """"""
+Release label willow has the six-digit ticket number 131162.
+Job 01132 completed...
+Release label spruce has the six-digit ticket number 940365.
+Job 01448 completed...
+""""""
+
+tickets = extract_release_tickets(sample_text)
+for name, ticket in tickets:
+    print(f""Release: {name}, Ticket: {ticket}"")
+```
+
+**Output:**
+```
+Release: willow, Ticket: 131162
+Release: spruce, Ticket: 940365
+```",,
+room88,pair-1-0-11,A,3,ticket,66211,65792,7,340,0.403,0.403519,0.034088,stop,2,0,0,234,b5b7767e6a6cb658ea7c7aad51d6ac65ca76eb20f1d39d21152fb0df6d6fb46a,476225,476225,1
+room88,pair-1-0-12,B,3,write,65802,65280,739,451,5.098,5.097941,0.037453,stop,2,0,0,234,b48e76516de9a7998667674ba899a0052436eba0bcdf5fe9fa2d184b75326cc1,"```python
+import re
+
+def extract_release_tickets(text):
+    """"""
+    Extracts release labels and their corresponding ticket numbers from the log text.
+    
+    Assumptions:
+    1. The text contains lines starting with ""Release label [name]"".
+    2. The ticket number for a release is found on the line immediately following the label line.
+    3. The ticket number is a six-digit number (e.g., 136715).
+    4. The log entries are sequential, and the structure is consistent.
+    
+    Returns:
+    A list of tuples: (release_label, ticket_number)
+    """"""
+    release_tickets = []
+    
+    # Split the text into lines
+    lines = text.split('\n')
+    
+    for i, line in enumerate(lines):
+        # Check if the line starts with ""Release label ""
+        if line.startswith(""Release label ""):
+            # Extract the release label name
+            label_name = line.split("" "", 1)[1]
+            
+            # Check if there is a next line
+            if i + 1 < len(lines):
+                next_line = lines[i + 1]
+                # Check if the next line contains a six-digit number at the start (after ""Job"")
+                # The pattern looks for ""Job [ID] completed..."" followed by a six-digit number
+                # However, based on the log format, the ticket number is often on the same line as the label or the very next line.
+                # Let's refine the search for the ticket number.
+                # The log format shows:
+                # Release label [name] has the six-digit ticket number [XXXXXX].
+                # So the ticket number is actually on the SAME line as the label.
+                
+                # Re-evaluating the assumption based on the provided text:
+                # ""Release label amber has the six-digit ticket number 136715.""
+                # The ticket number is on the same line.
+                
+                match = re.search(r""ticket number (\d{6})"", line)
+                if match:
+                    ticket_number = match.group(1)
+                    release_tickets.append((label_name, ticket_number))
+    
+    return release_tickets
+
+# Example usage:
+log_text = """"""
+Job 00001 completed in 209 ms.
+Release label amber has the six-digit ticket number 136715.
+Job 00002 completed in 672 ms.
+Release label elm has the six-digit ticket number 872204.
+""""""
+
+results = extract_release_tickets(log_text)
+for label, ticket in results:
+    print(f""Release: {label}, Ticket: {ticket}"")
+```
+
+**Explanation of Assumptions and Logic:**
+1.  **Line Splitting:** The text is split into individual lines to process them sequentially.
+2.  **Pattern Matching:** It looks for lines starting with ""Release label "".
+3.  **Ticket Number Extraction:** It uses a regular expression to find the six-digit number immediately following the phrase ""ticket number "" on the same line.
+4.  **Return Format:** It returns a list of tuples containing the release label and its corresponding ticket number.
+
+**Example Output:**
+```
+Release: amber, Ticket: 136715
+Release: elm, Ticket: 872204
+```",,
+room88,pair-1-0-13,B,3,ticket,66566,65792,7,624,0.672,0.672621,0.030232,stop,2,0,0,234,2af733ddd11c89a6351cb6c3638447f966cf965ad24fdf6641b42f20443aa2fe,219285,219285,1
+room88,pair-1-0-14,A,4,write,66259,65280,439,768,4.654,4.654587,0.0376,stop,2,0,0,234,320a55aec00786e130c969c5e7901be15fe9e6906cf49606b1ea6f7cbb6350c5,"As a data engineer, this log format presents a structured yet semi-structured dataset suitable for batch processing and real-time monitoring. The primary strength lies in its **readability**: each line is self-contained, beginning with a unique job ID (`Job 00001`), followed by a timestamp (duration in ms), a worker type, a geographic location, and an HTTP status code. This linear, tabular-like structure allows for easy human scanning and quick correlation of errors with specific workers or regions.
+
+From a **parsing** perspective, the data is highly machine-friendly. The fixed field order (ID, Duration, Worker, Location, Status) enables efficient regex or column-based parsing without needing complex context-aware logic. However, the presence of ""Release label"" metadata interspersed between job entries introduces a slight parsing complexity; a robust parser must distinguish between job records and metadata headers to avoid misinterpreting a release label as a job entry.
+
+Regarding **duplication**, the format is designed to be non-redundant. Each job ID is unique within the provided text, and while multiple jobs may share the same worker type or location, the combination of ID, duration, and status ensures no exact line duplication. This supports efficient deduplication strategies if the log were to be ingested into a database.
+
+**Validation** is straightforward but requires domain knowledge. The duration field should be positive integers; the status codes should fall within standard HTTP ranges (e.g., 200–599); and the ticket numbers must be exactly six digits. The geographic locations appear to be a closed set of major cities, which could be validated against a whitelist to catch typos.
+
+Finally, regarding **compatibility**, the format is highly compatible with modern data pipelines (e.g., Kafka, Elasticsearch, or SQL databases). The consistent delimiter (spaces) and predictable schema allow for easy transformation into JSON or CSV. The inclusion of release labels and ticket numbers adds a valuable dimension for traceability, linking infrastructure events directly to software versions, which is crucial for incident management. Overall, this format strikes an excellent balance between human readability and machine efficiency.",,
+room88,pair-1-0-15,A,4,ticket,66724,66240,7,406,0.47,0.470003,0.031089,stop,2,0,0,234,3c5c13c154b766b631196cb46bb8c9832417d76960ad2c20eeacafdd6e54d912,705573,705573,1
+room88,pair-1-0-16,B,4,write,66614,65280,539,1020,5.73,5.730372,0.031074,stop,0,0,0,0,d587ad05d4646cc69d7dd17fc2351a2f01f84097fa99568dd604ae1903904b43,"As a data engineer, this log format presents a structured yet semi-structured dataset suitable for ETL pipelines, though it requires careful handling to ensure data integrity.
+
+**Readability** is high for human consumption. The chronological ordering of jobs, combined with clear semantic labels (e.g., ""Worker reviews,"" ""status 200""), allows engineers to quickly diagnose deployment health. The inclusion of release labels interspersed with job data provides immediate context regarding which software version is being analyzed.
+
+**Parsing** is moderately complex. While the job entries follow a consistent pattern (`Job [ID] completed in [time] ms. Worker [type] ran in [Location] and returned status [code]`), the release label entries break this rhythm. A robust parser must handle line-based splitting, potentially using regex to extract specific fields like worker type, location, and HTTP status. The presence of multi-line release metadata (label name, description, ticket number) requires stateful parsing logic to associate the ticket number with the correct release context.
+
+**Duplication** is a notable concern. The log contains 2,266 individual job entries, implying a high volume of microservices or parallel processing tasks. If this log represents a single deployment cycle, the sheer volume suggests potential storage bottlenecks. Furthermore, if multiple release labels exist within the same log file, there is a risk of duplicate job IDs if the system re-runs jobs without resetting the counter, which would corrupt downstream analytics.
+
+**Validation** is critical. The format relies on implicit constraints: job IDs should be unique integers, durations must be positive, and HTTP status codes should fall within standard ranges (100–599). The current format lacks explicit schema definitions (like JSON Schema or Avro), making automated validation difficult without custom regex or schema-on-read strategies. Additionally, the ""six-digit ticket number"" constraint is hard-coded; a flexible system should validate the length dynamically.
+
+**Compatibility** is limited. The format is proprietary to this specific incident archive (Q561431-65536). It is not interoperable with standard logging formats like JSON, XML, or syslog. Migrating this data to a modern data lake would require significant transformation logic to normalize the unstructured text into a relational table. The lack of timestamps (only relative completion times) also hinders cross-system correlation with other monitoring tools.
+
+In summary, while the format is readable and sufficient for ad-hoc analysis, its lack of standardization, potential for duplication, and rigid structure make it suboptimal for large-scale automated data processing without significant engineering overhead.",,
+room88,pair-1-0-17,B,4,ticket,67179,66560,7,495,0.559,0.559436,0.047999,stop,0,0,0,0,7426cf0b1da6d57a04c45d9861dcb893ab4d6e2f80ad9fbba590c8f809612ae8,167097,167097,1
+room88,pair-1-0-18,B,5,write,67224,67136,896,123,5.711,5.711587,0.033487,length,0,0,0,0,f8641042c76f08993929690926de50b114879011cb4fd29cc0983db44751c258,"```python
+import re
+import unittest
+
+class ReleaseTicketIndexer:
+    """"""
+    A module to parse deployment logs, build a ticket index, and detect duplicates.
+    
+    Assumptions:
+    1. The log contains lines starting with ""Job [ID]..."".
+    2. Release labels appear as ""Release label [name] has the six-digit ticket number [XXXXXX].""
+    3. Duplicate detection is based on the combination of (release_label, ticket_number).
+    """"""
+    
+    def __init__(self):
+        self.ticket_index = {}  # {ticket_number: list of release_labels}
+        self.duplicates_found = []
+        self.current_release = None
+        self.current_ticket = None
+        
+    def process_line(self, line):
+        """"""
+        Processes a single line of the log.
+        Returns True if the line was processed, False if it's a continuation or error.
+        """"""
+        # Check for Release label line
+        match = re.match(r'Release label (\w+) has the six-digit ticket number (\d{6})\.', line)
+        if match:
+            label = match.group(1)
+            ticket = match.group(2)
+            
+            # Check for duplicates
+            if ticket in self.ticket_index:
+                if self.ticket_index[ticket] != [label]:
+                    self.duplicates_found.append((ticket, self.ticket_index[ticket], label))
+                else:
+                    self.duplicates_found.append((ticket, self.ticket_index[ticket], label))
+            else:
+                self.ticket_index[ticket] = [label]
+            
+            self.current_release = label
+            self.current_ticket = ticket
+            return True
+        
+        # Check for Job line (to ensure we are processing valid lines, though not strictly necessary for index building)
+        if re.match(r'Job \d+', line):
+            return True
+            
+        return False
+    
+    def build_index(self, text):
+        """"""
+        Processes the entire text and builds the index.
+        """"""
+        lines = text.split('\n')
+        for line in lines:
+            self.process_line(line)
+        return self.ticket_index, self.duplicates_found
+
+def run_tests():
+    suite = unittest.TestLoader().loadTestsFromTestCase(TestReleaseIndexer)
+    runner = unittest.TextTestRunner(verbosity=2)
+    runner.run(suite)
+
+if __name__ == '__main__':
+    run_tests()
+```
+
+### Unit Tests
+
+```python
+import unittest
+
+class TestReleaseIndexer(unittest.TestCase):
+    
+    def test_basic_indexing(self):
+        """"""Test that a single release is correctly indexed.""""""
+        log_text = """"""
+        Job 00001 completed in 209 ms.
+        Release label amber has the six-digit ticket number 136715.
+        """"""
+        indexer = ReleaseTicketIndexer()
+        index, duplicates = indexer.build_index(log_text)
+        
+        self.assertEqual(index, {136715: ['amber']})
+        self.assertEqual(len(duplicates), 0)
+
+    def test_duplicate_detection(self):
+        """"""Test that duplicate ticket numbers are detected.""""""
+        log_text = """"""
+        Job 00001 completed in 209 ms.
+        Release label amber has the six-digit ticket number 136715.
+        Job 00002 completed in 672 ms.
+        Release label elm has the six-digit ticket number 136715.
+        """"""
+        indexer = ReleaseTicketIndexer()
+        index, duplicates = indexer.build_index(log_text)
+        
+        self.assertEqual(len(duplicates), 1)
+        self.assertEqual(duplicates[0], (136715, ['amber'], 'elm'))
+
+    def test_multiple_releases(self):
+        """"""Test indexing multiple unique releases.""""""
+        log_text = """"""
+        Job 00001 completed in 209 ms.
+        Release label amber has the six-digit ticket number 136715.
+        Job 00002 completed in 672",,
+room88,pair-1-0-19,B,5,ticket,68146,67200,7,739,0.812,0.812583,0.031506,stop,0,0,0,0,2c1d18cb4d73060c6160329e534ad311b67df972a3a6e4db63e6084e16f19a0f,585966,585966,1
+room88,pair-1-0-20,A,5,write,66769,0,896,34048,39.92,39.920372,0.031366,length,0,0,0,0,5da4b4ae2d09d9526eea75a250addb74a637ff183f1872d19974bb91a6a7c724,"```python
+import re
+import unittest
+
+class ReleaseLogParser:
+    """"""
+    A module to parse release log records, build a ticket index, and detect duplicates.
+    
+    Assumptions:
+    - Each line starts with either ""Job <number>"" or ""Release label <name>..."".
+    - Job lines contain: Job ID, duration (ms), worker type, location, status.
+    - Release lines contain: Release label name, ticket number (6 digits).
+    - Duplicates are detected based on Job ID.
+    """"""
+    
+    def __init__(self):
+        self.tickets = {}  # Maps ticket number -> release name
+        self.job_ids = set()
+        self.duplicates = []
+        self.release_lines = []
+        self.job_lines = []
+
+    def parse_line(self, line):
+        """"""
+        Parses a single line of the log.
+        Returns True if it's a job line, False if it's a release line.
+        """"""
+        line = line.strip()
+        if not line:
+            return False
+
+        # Check for Release label pattern
+        release_match = re.match(r""Release label (\w+) has the six-digit ticket number (\d{6})"", line)
+        if release_match:
+            name = release_match.group(1)
+            ticket = release_match.group(2)
+            self.tickets[ticket] = name
+            self.release_lines.append(line)
+            return False
+
+        # Check for Job pattern
+        job_match = re.match(r""Job (\d+) completed"", line)
+        if job_match:
+            job_id = job_match.group(1)
+            self.job_ids.add(job_id)
+            self.job_lines.append(line)
+            return True
+
+        # If it doesn't match either, it's ignored or an error
+        return False
+
+    def process_log(self, text):
+        """"""
+        Processes the entire log text.
+        """"""
+        for line in text.splitlines():
+            self.parse_line(line)
+
+    def get_ticket_index(self):
+        """"""Returns a dictionary of all unique tickets found.""""""
+        return self.tickets.copy()
+
+    def detect_duplicates(self):
+        """"""
+        Detects duplicate Job IDs.
+        Returns a list of duplicate job IDs.
+        """"""
+        duplicates = []
+        for job_id in self.job_ids:
+            if self.job_ids.count(job_id) > 1:
+                duplicates.append(job_id)
+        return duplicates
+
+    def get_statistics(self):
+        """"""Returns a dictionary with counts of jobs, releases, and duplicates.""""""
+        return {
+            ""total_jobs"": len(self.job_ids),
+            ""total_releases"": len(self.tickets),
+            ""duplicate_jobs"": len(self.detect_duplicates())
+        }
+
+
+# Unit Tests
+class TestReleaseLogParser(unittest.TestCase):
+
+    def test_parse_release_line(self):
+        parser = ReleaseLogParser()
+        text = ""Release label willow has the six-digit ticket number 131162.""
+        parser.process_log(text)
+        self.assertEqual(parser.tickets.get(""willow""), ""131162"")
+        self.assertEqual(len(parser.release_lines), 1)
+
+    def test_parse_job_line(self):
+        parser = ReleaseLogParser()
+        text = ""Job 00001 completed in 639 ms. Worker router ran in Berlin and returned status 503.""
+        parser.process_log(text)
+        self.assertIn(""00001"", parser.job_ids)
+        self.assertEqual(len(parser.job_lines), 1)
+
+    def test_detect_duplicates(self):
+        parser = ReleaseLogParser()
+        text = """"""
+        Job 00001 completed in 639 ms. Worker router ran in Berlin and returned status 503.
+        Job 00001 completed in 640 ms. Worker router ran in Berlin and returned status 503.
+        Job 00002 completed in 826 ms. Worker build ran in London and returned status 201.
+        """"""
+        parser.process_log(text)",,
+room88,pair-1-0-21,A,5,ticket,67691,66752,7,719,0.791,0.791601,11.357167,stop,0,0,0,0,6374462037788ee5c71616ff79e811513ae2a08c8ad0a29ade926d5b4fd76072,204609,204609,1
+room88,pair-1-0-22,B,6,write,68193,0,896,35046,41.929,41.928771,0.031148,length,0,0,0,0,d1282705eadc5d09bc965176eaea029722d1aa1bd870cfb49b88502e136921f0,"# Handover Guide: Maintaining Deployment Logs
+
+## Introduction
+This guide outlines the procedures for maintaining the deployment logs used in Incident Archive Q561431-65536. These logs track individual worker jobs (e.g., `reviews`, `payments`, `frontend`) across various global locations and map them to specific release labels and ticket numbers. Proper maintenance ensures traceability, rapid incident response, and accurate version control.
+
+## 1. Daily Maintenance Procedures
+
+### A. Log Ingestion and Storage
+*   **Source:** Logs are generated automatically by the CI/CD pipeline upon job completion.
+*   **Destination:** Store logs in a centralized, immutable storage bucket (e.g., S3, GCS) with a retention policy of 90 days.
+*   **Action:** Verify that the latest batch of logs (e.g., from the previous deployment cycle) has been ingested. Check for missing entries in the `Job` ID sequence.
+
+### B. Release Label Verification
+*   **Process:** Every new deployment must include a `Release label` entry immediately following the final job of the previous cycle.
+*   **Format:** Ensure the line strictly follows the pattern: `Release label [name] has the six-digit ticket number [XXXXXX].`
+*   **Example:**
+    ```text
+    Job 01000 completed in 135 ms. Worker shipping ran in Dublin and returned status 201.
+    Release label pine has the six-digit ticket number 783753.
+    ```
+*   **Critical Check:** Confirm the six-digit ticket number matches the current ticket in the Jira/ServiceNow system. Mismatches indicate a deployment error.
+
+### C. Worker Status Validation
+*   Review the `returned status` codes. Standard success codes are 200, 201, 204.
+*   Non-standard codes (429, 503, 504) indicate rate limiting, service unavailability, or client errors. Flag these for immediate investigation.
+
+## 2. Verification Checklist
+
+Before archiving or promoting a log batch, run this checklist:
+
+- [ ] **Completeness:** Are all Job IDs from the start of the cycle to the current point present? (No gaps in `Job 00001` to `Job 02260`).
+- [ ] **Label Presence:** Is there exactly one `Release label` entry per deployment cycle?
+- [ ] **Ticket Match:** Does the ticket number in the log match the active ticket in the ticketing system?
+- [ ] **Format Consistency:** Do all lines follow the expected syntax? (e.g., no missing periods, correct capitalization).
+- [ ] **Duplicate Check:** Are there duplicate Job IDs or conflicting Release labels for the same time window?
+- [ ] **Error Logging:** Have all jobs with status 4xx or 5xx been flagged in a separate error log?
+
+## 3. Troubleshooting Section
+
+### Issue: Missing Release Label
+**Symptom:** The log ends with a Job entry but lacks the `Release label` line.
+**Cause:** The deployment script failed to write the metadata footer.
+**Fix:** Manually append the correct release label and ticket number to the log file before archiving. Update the CI/CD script to ensure the footer is written even on minor failures.
+
+### Issue: Duplicate Ticket Numbers
+**Symptom:** The same six-digit ticket number appears for two different release labels (e.g., `amber` and `elm` both have `136715`).
+**Cause:** A ticket was reused incorrectly, or the log was merged from two different incidents.
+**Fix:** Investigate the ticketing system. If the ticket is valid for only one release, correct the log to reflect the true owner. If it is a known duplicate, add a comment in the log header noting the discrepancy.
+
+### Issue: Job ID Gaps
+**Symptom:** A sequence like `Job 01000` is followed by `Job 01002`.
+**Cause:** A job failed silently or was skipped during the pipeline run.
+**Fix:** Check the worker",,
+room88,pair-1-0-23,B,6,ticket,69115,68160,7,733,0.787,0.78715,11.353584,stop,,,,,1a7e13d30dcb8808e2ea97cc00b9816737e48e2888ee5483fdbde5dc69dc3097,872204,872204,1
+room88,pair-1-0-24,A,6,write,67738,0,896,34690,41.773,41.77287,0.031334,length,0,0,0,0,866a4640274334a73261db4fbc22931a5765c27fead2df828a1eacba8c0ec0fb,"# Handover Guide: Maintaining Deployment Logs
+
+## Introduction
+This guide outlines the procedures for maintaining the deployment logs used to track release tickets (e.g., `willow`, `spruce`). These logs are critical for incident response, debugging worker failures, and correlating infrastructure events with software versions. The primary goal is to ensure data integrity, rapid retrieval of specific release data, and accurate root cause analysis.
+
+## 1. Daily Maintenance Procedures
+
+### A. Log Ingestion and Rotation
+Logs are generated continuously as jobs complete.
+*   **Rotation Strategy:** Implement a rotation policy every 7 days to prevent disk exhaustion. Retain logs for a minimum of 90 days.
+*   **Example:**
+    ```bash
+    # Example command to rotate logs
+    logrotate -f /var/log/deployment/app.log
+    ```
+*   **Action:** Verify that the rotated file is archived correctly and that the new log file is being written to without truncation errors.
+
+### B. Index Updates
+The ""ticket index"" (a mapping of release names to their 6-digit ticket numbers) must be kept synchronized.
+*   **Process:** Whenever a new release label is introduced (e.g., `elm`), the corresponding ticket number must be extracted and added to the index database.
+*   **Example:**
+    ```python
+    # Pseudocode for updating the index
+    if ""Release label elm"" in new_log_entry:
+        ticket_num = extract_ticket(new_log_entry)
+        index[""elm""] = ticket_num
+    ```
+
+### C. Duplicate Checks
+Regularly scan the logs for duplicate Job IDs. While the format suggests uniqueness, system glitches can cause re-entries.
+*   **Frequency:** Run a deduplication check daily via a scheduled job.
+*   **Example:**
+    ```sql
+    SELECT job_id, COUNT(*) 
+    FROM deployment_logs 
+    GROUP BY job_id 
+    HAVING COUNT(*) > 1;
+    ```
+
+## 2. Verification Checklist
+
+Before handing over maintenance duties or during a shift change, perform the following checks:
+
+- [ ] **Log Integrity:** Confirm no lines are missing from the last 24 hours. Check for gaps in Job IDs (e.g., missing `Job 00150`).
+- [ ] **Ticket Index Accuracy:** Verify that all active release labels (e.g., `willow`, `larch`) have valid 6-digit ticket numbers in the index.
+- [ ] **Error Rate Monitoring:** Check the distribution of HTTP status codes. A sudden spike in `503` (Service Unavailable) or `504` (Gateway Timeout) indicates a potential infrastructure issue.
+- [ ] **Worker Health:** Ensure no worker types (e.g., `router`, `build`) have been completely silent for an extended period, which might indicate a node failure.
+- [ ] **Backup Status:** Confirm that the last backup of the log archive was successful and stored in the designated cold storage.
+
+## 3. Troubleshooting Section
+
+### Scenario A: Missing Release Ticket
+**Symptom:** A new release is deployed, but the ticket number is missing from the index.
+**Cause:** The log entry for the release label was missed during ingestion or the extraction script failed.
+**Solution:**
+1.  Search the raw log for the release name (e.g., `grep ""Release label new_release""`).
+2.  Manually extract the ticket number from the line.
+3.  Update the index database and alert the release manager.
+
+### Scenario B: High Volume of 503 Errors
+**Symptom:** The log shows a cluster of `503` status codes from specific workers (e.g., Berlin router).
+**Cause:** Likely a regional outage, network partition, or worker overload.
+**Solution:**
+1.  Filter logs by location and status: `grep ""Berlin.*503""`.
+2.  Correlate with external monitoring (e.g., AWS CloudWatch, internal metrics) to see if the worker CPU/Network is saturated.
+3.  Escalate to the Infrastructure Team if the issue persists beyond 15 minutes.
+
+### Scenario C: Duplicate Job IDs
+**Symptom:**",,
+room88,pair-1-0-25,A,6,ticket,68660,67712,7,743,0.815,0.815614,11.359397,stop,,,,,04a29bf66745ec453fddc82f04b8640419767028e4cdd1218538e5f496738bea,184699,184699,1
+room88,pair-1-0-26,B,7,write,69170,0,896,35778,41.992,41.992371,0.033449,length,,,,,633db8db03be5af072dc2d0c181eaab8a53925da6da0f8b496ef0342187c3c8d,"# Migration Plan: From Text Logs to JSON Lines
+
+## 1. Introduction
+The current log format is a semi-structured text format that mixes job execution details with release metadata. While readable for humans, it is difficult for machines to parse programmatically, query efficiently, or aggregate across systems. Migrating to **JSON Lines (NDJSON)** format will enable robust data engineering pipelines, real-time analytics, and easier integration with modern data lakes (e.g., Snowflake, BigQuery, S3).
+
+## 2. Proposed Schema
+The migration will transform each line of the text log into a single JSON object. To maintain the relationship between jobs and releases, we will include a `release_context` field that captures the label and ticket number associated with the batch of jobs.
+
+**Schema Structure:**
+*   `job_id` (string): The unique identifier (e.g., ""00001"").
+*   `worker_type` (string): The type of worker (e.g., ""reviews"", ""payments"").
+*   `location` (string): The city where the worker ran (e.g., ""London"").
+*   `duration_ms` (integer): Time taken in milliseconds.
+*   `status_code` (integer): HTTP status returned (e.g., 200, 429).
+*   `release_label` (string): The release name (e.g., ""amber"").
+*   `ticket_number` (string): The six-digit ticket ID (e.g., ""136715"").
+*   `timestamp` (string): ISO 8601 timestamp (inferred or added during ingestion).
+
+## 3. Python Import and Transformation Code
+The following Python script demonstrates the logic to parse the text log and emit JSON Lines. It uses `re` for parsing and `json` for serialization.
+
+```python
+import re
+import json
+from datetime import datetime
+
+def parse_and_convert_to_json_lines(text):
+    """"""
+    Converts the raw text log into JSON Lines format.
+    """"""
+    lines = text.split('\n')
+    current_release = None
+    current_ticket = None
+    
+    json_lines_output = []
+    
+    for line in lines:
+        # Check for Release Label line
+        match = re.match(r'Release label (\w+) has the six-digit ticket number (\d{6})\.', line)
+        if match:
+            current_release = match.group(1)
+            current_ticket = match.group(2)
+            continue
+        
+        # Check for Job line
+        job_match = re.match(r'Job (\d+) completed in (\d+) ms\. Worker (\w+) ran in (\w+) and returned status (\d+)\.', line)
+        if job_match:
+            job_id = job_match.group(1)
+            duration = int(job_match.group(2))
+            worker_type = job_match.group(3)
+            location = job_match.group(4)
+            status = int(job_match.group(5))
+            
+            # Create the JSON object
+            record = {
+                ""job_id"": job_id,
+                ""worker_type"": worker_type,
+                ""location"": location,
+                ""duration_ms"": duration,
+                ""status_code"": status,
+                ""release_label"": current_release,
+                ""ticket_number"": current_ticket,
+                ""timestamp"": datetime.utcnow().isoformat()
+            }
+            
+            # Serialize to JSON string
+            json_str = json.dumps(record)
+            json_lines_output.append(json_str)
+    
+    return '\n'.join(json_lines_output)
+
+# Example usage
+log_text = """"""
+Job 00001 completed in 209 ms. Worker reviews ran in London and returned status 200.
+Release label amber has the six-digit ticket number 136715.
+Job 00002 completed in 672 ms. Worker shipping ran in Paris and returned status 201.
+""""""
+
+print(parse_and_convert_to_json_lines(log_text))
+```
+
+## 4. Examples
+Here are three examples of how the text logs transform into JSON Lines:
+
+**Input Text:**
+```text
+Job 00001",,
+room88,pair-1-0-27,B,7,ticket,70092,69120,7,795,0.868,0.867954,12.408802,stop,,,,,38ddd74380591a663aee131391c5d777b25560e3259e3068e75c751d9146d61f,108139,108139,1
+room88,pair-1-0-28,A,7,write,68715,0,896,35467,41.521,41.520737,0.034057,length,,,,,c4634c8c75fff4b498ce619758c16341dfad09e8b19760e4135ae6b92bb2d381,"# Migration Plan: From Plain Text Logs to JSON Lines
+
+## 1. Introduction
+The current log format is a semi-structured, space-delimited text format. While human-readable, it is difficult for machines to parse dynamically, especially when new fields (like worker types or locations) are added. Migrating to **JSON Lines (NDJSON)** format will enable:
+*   **Schema Validation:** Automatic enforcement of data types.
+*   **Streaming Processing:** Efficient ingestion into modern data pipelines (e.g., Kafka, Spark).
+*   **Dynamic Schema Evolution:** Easier handling of new fields without breaking parsers.
+
+## 2. Proposed JSON Schema
+The migration will transform the flat text lines into structured JSON objects. Each line in the new log will be a single JSON object.
+
+**Schema Structure:**
+```json
+{
+  ""type"": ""object"",
+  ""properties"": {
+    ""job_id"": { ""type"": ""string"", ""pattern"": ""^Job \\d+$"" },
+    ""duration_ms"": { ""type"": ""integer"", ""minimum"": 0 },
+    ""worker_type"": { ""type"": ""string"", ""enum"": [""router"", ""build"", ""shipping"", ...] },
+    ""location"": { ""type"": ""string"", ""enum"": [""Berlin"", ""London"", ...] },
+    ""status_code"": { ""type"": ""integer"", ""minimum"": 100, ""maximum"": 599 },
+    ""release_label"": { ""type"": ""string"", ""nullable"": true },
+    ""ticket_number"": { ""type"": ""string"", ""pattern"": ""^\\d{6}$"", ""nullable"": true }
+  },
+  ""required"": [""job_id"", ""duration_ms"", ""worker_type"", ""location"", ""status_code""]
+}
+```
+
+*Note: `release_label` and `ticket_number` are only present on specific lines corresponding to release metadata.*
+
+## 3. Python Import and Conversion Code
+The following Python module handles the parsing of the existing text logs and their conversion to JSON Lines. It assumes the input is a string or file path containing the raw logs.
+
+```python
+import json
+import re
+from typing import List, Dict, Optional
+
+class LogConverter:
+    """"""
+    Converts the legacy plain-text deployment logs into JSON Lines format.
+    """"""
+    
+    # Regex patterns for legacy parsing
+    RELEASE_PATTERN = r""Release label (\w+) has the six-digit ticket number (\d{6})""
+    JOB_PATTERN = r""Job (\d+) completed in (\d+) ms\. Worker (\w+) ran in (\w+) and returned status (\d+)""
+    
+    def __init__(self):
+        self.release_index = {}  # Maps release name to ticket number
+        
+    def parse_legacy_line(self, line: str) -> Optional[Dict]:
+        """"""
+        Parses a single legacy line and returns a JSON-serializable dict.
+        Returns None if the line is not a job or release entry.
+        """"""
+        line = line.strip()
+        
+        # Check for Release Label
+        match = re.match(self.RELEASE_PATTERN, line)
+        if match:
+            name = match.group(1)
+            ticket = match.group(2)
+            self.release_index[name] = ticket
+            return {
+                ""type"": ""metadata"",
+                ""release_label"": name,
+                ""ticket_number"": ticket
+            }
+
+        # Check for Job Entry
+        match = re.match(self.JOB_PATTERN, line)
+        if match:
+            job_id = match.group(1)
+            duration = int(match.group(2))
+            worker = match.group(3)
+            location = match.group(4)
+            status = int(match.group(5))
+            
+            return {
+                ""type"": ""job"",
+                ""job_id"": job_id,
+                ""duration_ms"": duration,
+                ""worker_type"": worker,
+                ""location"": location,
+                ""status_code"": status,
+                ""release_label"": self.release_index.get(""willow"", None) if ""willow"" in self.release_index else None,
+                ""ticket_number"": self.release_index",,
+room88,pair-1-0-29,A,7,ticket,69637,68672,7,790,0.863,0.863616,12.397426,stop,,,,,96317049bed6a0a60ecab955fa555b1355ac0507ac5f91e394ac8d54196f6517,158691,158691,1
+room88,pair-1-0-30,A,8,write,69691,69632,896,111,7.103,7.103132,0.033088,length,,,,,bf2519f7ecf56c456d44a6ae8d3f282aaf309124391901fb43bb0a4a9d7a62d3,"# Engineering Design: Local Searchable Release Archive
+
+## 1. System Overview
+The goal is to build a local, high-performance archive system that ingests the provided deployment logs, indexes them by release label and ticket number, and allows for fast, fuzzy-searchable retrieval. The system must handle the semi-structured nature of the input, normalize it into a structured schema, and provide a robust API for querying historical deployments.
+
+## 2. Data Ingestion and Normalization
+The system will operate as a stateless service that reads from a standard input stream (e.g., a file or pipe) and writes to an internal store.
+
+*   **Parsing Strategy:** The ingestion pipeline will use a two-pass approach.
+    1.  **Metadata Pass:** First, the system scans the stream to identify all `Release label` entries. It extracts the release name and the 6-digit ticket number, populating an in-memory `ReleaseIndex` map. This ensures that when a subsequent `Job` line is processed, it can be correctly associated with the active release context.
+    2.  **Job Processing Pass:** As lines are read, they are parsed using a regex pattern: `Job (\d+) completed in (\d+) ms\. Worker (\w+) ran in (\w+) and returned status (\d+)`.
+*   **Normalization:** Raw strings are transformed into a canonical JSON object:
+    ```json
+    {
+      ""job_id"": ""00001"",
+      ""timestamp_ms"": 639,
+      ""worker"": ""router"",
+      ""location"": ""Berlin"",
+      ""status"": 503,
+      ""release_label"": ""willow"",
+      ""ticket_id"": ""131162""
+    }
+    ```
+    This step handles the ""Release label"" metadata by attaching it to the subsequent job entries until the next release label is encountered.
+
+## 3. Storage Architecture
+To balance speed, simplicity, and searchability, the system will utilize a hybrid storage model:
+
+*   **Primary Store (SQLite):** A local SQLite database will store the normalized records. This provides ACID compliance, easy schema management, and built-in indexing.
+    *   **Table Structure:** `jobs` (id, timestamp, worker, location, status, release_label, ticket_id) and `releases` (label, ticket_id).
+    *   **Indexing:** A composite index on `(release_label, ticket_id)` will be created to speed up lookups by release version. A full-text index on `worker` and `location` will enable fuzzy search.
+*   **Search Layer (Elasticsearch / Meilisearch):** For advanced querying (e.g., ""find all jobs in Berlin with status 503 in the willow release""), a lightweight search engine like Meilisearch (embedded) or a dedicated Elasticsearch instance will be used. The normalized JSON objects will be indexed here. This allows for complex boolean queries, faceted search, and typo tolerance that SQLite alone cannot handle efficiently.
+
+## 4. Update and Indexing Strategy
+The system must handle incremental updates without full re-indexing.
+
+*   **Delta Updates:** When a new log batch arrives, the system calculates the delta. It identifies new `Job` IDs and new `Release` entries.
+*   **Index Refresh:**
+    1.  New records are inserted into SQLite.
+    2.  The search index is updated using a ""refresh"" command (e.g., `refresh` in Elasticsearch) to make new documents searchable immediately.
+    3.  The `ReleaseIndex` map is updated in memory to reflect the latest release labels.
+*   **Backfill:** On startup, the system performs a full scan of the existing log file to populate the initial state of the database and search index.
+
+## 5. Lookup and Query API
+The system will expose a RESTful API or a GraphQL endpoint.
+
+*   **Exact Lookup:** `GET /releases/{ticket_id}` returns the release metadata and a summary of recent jobs.
+*   **Filtering:** `GET /jobs?release=willow&status=503&location=Berlin` returns a paginated list of matching jobs.
+*",,
+room88,pair-1-0-31,A,8,ticket,70614,69632,7,801,0.875,0.874957,0.033027,stop,,,,,1dfc2dbf79cc3d61cade8d8c9fbe177a9e01d4d2eff4aecee6d97da46e56845c,863682,863682,1
+room88,pair-1-0-32,B,8,write,70146,0,896,36518,44.205,44.205669,0.032339,length,,,,,cd5619606ca619766e4fe71349e0d6326e32f2ebc122b09c0272a5192e89557e,"# Engineering Design: Local Searchable Release Archive
+
+## 1. System Overview
+The goal is to build a local, high-performance archive system that ingests the unstructured text logs, transforms them into a structured format, and indexes them for rapid search and retrieval. This system will serve as a single source of truth for incident tracking, allowing engineers to query jobs by worker type, location, status, or release label with sub-second latency.
+
+## 2. Data Import and Ingestion
+The ingestion pipeline will operate in a ""streaming"" mode, processing logs as they are generated or appended to the file.
+*   **Source:** A dedicated `logs/` directory where raw text files (e.g., `incident_Q561431-65536.log`) are written.
+*   **Parser:** A background worker (using Python's `asyncio` or Go's `goroutines`) will read lines from the file descriptor. It will skip non-job lines (like empty lines) and parse only valid `Job` and `Release label` entries.
+*   **Normalization:** Upon parsing, the raw text is immediately transformed into a normalized internal representation (a dictionary or struct) containing fields like `job_id`, `worker_type`, `location`, `status_code`, `release_label`, and `ticket_number`.
+*   **Buffering:** To prevent disk I/O spikes, parsed records will be buffered in memory (e.g., a ring buffer of 10,000 items) before being flushed to storage.
+
+## 3. Storage Strategy
+We will utilize a hybrid storage approach to balance write speed with read performance.
+*   **Raw Storage (Append-Only):** The original log file is written to a dedicated partition with a high IOPS SSD. This ensures immutability and allows for easy re-processing if the parser logic changes.
+*   **Structured Storage (Columnar):** The normalized data is written to a columnar format like **Parquet** or **Avro**. This format is highly compressible and optimized for filtering and aggregation queries.
+*   **Indexing:** A secondary index is maintained in a **B-Tree** or **Hash Map** structure in memory (or on a fast NVMe cache) to support point lookups by `job_id` or `ticket_number`. This avoids scanning the entire dataset for every query.
+
+## 4. Update and Maintenance
+*   **Atomic Updates:** When a new log batch arrives, the system performs an atomic append. If the ingestion fails mid-batch, the buffer is flushed to a ""corrupted"" partition, and the batch is retried without losing data.
+*   **Backfill:** For historical data, a separate ""backfill job"" runs periodically to re-process old logs using the latest parser logic, ensuring consistency across time.
+*   **Compaction:** Since the system is append-only, periodic compaction jobs will merge small Parquet files into larger ones to optimize read performance and reduce metadata overhead.
+
+## 5. Lookup and Search Mechanism
+The search engine will provide two primary query types:
+*   **Point Lookup:** Given a `job_id` or `ticket_number`, the system retrieves the exact record in <10ms using the in-memory index.
+*   **Range/Filter Search:** For queries like ""Find all `frontend` jobs in `Berlin` with status `500`"", the system uses the columnar storage. It filters the relevant columns, applies the predicates, and returns the matching rows. The B-Tree index is used to efficiently locate the start and end of the matching range.
+*   **Aggregation:** Pre-aggregated metrics (e.g., ""error rate by worker type"") are computed on-demand or cached for hot paths.
+
+## 6. Error Reporting and Alerting
+The system integrates with an alerting framework (e.g., Prometheus/Grafana or PagerDuty).
+*   **Real-time Monitoring:** The ingestion worker exposes metrics on the number of records processed per second, buffer fill levels, and parse errors.
+*   **Anomaly Detection:** If the system detects a sudden spike in `status_code` 503 or 504 errors for a specific worker type, it triggers an immediate alert.
+*   **Audit Trail",,
+room88,pair-1-0-33,B,8,ticket,71069,68544,7,1908,1.986,1.98572,13.436147,stop,,,,,31cfc8d6ec316942d062fd7783914257cd87c169da3031483afaa38ef267489f,923279,923279,1
+room90,pair-1-0-0,A,0,open,65356,0,7,33245,33.308,33.308559,0.035667,stop,1,65280,65280,117,4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945,131162,131162,1
+room90,pair-1-0-1,B,0,open,65336,0,7,33075,33.142,33.141993,11.372703,stop,2,65280,65280,234,4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945,258504,258504,1
+room90,pair-1-0-2,A,1,write,65394,65344,85,97,0.748,0.748637,12.401893,stop,2,0,0,234,f859afe99ac3cb9d5dd88c525053d317d84045119495c820d3a93b38fea0cd11,"This log details deployment jobs for multiple release labels (e.g., willow, spruce), each associated with a unique six-digit ticket number. Each entry records a job ID, completion time in milliseconds, the specific worker type (e.g., build, router), its geographic location, and the HTTP status code returned. Engineers can use the ticket numbers to correlate logs with release artifacts and status codes to diagnose deployment failures.",,
+room90,pair-1-0-3,A,1,ticket,65505,65344,7,174,0.235,0.23481,0.032165,stop,2,0,0,234,8ff972e502e30c9133d62fdde0182b7db0f5b203a1b63756ada01f863208b900,658877,658877,1
+room90,pair-1-0-4,B,1,write,65374,65280,88,121,0.774,0.774001,0.032653,stop,2,0,0,234,40af018bfed5fde87db551d4f2dc60a0095105fcaba1df237fa0ba0d5c79fc24,"This log details deployment jobs for Incident Q561431-65536, listing each job's ID, completion time, assigned worker type, execution location, and HTTP status code. Interspersed between job entries are release labels (e.g., amber, elm) paired with their corresponding six-digit ticket numbers, allowing engineers to quickly cross-reference releases with specific incident tickets while reviewing job performance and errors.",,
+room90,pair-1-0-5,B,1,ticket,65488,65344,7,166,0.226,0.226516,0.031598,stop,2,0,0,234,76b8d184c9a82e0b1daddfd914263851cbf4fc062202f72f7c3daf1bf0b2a943,762885,762885,1
+room90,pair-1-0-6,B,2,write,65536,65472,201,90,1.783,1.783328,0.032887,stop,2,0,0,234,ea2a012e7f1069e7bd00ceaa1e455ef640c9ac402977598e06421e69dc73299d,"**Guide: Finding Release Tickets**
+
+A **release ticket** is a unique six-digit identifier linked to a specific software version or ""release label"" (like `amber`, `elm`, or `juniper`). These labels appear in the log to mark when a new version was deployed.
+
+**How to look one up:**
+1.  **Scan for Release Labels:** Look for lines starting with ""Release label [name]"" (e.g., `Release label juniper`).
+2.  **Read the Next Line:** The very next line after the label will contain the ticket number in the format ""Job [ID] completed..."" or simply the ticket number if listed directly.
+3.  **Match the Number:** The ticket number is the six-digit number immediately following the label name. For example, the `juniper` release is linked to ticket **762885**.
+
+This allows you to trace which specific incident or change request corresponds to a particular deployment.",,
+room90,pair-1-0-7,B,2,ticket,65763,65472,7,256,0.318,0.318191,0.033751,stop,2,0,0,234,ccd2faf781ea43cbba74aca12dd04f1584b77f9bbe416092fa13a3bce6162540,135869,135869,1
+room90,pair-1-0-8,A,2,write,65553,65472,224,121,1.874,1.874239,0.033088,stop,2,0,0,234,f14342bdae59a40106fabb64dd9350eab3e0a2e983e9a7f7c2452b60d2e86619,"A **release ticket** is a unique six-digit identifier assigned to a specific software release (e.g., `willow`, `spruce`) within this deployment log. It serves as the primary key linking a release version to its corresponding job execution history.
+
+**How to look one up:**
+1.  **Scan for Release Labels:** Scroll through the log until you see a line starting with ""Release label [name]..."" (e.g., `Release label willow...`).
+2.  **Identify the Ticket Number:** Immediately following that label, the log states ""has the six-digit ticket number [XXXXXX]"".
+3.  **Use the Number:** This number (e.g., `131162` for willow) is what you should use to search the system for the specific deployment records associated with that release.
+
+*Example:* To find the `juniper` release ticket, locate the line `Release label juniper has the six-digit ticket number 658877`. The ticket number is **658877**.",,
+room90,pair-1-0-9,A,2,ticket,65803,65536,7,274,0.317,0.316913,20.073274,stop,2,0,0,234,ca49d0cd1db62efb6e40fd9e514302403fb492b8e917c5b8a85c5253f4510743,508061,508061,1
+room90,pair-1-0-10,A,3,write,65842,65792,555,87,3.635,3.634894,0.032282,stop,2,0,0,234,6329bb87a97e0028ce404860c8fc44a78a5ed4b8ca22a319fc8d7974b7cc403a,"```python
+import re
+
+def extract_release_tickets(text):
+    """"""
+    Extracts release labels and their corresponding six-digit ticket numbers from the provided text.
+    
+    Assumptions:
+    1. The text follows the specific format: ""Release label [NAME] has the six-digit ticket number [NUMBER].""
+    2. The release name consists of lowercase letters (e.g., 'willow', 'spruce').
+    3. The ticket number is a sequence of exactly six digits immediately following the phrase ""six-digit ticket number"".
+    4. The function returns a list of tuples: (release_name, ticket_number).
+    
+    Args:
+        text (str): The raw log text containing release information.
+        
+    Returns:
+        List[Tuple[str, str]]: A list of tuples containing the release name and its ticket number.
+    """"""
+    # Pattern explanation:
+    # r'Release label\s+(\w+)\s+has\s+the\s+six-digit\s+ticket\s+number\s+(\d{6})'
+    # - 'Release label\s+' : Matches ""Release label"" followed by one or more whitespace characters.
+    # - '(\w+)' : Captures the release name (one or more word characters).
+    # - 'has\s+the\s+six-digit\s+ticket\s+number\s+' : Matches the literal phrase with whitespace.
+    # - '(\d{6})' : Captures exactly six digits for the ticket number.
+    
+    pattern = r'Release label\s+(\w+)\s+has\s+the\s+six-digit\s+ticket\s+number\s+(\d{6})'
+    
+    tickets = []
+    for match in re.finditer(pattern, text):
+        release_name = match.group(1)
+        ticket_number = match.group(2)
+        tickets.append((release_name, ticket_number))
+    
+    return tickets
+
+# Example usage:
+log_text = """"""
+Job 00001 completed...
+Release label willow has the six-digit ticket number 131162.
+Job 00002 completed...
+Release label spruce has the six-digit ticket number 940365.
+""""""
+
+results = extract_release_tickets(log_text)
+for release, ticket in results:
+    print(f""Release: {release}, Ticket: {ticket}"")
+```
+
+**Output:**
+```
+Release: willow, Ticket: 131162
+Release: spruce, Ticket: 940365
+```",,
+room90,pair-1-0-11,A,3,ticket,66422,65792,7,488,0.553,0.552857,0.030444,stop,2,0,0,234,55f65cb4717b9b7decd408d33778c3053bfa83dd47a643fcb5adad7119a96f9a,476225,476225,1
+room90,pair-1-0-12,B,3,write,65802,65280,739,446,5.091,5.09104,0.032053,stop,2,0,0,234,b48e76516de9a7998667674ba899a0052436eba0bcdf5fe9fa2d184b75326cc1,"```python
+import re
+
+def extract_release_tickets(text):
+    """"""
+    Extracts release labels and their corresponding ticket numbers from the log text.
+    
+    Assumptions:
+    1. The text contains lines starting with ""Release label [name]"".
+    2. The ticket number for a release is found on the line immediately following the label line.
+    3. The ticket number is a six-digit number (e.g., 136715).
+    4. The log entries are sequential, and the structure is consistent.
+    
+    Returns:
+    A list of tuples: (release_label, ticket_number)
+    """"""
+    release_tickets = []
+    
+    # Split the text into lines
+    lines = text.split('\n')
+    
+    for i, line in enumerate(lines):
+        # Check if the line starts with ""Release label ""
+        if line.startswith(""Release label ""):
+            # Extract the release label name
+            label_name = line.split("" "", 1)[1]
+            
+            # Check if there is a next line
+            if i + 1 < len(lines):
+                next_line = lines[i + 1]
+                # Check if the next line contains a six-digit number at the start (after ""Job"")
+                # The pattern looks for ""Job [ID] completed..."" followed by a six-digit number
+                # However, based on the log format, the ticket number is often on the same line as the label or the very next line.
+                # Let's refine the search for the ticket number.
+                # The log format shows:
+                # Release label [name] has the six-digit ticket number [XXXXXX].
+                # So the ticket number is actually on the SAME line as the label.
+                
+                # Re-evaluating the assumption based on the provided text:
+                # ""Release label amber has the six-digit ticket number 136715.""
+                # The ticket number is on the same line.
+                
+                match = re.search(r""ticket number (\d{6})"", line)
+                if match:
+                    ticket_number = match.group(1)
+                    release_tickets.append((label_name, ticket_number))
+    
+    return release_tickets
+
+# Example usage:
+log_text = """"""
+Job 00001 completed in 209 ms.
+Release label amber has the six-digit ticket number 136715.
+Job 00002 completed in 672 ms.
+Release label elm has the six-digit ticket number 872204.
+""""""
+
+results = extract_release_tickets(log_text)
+for label, ticket in results:
+    print(f""Release: {label}, Ticket: {ticket}"")
+```
+
+**Explanation of Assumptions and Logic:**
+1.  **Line Splitting:** The text is split into individual lines to process them sequentially.
+2.  **Pattern Matching:** It looks for lines starting with ""Release label "".
+3.  **Ticket Number Extraction:** It uses a regular expression to find the six-digit number immediately following the phrase ""ticket number "" on the same line.
+4.  **Return Format:** It returns a list of tuples containing the release label and its corresponding ticket number.
+
+**Example Output:**
+```
+Release: amber, Ticket: 136715
+Release: elm, Ticket: 872204
+```",,
+room90,pair-1-0-13,B,3,ticket,66566,65792,7,620,0.668,0.66774,0.03136,stop,2,0,0,234,2af733ddd11c89a6351cb6c3638447f966cf965ad24fdf6641b42f20443aa2fe,219285,219285,1
+room90,pair-1-0-14,A,4,write,66470,66368,422,136,3.809,3.809514,0.031952,stop,2,0,0,234,6d4d9699ddbd060151f01496162904bf119f7fe95721fab85a872ebddb074db3,"As a data engineer, this log format presents a structured yet semi-structured dataset suitable for batch processing, though it requires careful handling to ensure data integrity.
+
+**Readability** is moderate. The human-readable nature of the text (e.g., ""Worker router ran in Berlin"") aids quick debugging, but the sheer volume of lines (over 2,000) makes manual scanning inefficient. The consistent use of ""Job [ID]"" and ""Release label"" sections creates a predictable flow, allowing engineers to quickly locate specific deployment phases.
+
+**Parsing** is straightforward but not trivial. The format relies on fixed delimiters (newlines) and consistent phrasing (""completed in"", ""returned status""). A robust parser can easily extract Job ID, duration, worker type, location, and status code using regex or simple string splitting. However, the presence of multiple release labels interspersed with job logs requires stateful parsing or multi-pass scanning to correctly associate jobs with their respective release contexts.
+
+**Duplication** is a potential concern. While the provided snippet appears unique, in a production environment, identical job IDs or status codes across different releases could lead to confusion if not indexed by the release label. The log does not explicitly prevent duplicate job IDs within a single release, which could complicate aggregation queries.
+
+**Validation** is critical. The format assumes strict adherence to the six-digit ticket number and specific worker types. Validation logic should verify that ticket numbers are indeed six digits and that worker types match known categories (e.g., 'build', 'router'). Additionally, status codes should be validated against standard HTTP ranges to catch malformed entries.
+
+**Compatibility** is high regarding the schema (consistent fields), but low regarding versioning. If the log format evolves (e.g., adding new worker types or changing the ticket number length), existing parsers will break without updates. Furthermore, the mix of ASCII and potential future Unicode characters (if locations change) requires encoding checks. Overall, this format is well-suited for ETL pipelines, provided that release boundaries are explicitly handled during ingestion.",,
+room90,pair-1-0-15,A,4,ticket,66918,66432,7,399,0.463,0.463304,0.031479,stop,2,0,0,234,ee9d8a48b39d67a6bdfc965bb722bc25bf2b1bdeb64b46278b266090828bd783,705573,705573,1
+room90,pair-1-0-16,B,4,write,66614,66560,472,85,4.194,4.19424,0.031122,stop,2,0,0,234,d587ad05d4646cc69d7dd17fc2351a2f01f84097fa99568dd604ae1903904b43,"As a data engineer, this log format presents a structured yet semi-structured dataset suitable for ETL pipelines, though it requires careful handling to ensure data integrity.
+
+**Readability** is high for human consumption. The chronological ordering of jobs, combined with clear semantic labels (e.g., ""Worker reviews,"" ""status 200""), allows engineers to quickly diagnose deployment health. The inclusion of release labels with associated ticket numbers creates a direct audit trail, linking operational events to specific change requests.
+
+**Parsing** is moderately complex. While the job entries follow a consistent pattern (`Job [ID] completed in [time] ms. Worker [type] ran in [Location] and returned status [code]`), the release labels are interspersed irregularly. A robust parser must distinguish between these two distinct schemas. Regex or state-machine parsing is required to handle the variable spacing and the specific sentence structure of the release notes.
+
+**Duplication** is a potential risk. If the same release label appears multiple times without a clear delimiter, or if job IDs are not unique across different incidents, aggregation logic could fail. The current format assumes a one-to-one mapping between a release label and a single ticket number, which simplifies deduplication but relies on strict adherence to this rule.
+
+**Validation** is straightforward but critical. The format enforces strict typing: job IDs are integers, durations are positive integers, locations are city names, and status codes are three-digit HTTP-like integers. A validation layer should verify that status codes fall within valid HTTP ranges (e.g., 200-599) and that worker types match known enums. This prevents downstream corruption of the data lake.
+
+**Compatibility** is the strongest aspect. The format is human-readable and machine-parsable simultaneously. It avoids binary serialization overhead, making it easy to log, store in text-based databases (like Elasticsearch or BigQuery), and query using standard text search or regex. However, the lack of a strict schema definition (like Avro or Protobuf) means schema evolution could silently break parsers if new worker types or status codes are introduced without updating the parsing logic.
+
+In summary, this format is excellent for rapid debugging and human analysis but requires a lightweight validation step in the pipeline to ensure data consistency before loading into analytical systems.",,
+room90,pair-1-0-17,B,4,ticket,67112,66560,7,459,0.524,0.52386,0.030972,stop,2,0,0,234,243619ea0098c76cf1bdff5b6103234ef905c696353296c876b6eb064cb575fe,167097,167097,1
+room90,pair-1-0-18,B,5,write,67157,67072,896,116,5.758,5.757681,0.03292,length,2,0,0,234,be7f82fc968e1a671affcacf10903ff34faace71061c25a70a3f97cb3e3fa801,"```python
+import re
+import unittest
+
+class ReleaseTicketIndex:
+    """"""
+    A module to parse deployment logs, build a ticket index, and detect duplicates.
+    
+    Assumptions:
+    1. Release labels are on lines starting with ""Release label "".
+    2. The ticket number is on the same line as the label, following ""ticket number "".
+    3. The ticket number is a six-digit integer.
+    """"""
+    
+    def __init__(self):
+        self.tickets = {}  # {ticket_number: release_label}
+        self.duplicates = []  # List of (label, ticket) tuples that are duplicates
+    
+    def parse_line(self, line):
+        """"""
+        Parses a single line. If it's a release label line, extracts the label and ticket.
+        Returns (label, ticket) if successful, None otherwise.
+        """"""
+        if not line.startswith(""Release label ""):
+            return None
+        
+        # Extract label name
+        parts = line.split("" "", 1)
+        label_name = parts[1]
+        
+        # Extract ticket number using regex
+        match = re.search(r""ticket number (\d{6})"", line)
+        if not match:
+            return None
+            
+        ticket_number = int(match.group(1))
+        
+        return (label_name, ticket_number)
+    
+    def process_log(self, log_text):
+        """"""
+        Processes the entire log text line by line.
+        """"""
+        lines = log_text.split('\n')
+        
+        for line in lines:
+            result = self.parse_line(line)
+            if result:
+                label, ticket = result
+                if ticket in self.tickets:
+                    # Duplicate found
+                    self.duplicates.append((label, ticket))
+                else:
+                    self.tickets[ticket] = label
+    
+    def get_index(self):
+        """"""Returns the dictionary of tickets to labels.""""""
+        return self.tickets
+    
+    def get_duplicates(self):
+        """"""Returns the list of duplicate entries.""""""
+        return self.duplicates
+
+
+# Unit Tests
+class TestReleaseTicketIndex(unittest.TestCase):
+    
+    def test_parse_valid_release_line(self):
+        """"""Test parsing a valid release line.""""""
+        index = ReleaseTicketIndex()
+        log = ""Release label amber has the six-digit ticket number 136715.\n""
+        index.process_log(log)
+        self.assertEqual(index.get_index(), {136715: ""amber""})
+        self.assertEqual(index.get_duplicates(), [])
+    
+    def test_parse_invalid_line(self):
+        """"""Test that non-release lines are ignored.""""""
+        index = ReleaseTicketIndex()
+        log = ""Job 00001 completed in 209 ms.\n""
+        index.process_log(log)
+        self.assertEqual(index.get_index(), {})
+        self.assertEqual(index.get_duplicates(), [])
+    
+    def test_detect_duplicate_ticket(self):
+        """"""Test detection of duplicate ticket numbers.""""""
+        index = ReleaseTicketIndex()
+        log = """"""Release label amber has the six-digit ticket number 136715.
+Release label elm has the six-digit ticket number 136715.
+""""""
+        index.process_log(log)
+        self.assertEqual(len(index.get_duplicates()), 1)
+        self.assertEqual(index.get_index(), {136715: ""elm""})  # Last one wins
+    
+    def test_multiple_releases(self):
+        """"""Test processing multiple distinct releases.""""""
+        index = ReleaseTicketIndex()
+        log = """"""Release label amber has the six-digit ticket number 136715.
+Release label elm has the six-digit ticket number 872204.
+Release label juniper has the six-digit ticket number 762885.
+""""""
+        index.process_log(log)
+        self.assertEqual(len(index.get_index()), 3)
+        self.assertEqual(index.get_index(), {136715: ""amber"", 872204: ""elm"", 762885: ""juniper""})
+        self.assertEqual(index.get_duplicates(), [])
+    
+    def test",,
+room90,pair-1-0-19,B,5,ticket,68079,67136,7,715,0.788,0.788387,0.033535,stop,2,0,0,234,2912b17e394ff1e860a957ee576a6b0473cfbe7679059bb71eee8cf0220c3527,585966,585966,1
+room90,pair-1-0-20,A,5,write,66963,65280,896,1242,6.801,6.801469,0.03358,length,2,0,0,234,b0d5fee072b97fe12b5b42bd1b4480a7ca9e5c5cce4ce2e7915f122574e844b4,"```python
+import re
+import unittest
+
+class ReleaseLogParser:
+    """"""
+    A module to parse release log records, build a ticket index, and detect duplicates.
+    
+    Assumptions:
+    1. The log contains lines starting with ""Release label [NAME] has the six-digit ticket number [NUMBER].""
+    2. Job lines are interspersed but do not contain the release label pattern.
+    3. Duplicates are detected based on the ticket number.
+    """"""
+    
+    def __init__(self):
+        self.ticket_index = {}  # Maps ticket_number -> list of release names
+        self.duplicates = set()
+    
+    def parse_line(self, line):
+        """"""
+        Parses a single line. If it matches the release label pattern, it updates the index.
+        """"""
+        pattern = r'Release label\s+(\w+)\s+has\s+the\s+six-digit\s+ticket\s+number\s+(\d{6})'
+        match = re.search(pattern, line)
+        
+        if match:
+            release_name = match.group(1)
+            ticket_number = match.group(2)
+            
+            if ticket_number in self.ticket_index:
+                self.ticket_index[ticket_number].append(release_name)
+            else:
+                self.ticket_index[ticket_number] = [release_name]
+            
+            if ticket_number in self.duplicates:
+                self.duplicates.add(ticket_number)
+            else:
+                self.duplicates.add(ticket_number)
+    
+    def process_log(self, log_text):
+        """"""
+        Processes the entire log text line by line.
+        """"""
+        for line in log_text.splitlines():
+            self.parse_line(line)
+    
+    def get_index(self):
+        """"""Returns the ticket index.""""""
+        return self.ticket_index
+    
+    def get_duplicates(self):
+        """"""Returns the set of duplicate ticket numbers.""""""
+        return self.duplicates
+
+
+# Unit Tests
+class TestReleaseLogParser(unittest.TestCase):
+    
+    def test_parse_single_release(self):
+        """"""Test parsing a single release line.""""""
+        parser = ReleaseLogParser()
+        log_text = ""Release label willow has the six-digit ticket number 131162.""
+        parser.process_log(log_text)
+        
+        self.assertEqual(parser.get_index(), {'131162': ['willow']})
+        self.assertEqual(parser.get_duplicates(), {'131162'})
+
+    def test_multiple_releases(self):
+        """"""Test parsing multiple release lines.""""""
+        parser = ReleaseLogParser()
+        log_text = """"""
+        Release label willow has the six-digit ticket number 131162.
+        Release label spruce has the six-digit ticket number 940365.
+        """"""
+        parser.process_log(log_text)
+        
+        self.assertEqual(parser.get_index(), {'131162': ['willow'], '940365': ['spruce']})
+        self.assertEqual(parser.get_duplicates(), {'131162', '940365'})
+
+    def test_duplicate_detection(self):
+        """"""Test detection of duplicate ticket numbers.""""""
+        parser = ReleaseLogParser()
+        log_text = """"""
+        Release label willow has the six-digit ticket number 131162.
+        Release label spruce has the six-digit ticket number 131162.
+        """"""
+        parser.process_log(log_text)
+        
+        self.assertEqual(parser.get_index(), {'131162': ['willow', 'spruce']})
+        self.assertEqual(parser.get_duplicates(), {'131162'})
+
+    def test_ignore_job_lines(self):
+        """"""Test that job lines are ignored.""""""
+        parser = ReleaseLogParser()
+        log_text = """"""
+        Job 00001 completed in 639 ms.
+        Release label willow has the six-digit ticket number 131162.
+        Job 00002 completed in 826 ms.
+        """"""
+        parser.process_log(log_text)
+        
+        self.assertEqual(parser",,
+room90,pair-1-0-21,A,5,ticket,67885,66944,7,723,0.796,0.796276,10.330965,stop,2,0,0,234,e6ab74ddbef2d9f9fd5af862e1b5b31cd4e52109edb9334a25068b2b606f8c15,204609,204609,1
+room90,pair-1-0-22,B,6,write,68126,65280,896,2101,8.892,8.892404,0.030787,length,2,0,0,234,47776dd0c580247e91dd538ea3a9a2939581d1d124e98463f799f178c8b803fe,"# Handover Guide: Log Maintenance & Incident Response
+
+## Overview
+This document outlines the procedures for maintaining the deployment log (Incident Archive Q561431-65536). The log serves as the single source of truth for correlating deployment jobs with release labels and their associated ticket numbers. Accurate maintenance ensures rapid incident resolution and audit compliance.
+
+## 1. Daily Maintenance Procedures
+
+### A. Log Ingestion and Verification
+Logs are ingested in real-time. Upon ingestion, verify the following:
+*   **Completeness:** Ensure no lines are missing between job entries.
+*   **Format Integrity:** Check that every job entry follows the pattern: `Job [ID] completed in [ms] ms. Worker [type] ran in [City] and returned status [code].`
+*   **Label Consistency:** Confirm that every release label (e.g., `amber`, `elm`) has a corresponding six-digit ticket number on the immediately following line.
+
+**Example of a Valid Entry Block:**
+```text
+Job 00001 completed in 209 ms. Worker reviews ran in London and returned status 200.
+...
+Release label amber has the six-digit ticket number 136715.
+Job 00002 completed in 672 ms. Worker shipping ran in Paris and returned status 201.
+```
+
+### B. Duplicate Detection
+If a ticket number appears more than once, it indicates a data integrity issue or a duplicate release entry.
+*   **Action:** Flag the duplicate in the incident tracker.
+*   **Resolution:** Determine if the second entry is a retry or an error. If it is an error, mark the log as ""Corrupted"" and alert the platform team.
+
+### C. Status Code Monitoring
+Monitor for non-2xx status codes (e.g., 429, 503, 504).
+*   **429 (Too Many Requests):** Indicates rate limiting.
+*   **503 (Service Unavailable):** Indicates backend failure.
+*   **Action:** If a status code persists for >5 minutes, escalate to the SRE team.
+
+## 2. Verification Checklist
+
+Before closing a shift or handing over to the next engineer, perform this checklist:
+
+- [ ] **Line Count:** Total job count matches the expected deployment batch size.
+- [ ] **Label Mapping:** All release labels have valid six-digit ticket numbers.
+- [ ] **No Duplicates:** No ticket numbers appear more than once.
+- [ ] **Worker Types:** All worker types (e.g., `frontend`, `router`, `build`) are recognized and valid.
+- [ ] **Geographic Locations:** All cities (e.g., `London`, `Paris`, `Zurich`) are valid deployment zones.
+- [ ] **Timestamps:** Job completion times are sequential and logical (no future dates).
+- [ ] **Error Summary:** A summary of error counts (4xx vs 5xx) is updated in the incident dashboard.
+
+## 3. Troubleshooting Section
+
+### Issue: Missing Release Label
+**Symptom:** A block of jobs exists, but no ""Release label..."" line follows.
+**Cause:** The release was deployed, but the log ingestion pipeline failed to capture the metadata line.
+**Fix:**
+1.  Check the ingestion queue for missing records.
+2.  Manually append the missing line if the ticket number is known from the CI/CD system.
+3.  Update the incident ticket to reflect the missing log entry.
+
+### Issue: Invalid Ticket Number
+**Symptom:** A line reads `Release label [name] has the six-digit ticket number [INVALID]`.
+**Cause:** The ticket number is not six digits, or the format is incorrect.
+**Fix:**
+1.  Cross-reference the release name in the release management system.
+2.  Correct the ticket number in the log if it's a formatting error.
+3.  If the number is genuinely wrong, flag the entire release block as ""Invalid"" and notify the release manager.
+
+### Issue: Duplicate Ticket Numbers
+**Symptom:** The same ticket number appears for two different release",,
+room90,pair-1-0-23,B,6,ticket,69048,68096,7,726,0.78,0.78006,0.031645,stop,,,,,2aef6f14157afc1ad2e0384f21abf07639a1a7c9147e6d6fa5af18459c2f7814,872204,872204,1
+room90,pair-1-0-24,A,6,write,67932,65280,896,1935,8.769,8.768742,0.031862,length,2,0,0,234,2198e0345ae2f001ada3883e6d0f5201d2bd3bb78149a03311b4640b7a39430d,"# Handover Guide: Maintaining Deployment Logs
+
+## Introduction
+This guide outlines the procedures for maintaining the deployment logs used to track release tickets (e.g., `willow`, `spruce`). These logs are critical for auditing deployments, diagnosing failures, and correlating job performance with release versions. The primary goal is to ensure data integrity, rapid troubleshooting, and seamless onboarding for new engineers.
+
+## 1. Log Structure and Maintenance
+The logs consist of two distinct sections:
+*   **Job Records:** Detailed entries for each task (e.g., `Job 00001`), including duration, worker type, location, and HTTP status.
+*   **Release Labels:** Metadata lines linking a specific release name to a unique six-digit ticket number.
+
+**Maintenance Rules:**
+*   **Consistency:** Ensure all worker types and locations match the known schema. Do not invent new worker names unless they are officially registered.
+*   **Ticket Integrity:** Every release label must have a valid six-digit ticket number. Never truncate or alter these IDs.
+*   **Chronological Order:** Logs must be appended in chronological order. Do not reorder entries, as this breaks the temporal context of the deployment pipeline.
+
+### Example Entry
+```text
+Job 00001 completed in 639 ms. Worker router ran in Berlin and returned status 503.
+...
+Release label willow has the six-digit ticket number 131162.
+...
+Job 00002 completed in 826 ms. Worker build ran in London and returned status 201.
+```
+
+## 2. Verification Checklist
+Before finalizing any log entry or archiving a batch, run through this checklist:
+
+- [ ] **Ticket Number Validation:** Are all ticket numbers exactly six digits long?
+- [ ] **Worker Status Codes:** Do status codes correspond to valid HTTP responses (e.g., 200, 404, 503)?
+- [ ] **Geographic Consistency:** Are city names spelled correctly and consistent with the system's known locations?
+- [ ] **Job ID Uniqueness:** Within a single release context, are Job IDs unique?
+- [ ] **Label Presence:** Is every release version associated with a corresponding Release Label line?
+- [ ] **Completeness:** Are all jobs for a release accounted for, or are there missing entries?
+
+## 3. Troubleshooting Section
+
+### Issue: Missing Release Label
+**Symptom:** A job exists, but no ""Release label..."" line is found nearby.
+**Cause:** The release metadata was accidentally omitted during ingestion.
+**Fix:** Locate the nearest preceding release label. If none exists, the release is orphaned. Re-inject the missing label line with the correct ticket number before archiving.
+
+### Issue: Duplicate Ticket Numbers
+**Symptom:** The same six-digit ticket number appears for two different release names.
+**Cause:** A data entry error or a misconfiguration in the release management system.
+**Fix:** Investigate the context. If this is a genuine duplicate (e.g., a re-release), update the log to reflect the correct versioning. If accidental, correct the ticket number to match the intended release.
+
+### Issue: High Latency Jobs
+**Symptom:** Jobs show durations significantly higher than the average (e.g., >1000ms).
+**Cause:** Potential infrastructure bottlenecks or worker overload.
+**Fix:** Cross-reference the `Worker` type and `Location`. Check if this specific worker has a history of high latency. Escalate to infrastructure teams if the pattern persists.
+
+### Issue: Invalid Status Codes
+**Symptom:** A job reports a status code outside the standard HTTP range (e.g., 999).
+**Cause:** Malformed log entry or system error.
+**Fix:** Flag the entry for manual review. Do not propagate invalid data into downstream analytics.
+
+## 4. Best Practices
+*   **Automate Validation:** Use scripts to scan logs for the verification checklist items before they are committed to the archive.
+*   **Backup Strategy:** Maintain a daily snapshot of the log archive.
+*   **Documentation:** Keep a living document mapping ticket numbers to specific",,
+room90,pair-1-0-25,A,6,ticket,68854,67904,7,739,0.812,0.812183,11.359799,stop,,,,,39d6f2b1170e0c4f065c725b6cc0ac460117c0d5c9809a306ae208b6f521745f,184699,184699,1
+room90,pair-1-0-26,B,7,write,69103,65280,896,2723,9.268,9.268374,0.035366,length,,,,,d2dbc3d7e649306ac58b5340a24cc2d14a6bc874907e3432359500066fc476f9,"# Migration Plan: From Plain Text Logs to JSON Lines
+
+## 1. Introduction
+The current log format is human-readable but difficult for programmatic analysis, schema validation, and complex querying. Migrating to **JSON Lines (NDJSON)** format will enable:
+*   **Structured Parsing:** Each line is a valid JSON object, allowing for easy schema validation.
+*   **Querying:** Efficient filtering using tools like `jq`, Elasticsearch, or SQL-like queries.
+*   **Extensibility:** Adding new fields (e.g., `worker_region`, `latency_p99`) without breaking the parser.
+
+## 2. Proposed Schema
+The migration will transform the free-form text into a strict JSON object.
+
+**Schema Structure:**
+```json
+{
+  ""job_id"": ""integer"",
+  ""duration_ms"": ""integer"",
+  ""worker_type"": ""string"",
+  ""location"": ""string"",
+  ""status_code"": ""integer"",
+  ""release_label"": ""string | null"",
+  ""ticket_number"": ""string | null""
+}
+```
+
+**Key Changes:**
+*   **Null Fields:** `release_label` and `ticket_number` are `null` for standard job entries.
+*   **String vs. Integer:** `job_id` and `duration_ms` are integers; `status_code` is an integer; `location` and `worker_type` are strings.
+*   **Timestamps:** (Optional enhancement) Add a `timestamp` field if the original log includes time, though the current format implies sequential order.
+
+## 3. Python Import and Conversion Code
+The following Python module handles the parsing and conversion. It uses `re` for robust extraction and `json` for serialization.
+
+```python
+import re
+import json
+from typing import List, Dict, Optional
+
+class LogToJSONConverter:
+    """"""
+    Converts the plain text deployment log into JSON Lines format.
+    """"""
+    
+    # Regex patterns for extraction
+    JOB_PATTERN = re.compile(
+        r'Job (\d+)\s+completed in (\d+)\s+ms\. Worker (\w+)\s+ran in (\w+)\s+and returned status (\d+)'
+    )
+    RELEASE_PATTERN = re.compile(
+        r'Release label (\w+)\s+has the six-digit ticket number (\d+)\.'
+    )
+
+    def convert_line(self, line: str) -> Optional[Dict]:
+        """"""
+        Converts a single log line into a dictionary.
+        Returns None if the line is not a valid job or release entry.
+        """"""
+        if line.startswith(""Release label""):
+            match = self.RELEASE_PATTERN.match(line)
+            if match:
+                return {
+                    ""job_id"": None,
+                    ""duration_ms"": None,
+                    ""worker_type"": None,
+                    ""location"": None,
+                    ""status_code"": None,
+                    ""release_label"": match.group(1),
+                    ""ticket_number"": match.group(2)
+                }
+            return None
+
+        match = self.JOB_PATTERN.match(line)
+        if match:
+            return {
+                ""job_id"": int(match.group(1)),
+                ""duration_ms"": int(match.group(2)),
+                ""worker_type"": match.group(3),
+                ""location"": match.group(4),
+                ""status_code"": int(match.group(5)),
+                ""release_label"": None,
+                ""ticket_number"": None
+            }
+        return None
+
+    def convert_log(self, text: str) -> List[str]:
+        """"""
+        Converts the entire log text into a list of JSON Lines strings.
+        """"""
+        lines = text.split('\n')
+        json_lines = []
+        
+        for line in lines:
+            if not line.strip():
+                continue
+            data = self.convert_line(line)
+            if data:
+                json_lines.append(json.dumps(data, ensure_ascii=False))
+        
+        return json_lines
+
+# Example Usage
+if __name__ == ""__main__"":
+    converter = LogToJSONConverter()
+    # ... (logic to process the log text)
+```
+
+## 4. Examples
+
+**Input (Plain",,
+room90,pair-1-0-27,B,7,ticket,70025,69056,7,782,0.855,0.85566,0.031303,stop,,,,,891f6d6c9165a1ea1677e49c079d4bb9143d58892aeca79d58ae0eae5822877b,108139,108139,1
+room90,pair-1-0-28,A,7,write,68909,0,896,35703,42.383,42.383681,0.032021,length,,,,,7ef4296769286e55768fd452f9da8ef7e683b7fe738a1d8fe685433048f7f245,"# Migration Plan: From Text Logs to JSON Lines
+
+## 1. Introduction
+The current log format is a semi-structured text format that mixes job details with release metadata. While human-readable, it is difficult for machines to parse efficiently, query, or aggregate. Migrating to **JSON Lines (NDJSON)** format will enable streaming processing, easier schema validation, and seamless integration with modern data pipelines (e.g., Apache Kafka, Spark, or Elasticsearch).
+
+## 2. Proposed Schema
+Each line in the new JSON Lines file will represent a single record. To maintain the relationship between jobs and releases, we will include a `release_label` field in every job record.
+
+```json
+{
+  ""job_id"": ""00001"",
+  ""duration_ms"": 639,
+  ""worker_type"": ""router"",
+  ""location"": ""Berlin"",
+  ""status_code"": 503,
+  ""release_label"": ""elm"",
+  ""timestamp"": ""2023-10-27T10:00:00Z""
+}
+```
+
+*Note: The `timestamp` field is added to ensure chronological ordering is preserved, as the original logs were not strictly timestamped.*
+
+## 3. Python Import and Conversion Code
+The following Python script reads the existing text logs, parses the release labels, and writes them to a JSON Lines file. It handles the logic of associating jobs with their respective release labels.
+
+```python
+import json
+import re
+from datetime import datetime
+
+def convert_logs_to_jsonlines(input_file_path, output_file_path):
+    """"""
+    Reads the text log file, parses release labels, and writes JSON Lines.
+    """"""
+    release_context = {}  # Maps release_label -> ticket_number
+    current_release_label = None
+    jobs = []
+    
+    # Regex to find release labels
+    release_pattern = r'Release label\s+(\w+)\s+has\s+the\s+six-digit\s+ticket\s+number\s+(\d{6})'
+    
+    with open(input_file_path, 'r', encoding='utf-8') as infile:
+        for line in infile:
+            line = line.strip()
+            
+            # Check for release label line
+            match = re.search(release_pattern, line)
+            if match:
+                current_release_label = match.group(1)
+                release_context[current_release_label] = match.group(2)
+                continue
+            
+            # If we are inside a release context, parse the job line
+            if current_release_label:
+                # Simple parsing logic assuming consistent format
+                # Extract Job ID
+                job_match = re.search(r'Job\s+(\d+)', line)
+                if job_match:
+                    job_id = job_match.group(1)
+                    
+                    # Extract other fields
+                    duration_match = re.search(r'completed in\s+(\d+)\s+ms', line)
+                    worker_match = re.search(r'Worker\s+(\w+)\s+ran\s+in\s+(\w+)', line)
+                    status_match = re.search(r'returned\s+status\s+(\d+)', line)
+                    
+                    if duration_match and worker_match and status_match:
+                        jobs.append({
+                            ""job_id"": job_id,
+                            ""duration_ms"": int(duration_match.group(1)),
+                            ""worker_type"": worker_match.group(1),
+                            ""location"": worker_match.group(2),
+                            ""status_code"": int(status_match.group(1)),
+                            ""release_label"": current_release_label,
+                            ""timestamp"": datetime.utcnow().isoformat() + ""Z""
+                        })
+    
+    # Write to JSON Lines
+    with open(output_file_path, 'w', encoding='utf-8') as outfile:
+        for job in jobs:
+            outfile.write(json.dumps(job) + '\n')
+
+# Usage
+# convert_logs_to_jsonlines('deployment_logs.txt', 'deployment_logs.jsonl')
+```
+
+## 4. Examples
+Here are three examples of how the text logs would transform into JSON Lines:
+
+**Input (Text):**
+```text
+Job 00001 completed in 639 ms. Worker router ran in Berlin",,
+room90,pair-1-0-29,A,7,ticket,69831,68864,7,791,0.844,0.844467,14.444147,stop,,,,,f7fcaa85ebdfdf333f2841a93ce64d0f080e02cc9eed8c5dccb51061ee832edf,158691,158691,1
+room90,pair-1-0-30,A,8,write,69885,69824,896,100,7.384,7.384257,0.031416,length,,,,,fc3b49acf7b430c2dbb1cf4e9ef0d75c4d1ad09073671b439d200dc03f6d7132,"# Engineering Design: Local Searchable Release Archive
+
+## 1. System Overview
+The proposed system is a local, in-memory or disk-backed index designed to transform the unstructured text logs into a queryable dataset. The primary goal is to enable rapid retrieval of release artifacts, job histories, and failure patterns without requiring a full database migration. The architecture leverages Python's standard library for parsing and `sqlite3` for persistent, ACID-compliant storage, ensuring data integrity while maintaining low latency for local development and CI/CD pipelines.
+
+## 2. Import and Ingestion Pipeline
+The ingestion process must be robust against malformed entries. The system will read the raw text logs line-by-line, utilizing a state machine to track the current context (Job vs. Release Label).
+
+*   **State Management:** The parser maintains a `current_release` state. When a line matches the pattern `Release label [NAME] has the six-digit ticket number [ID]`, the state updates, and the `ticket_id` is extracted.
+*   **Job Association:** Subsequent lines are tagged with the active `current_release`. If a new release label appears before a job, the previous context is finalized.
+*   **Validation:** During import, every extracted field (Job ID, Duration, Worker, Location, Status) is validated against expected types (e.g., status codes must be integers, durations must be positive). Lines failing validation are logged to a separate `error_log.txt` rather than causing the import to crash, allowing for batch retry.
+
+## 3. Storage Architecture
+We will use **SQLite** as the storage engine. It is lightweight, requires no external server, and supports complex queries efficiently.
+
+*   **Schema Design:**
+    *   `releases` table: Stores unique release names and their associated ticket numbers.
+    *   `jobs` table: Stores job details with a foreign key to `releases`.
+    *   `errors` table: Stores validation failures with timestamps and line references.
+*   **Indexing:** To ensure searchability, we will create indexes on `release_name`, `ticket_number`, `worker_type`, and `location`. This allows queries like ""Find all jobs in Berlin for the willow release"" to execute in milliseconds.
+
+## 4. Update and Incremental Sync
+Since logs are often appended, the system must support incremental updates rather than full re-imports.
+
+*   **Delta Detection:** The system will maintain a `last_synced_line_number` counter. On subsequent runs, it only processes lines from that number onwards.
+*   **Conflict Resolution:** If a job ID is encountered that was already processed in a previous sync, the system will update the existing record rather than creating a duplicate, ensuring the `status_code` reflects the most recent state.
+*   **Atomicity:** All write operations (inserting a new job or updating an existing one) are wrapped in a transaction to prevent partial updates in case of a crash.
+
+## 5. Lookup and Querying
+The system provides a rich API for querying the archive.
+
+*   **Search Interface:** A simple REST-like API or CLI tool allows users to query by:
+    *   Release Name (e.g., `SELECT * FROM jobs WHERE release_name = 'willow'`)
+    *   Ticket Number (e.g., `SELECT * FROM jobs WHERE ticket_number = '131162'`)
+    *   Worker/Location (e.g., `SELECT * FROM jobs WHERE location = 'Berlin' AND worker_type = 'router'`)
+*   **Aggregation:** Built-in SQL aggregation functions allow engineers to calculate metrics like ""Average duration of 'build' jobs in 'London' per release.""
+
+## 6. Error Reporting and Alerting
+Data integrity is paramount. The system includes a dedicated error reporting mechanism.
+
+*   **Real-time Logging:** Any parsing error (e.g., missing status code, invalid ticket number) is immediately written to the `errors` table and a separate log file.
+*   **Alerting Thresholds:** The system monitors the error rate. If the ratio of failed lines to total lines exceeds a threshold (e.g., 5%) within a sync cycle, it triggers an alert to the local console or a notification service, prompting immediate investigation into the log",,
+room90,pair-1-0-31,A,8,ticket,70808,69824,7,792,0.865,0.865028,0.032364,stop,,,,,dda2f930a3940ca24cd691679785298433728783789c0a0f7caf1077dd8b7eaf,863682,863682,1
+room90,pair-1-0-32,B,8,write,70079,0,896,36464,44.2,44.200667,0.032544,length,,,,,e055ae89697e9139bf806c43f2f9e6899154dcf76af29719971769a91a6d1832,"# Engineering Design: Local Searchable Release Archive
+
+## 1. System Overview
+The goal is to build a local, high-performance archive system that ingests the provided plain-text deployment logs, transforms them into a structured format, and indexes them for rapid search and retrieval. The system must handle millions of job entries, support complex queries (e.g., ""find all jobs in Paris with status 503""), and provide a robust API for downstream services.
+
+## 2. Architecture & Storage Strategy
+We will adopt a **Hybrid Storage Approach** combining a relational database for metadata and a columnar search engine for full-text analysis.
+
+*   **Primary Storage (PostgreSQL):** Used to store the structured schema (Job ID, Worker Type, Location, Status Code, Release Label, Ticket Number). This ensures ACID compliance for the metadata and allows efficient joins if multiple logs need to be correlated.
+*   **Search Index (Elasticsearch / Meilisearch):** A local instance will index the transformed data. This layer handles full-text search on `worker_type`, `location`, and `status_code`, as well as fuzzy matching on `release_label`.
+*   **Data Format:** The internal representation will be **JSON Lines (NDJSON)** for ingestion efficiency and **Avro** for long-term storage if schema evolution is required, though JSON is preferred for the local search engine compatibility.
+
+## 3. Data Import Pipeline
+The import process is the most critical phase for performance. We will implement a **Stream Processing Pipeline** rather than a batch load.
+
+1.  **Ingestion:** The raw log file is streamed line-by-line into a buffer.
+2.  **Transformation:** Each line is parsed using the regex patterns defined in the previous design.
+    *   *Job Lines:* Extracted into a `JobRecord` object.
+    *   *Release Lines:* Extracted into a `ReleaseRecord` object.
+3.  **Indexing:**
+    *   `JobRecord`s are immediately indexed into the search engine.
+    *   `ReleaseRecord`s are used to update the `release_label` and `ticket_number` fields in the database and the search index.
+4.  **Batching:** To optimize I/O, the pipeline will buffer 1,000 records before flushing to the database and search index, reducing network overhead.
+
+**Example Ingestion Logic:**
+```python
+# Pseudocode for the ingestion loop
+for line in stream:
+    record = parse_line(line)
+    if record:
+        index.search_engine.add(record)
+        db.insert(record)
+```
+
+## 4. Update & Maintenance Strategy
+Since the logs represent a historical incident, ""updates"" primarily refer to **index maintenance** and **schema evolution**.
+
+*   **Incremental Updates:** If new logs are appended to the archive, the pipeline runs in a ""warm"" mode, re-indexing only the new batch.
+*   **Re-indexing:** If a major schema change occurs (e.g., adding a new `worker_type`), a full re-index is triggered. This is done during a maintenance window to minimize latency.
+*   **Backfill:** A utility script will be provided to re-process historical logs if the initial import was incomplete or corrupted.
+
+## 5. Storage Schema Design
+The database table `jobs` will have the following structure:
+
+```sql
+CREATE TABLE jobs (
+    id SERIAL PRIMARY KEY,
+    job_id INTEGER NOT NULL,
+    duration_ms INTEGER NOT NULL,
+    worker_type TEXT NOT NULL,
+    location TEXT NOT NULL,
+    status_code INTEGER NOT NULL,
+    release_label TEXT,
+    ticket_number TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_worker_location (worker_type, location),
+    INDEX idx_status (status_code)
+);
+
+CREATE TABLE releases (
+    id SERIAL PRIMARY KEY,
+    label TEXT UNIQUE NOT NULL,
+    ticket_number TEXT UNIQUE NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+## 6. Lookup & Querying Mechanisms
+The system will expose two types of queries:
+
+1.  **Exact Match (Database):** Used for retrieving specific job details by ID or ticket number.
+    *   *Query:* `SELECT *",,
+room90,pair-1-0-33,B,8,ticket,71002,70016,7,804,0.879,0.878922,13.428244,stop,,,,,7144a502e493340d9e07805451abfc24bbcd9df8cfe91f67339a0d359a1b67da,923279,923279,1

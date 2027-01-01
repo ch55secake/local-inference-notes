@@ -1,0 +1,421 @@
+case,size,turn,slot,role,task,group,raw,preload,query,expected,lookups,fallback,input,reused,first_token_ms,first_text_ms,client_s,output,finish,reply,exact,command_s,checks_s,boundary,active
+rotated-65536-0-0-query,65536,0,0,query,4,rotated-0,False,False,"In rtx3060/qwen35/stride/audit.py, what is the name of the last positional parameter of the top-level Python function planned? Return only its name without quotes.",limit,0,0,64688,0,32664,32664,32.711,3,stop,repeats,0,32.770225,0.031302,64576,2
+rotated-65536-0-1-edit,65536,0,1,edit,4,rotated-1,False,False,shift_stats.summary,"def summary(block, rows, total, policies=POLICIES):
+    for key in policies:
+        chosen = [x for x in rows if x[""policy""] == key]
+        out = {
+            ""block"": block,
+            ""policy"": key,
+            ""requests"": len(chosen),
+            ""correct"": sum(r[""correct""] for r in chosen),
+        }
+        for visit, category in enumerate((""open"", ""edit"", ""follow""), 1):
+            subset = [r for r in chosen if r[""visit""] == visit]
+            out.update(
+                {
+                    category + ""_hits"": sum(x[""reused""] > 0 for x in subset),
+                    category + ""_tokens"": sum(x[""reused""] for x in subset),
+                    category + ""_s"": round(total(subset), 6),
+                }
+            )
+        out[""return_s""] = round(total([r for r in chosen if r[""visit""] > 1]), 6)
+        out[""all_s""] = round(total(chosen), 6)
+        yield out",25,0,64934,0,32844,32844,33.383,246,stop,"```python
+def summary(block, rows, total, policies=POLICIES):
+    for key in policies:
+        chosen = [x for x in rows if x[""policy""] == key]
+        out = {
+            ""block"": block,
+            ""policy"": key,
+            ""visits"": len(chosen),
+            ""correct"": sum(r[""correct""] for r in chosen),
+        }
+        for visit, category in enumerate((""open"", ""edit"", ""follow""), 1):
+            subset = [r for r in chosen if r[""visit""] == visit]
+            out.update(
+                {
+                    category + ""_hits"": sum(x[""reused""] > 0 for x in subset),
+                    category + ""_tokens"": sum(x[""reused""] for x in subset),
+                    category + ""_s"": round(total(subset), 6),
+                }
+            )
+        out[""return_s""] = round(total([r for r in chosen if r[""visit""] > 1]), 6)
+        out[""all_s""] = round(total(chosen), 6)
+        yield out
+```",0,33.440959,14.451002,64576,2
+rotated-65536-1-1-query,65536,1,1,query,4,rotated-1,False,False,"In rtx3060/qwen35/stride/audit.py, what is the name of the last positional parameter of the top-level Python function planned? Return only its name without quotes.",limit,0,0,64688,64576,147,147,0.176,2,stop,limit,1,0.230291,13.41824,64576,2
+rotated-65536-1-0-edit,65536,1,0,edit,4,rotated-0,False,False,shift_stats.summary,"def summary(block, rows, total, policies=POLICIES):
+    for key in policies:
+        chosen = [x for x in rows if x[""policy""] == key]
+        out = {
+            ""block"": block,
+            ""policy"": key,
+            ""requests"": len(chosen),
+            ""correct"": sum(r[""correct""] for r in chosen),
+        }
+        for visit, category in enumerate((""open"", ""edit"", ""follow""), 1):
+            subset = [r for r in chosen if r[""visit""] == visit]
+            out.update(
+                {
+                    category + ""_hits"": sum(x[""reused""] > 0 for x in subset),
+                    category + ""_tokens"": sum(x[""reused""] for x in subset),
+                    category + ""_s"": round(total(subset), 6),
+                }
+            )
+        out[""return_s""] = round(total([r for r in chosen if r[""visit""] > 1]), 6)
+        out[""all_s""] = round(total(chosen), 6)
+        yield out",27,0,64934,64576,328,328,0.909,245,stop,"```python
+def summary(block, rows, total, policies=POLICIES):
+    for key in policies:
+        chosen = [x for x in rows if x[""policy""] == key]
+        out = {
+            ""block"": block,
+            ""policy"": key,
+            ""requests"": len(chosen),
+            ""correct"": sum(r[""correct""] for r in chosen),
+        }
+        for visit, category in enumerate((""open"", ""edit"", ""follow""), 1):
+            subset = [r for r in chosen if r[""visit""] == visit]
+            out.update(
+                {
+                    category + ""_hits"": sum(x[""reused""] > 0 for x in subset),
+                    category + ""_tokens"": sum(x[""reused""] for x in subset),
+                    category + ""_s"": round(total(subset), 6),
+                }
+            )
+        out[""return_s""] = round(total([r for r in chosen if r[""visit""] > 1]), 6)
+        out[""all_s""] = round(total(chosen), 6)
+        yield out
+```",1,0.960647,0.032735,64576,2
+rotated-65536-2-1-edit,65536,2,1,edit,5,rotated-1,False,False,board.integrate,"def integrate(points, start, end, lag=0.25):
+    """"""Linear interpolation with constant extension at the recording edges.
+
+    Shift the integration window forward by half the preceding second to
+    place each rolling average at its midpoint. Return joules and the
+    duration outside the sample range. Times are in seconds.
+    """"""
+    if end <= start:
+        raise ValueError(""Reversed interval"")
+    start += lag
+    end += lag
+    before = max(0, points[0][0] - start)
+    after = max(0, end - points[-1][0])
+    if before + after >= end - start:
+        raise ValueError(""No board samples covering the interval"")
+    energy = before * points[0][1] + after * points[-1][1]
+    for (a, x), (b, y) in pairwise(points):
+        lo = max(a, start)
+        hi = min(b, end)
+        if hi > lo:
+            power = x + (y - x) * ((lo - a) + (hi - lo) / 2) / (b - a)
+            energy += power * (hi - lo)
+    return energy, before + after",30,0,64964,64576,331,331,0.983,275,stop,"```python
+def integrate(points, start, end, lag=0.25):
+    """"""Linear interpolation with constant extension at the recording edges.
+
+    Shift the integration window forward by half the preceding second to
+    place each rolling average at its midpoint. Return joules and the
+    duration outside the sample range. Times are in seconds.
+    """"""
+    if end <= start:
+        raise ValueError(""Reversed interval"")
+    start += lag
+    end += lag
+    before = max(0, points[0][0] - start)
+    after = max(0, end - points[-1][0])
+    if before + after >= end - start:
+        raise ValueError(""No board samples covering the interval"")
+    energy = before * points[0][1] + after * points[-1][1]
+    for (a, x), (b, y) in pairwise(points):
+        lo = max(a, start)
+        hi = min(b, end)
+        if hi > lo:
+            power = x + (y - x) * ((lo - a) + (hi - lo) / 2) / (b - a)
+            energy += power * (hi - lo)
+    return energy, before + after
+```",1,1.03509,0.032245,64576,2
+rotated-65536-2-0-query,65536,2,0,query,5,rotated-0,False,False,"In rtx3060/qwen35/stride/bench.py, what is the name of the last positional parameter of the top-level Python function parse_widths? Return only its name without quotes.",text,0,0,64690,64576,172,172,0.214,3,stop,widths,0,0.274076,0.030531,64576,2
+rotated-65536-3-0-edit,65536,3,0,edit,5,rotated-0,False,False,board.integrate,"def integrate(points, start, end, lag=0.25):
+    """"""Linear interpolation with constant extension at the recording edges.
+
+    Shift the integration window forward by half the preceding second to
+    place each rolling average at its midpoint. Return joules and the
+    duration outside the sample range. Times are in seconds.
+    """"""
+    if end <= start:
+        raise ValueError(""Reversed interval"")
+    start += lag
+    end += lag
+    before = max(0, points[0][0] - start)
+    after = max(0, end - points[-1][0])
+    if before + after >= end - start:
+        raise ValueError(""No board samples covering the interval"")
+    energy = before * points[0][1] + after * points[-1][1]
+    for (a, x), (b, y) in pairwise(points):
+        lo = max(a, start)
+        hi = min(b, end)
+        if hi > lo:
+            power = x + (y - x) * ((lo - a) + (hi - lo) / 2) / (b - a)
+            energy += power * (hi - lo)
+    return energy, before + after",30,0,64964,64576,334,334,0.985,275,stop,"```python
+def integrate(points, start, end, lag=0.25):
+    """"""Linear interpolation with constant extension at the recording edges.
+
+    Shift the integration window forward by half the preceding second to
+    place each rolling average at its midpoint. Return joules and the
+    duration outside the sample range. Times are in seconds.
+    """"""
+    if end <= start:
+        raise ValueError(""Reversed interval"")
+    start += lag
+    end += lag
+    before = max(0, points[0][0] - start)
+    after = max(0, end - points[-1][0])
+    if before + after >= end - start:
+        raise ValueError(""No board samples covering the interval"")
+    energy = before * points[0][1] + after * points[-1][1]
+    for (a, x), (b, y) in pairwise(points):
+        lo = max(a, start)
+        hi = min(b, end)
+        if hi > lo:
+            power = x + (y - x) * ((lo - a) + (hi - lo) / 2) / (b - a)
+            energy += power * (hi - lo)
+    return energy, before + after
+```",1,1.0417,0.030262,64576,2
+rotated-65536-3-1-query,65536,3,1,query,5,rotated-1,False,False,"In rtx3060/qwen35/stride/bench.py, what is the name of the last positional parameter of the top-level Python function parse_widths? Return only its name without quotes.",text,0,0,64690,64576,147,147,0.176,2,stop,cap,0,0.235431,0.030036,64576,2
+rotated-65536-4-0-query,65536,4,0,query,6,rotated-0,False,False,"In rtx3060/qwen35/stride/position_report.py, what is the name of the last positional parameter of the top-level Python function comparison? Return only its name without quotes.",arm,0,0,64689,64640,102,102,0.127,2,stop,comparison,0,0.180617,0.030117,64576,2
+rotated-65536-4-1-edit,65536,4,1,edit,6,rotated-1,False,False,elapsed.measure,"def measure(name, suite, policy, rows, checks, total, require):
+    for i, (row, gap) in enumerate(zip(rows, checks, strict=True)):
+        require(
+            gap.case == row[""case""]
+            and gap.start + gap.seconds <= row[""start""] + 0.00001
+            and (not i or rows[i - 1][""end""] <= gap.start)
+            and abs((row[""end""] - row[""start""]) * 1000 - row[""e2e_ms""]) <= 0.0001,
+            (name, suite, i),
+        )
+    # The hint for the first request was timed immediately before the
+    # gate. Later hint calls are already in the measured interval.
+    wall = rows[-1][""end""] - checks[0].start + rows[0].get(""hint_ms"", 0) / 1000
+    active = total(rows)
+    paused = sum(r.seconds for r in checks if r.waits)
+    checking = sum(r.seconds for r in checks if not r.waits)
+    other = wall - active - paused - checking
+    require(other >= -0.0001, (name, suite, wall, other))
+    return {
+        ""launch"": name,
+        ""suite"": suite,
+        ""policy"": policy,
+        ""requests"": len(rows),
+        ""requests_s"": round(active, 4),
+        ""pauses"": sum(r.waits > 0 for r in checks),
+        ""cooling_s"": round(paused, 3),
+        ""other_checks_s"": round(checking, 4),
+        ""remaining_s"": round(other, 4),
+        ""elapsed_s"": round(wall, 4),
+    }",36,0,65088,64576,420,420,1.211,401,stop,"```python
+def measure(name, suite, policy, rows, checks, total, require):
+    for i, (row, gap) in enumerate(zip(rows, checks, strict=True)):
+        require(
+            gap.case == row[""case""]
+            and gap.start + gap.seconds <= row[""start""] + 0.00001
+            and (not i or rows[i - 1][""end""] <= gap.start)
+            and abs((row[""end""] - row[""start""]) * 1000 - row[""e2e_ms""]) <= 0.0001,
+            (name, suite, i),
+        )
+    # The hint for the first request was timed immediately before the
+    # gate. Later hint calls are already in the measured interval.
+    wall = rows[-1][""end""] - checks[0].start + rows[0].get(""hint_ms"", 0) / 1000
+    active = total(rows)
+    paused = sum(r.seconds for r in checks if r.waits)
+    checking = sum(r.seconds for r in checks if not r.waits)
+    other = wall - active - paused - checking
+    require(other >= -0.0001, (name, suite, wall, other))
+    return {
+        ""launch"": name,
+        ""suite"": suite,
+        ""policy"": policy,
+        ""requests"": len(rows),
+        ""requests_s"": round(active, 4),
+        ""pauses"": sum(r.waits > 0 for r in checks),
+        ""cooling_s"": round(paused, 4),
+        ""other_checks_s"": round(checking, 4),
+        ""remaining_s"": round(other, 4),
+        ""elapsed_s"": round(wall, 4),
+    }
+```",0,1.266882,0.030028,64576,2
+rotated-65536-5-1-query,65536,5,1,query,6,rotated-1,False,False,"In rtx3060/qwen35/stride/position_report.py, what is the name of the last positional parameter of the top-level Python function comparison? Return only its name without quotes.",arm,0,0,64689,64640,103,103,0.127,2,stop,arm,1,0.178402,0.03122,64576,2
+rotated-65536-5-0-edit,65536,5,0,edit,6,rotated-0,False,False,elapsed.measure,"def measure(name, suite, policy, rows, checks, total, require):
+    for i, (row, gap) in enumerate(zip(rows, checks, strict=True)):
+        require(
+            gap.case == row[""case""]
+            and gap.start + gap.seconds <= row[""start""] + 0.00001
+            and (not i or rows[i - 1][""end""] <= gap.start)
+            and abs((row[""end""] - row[""start""]) * 1000 - row[""e2e_ms""]) <= 0.0001,
+            (name, suite, i),
+        )
+    # The hint for the first request was timed immediately before the
+    # gate. Later hint calls are already in the measured interval.
+    wall = rows[-1][""end""] - checks[0].start + rows[0].get(""hint_ms"", 0) / 1000
+    active = total(rows)
+    paused = sum(r.seconds for r in checks if r.waits)
+    checking = sum(r.seconds for r in checks if not r.waits)
+    other = wall - active - paused - checking
+    require(other >= -0.0001, (name, suite, wall, other))
+    return {
+        ""launch"": name,
+        ""suite"": suite,
+        ""policy"": policy,
+        ""requests"": len(rows),
+        ""requests_s"": round(active, 4),
+        ""pauses"": sum(r.waits > 0 for r in checks),
+        ""cooling_s"": round(paused, 3),
+        ""other_checks_s"": round(checking, 4),
+        ""remaining_s"": round(other, 4),
+        ""elapsed_s"": round(wall, 4),
+    }",36,0,65088,64576,404,404,1.196,401,stop,"```python
+def measure(name, suite, policy, rows, checks, total, require):
+    for i, (row, gap) in enumerate(zip(rows, checks, strict=True)):
+        require(
+            gap.case == row[""case""]
+            and gap.start + gap.seconds <= row[""start""] + 0.00001
+            and (not i or rows[i - 1][""end""] <= gap.start)
+            and abs((row[""end""] - row[""start""]) * 1000 - row[""e2e_ms""]) <= 0.0001,
+            (name, suite, i),
+        )
+    # The hint for the first request was timed immediately before the
+    # gate. Later hint calls are already in the measured interval.
+    wall = rows[-1][""end""] - checks[0].start + rows[0].get(""hint_ms"", 0) / 1000
+    active = total(rows)
+    paused = sum(r.seconds for r in checks if r.waits)
+    checking = sum(r.seconds for r in checks if not r.waits)
+    other = wall - active - paused - checking
+    require(other >= -0.0001, (name, suite, wall, other))
+    return {
+        ""launch"": name,
+        ""suite"": suite,
+        ""policy"": policy,
+        ""requests"": len(rows),
+        ""requests_s"": round(active, 4),
+        ""pauses"": sum(r.waits > 0 for r in checks),
+        ""cooling_s"": round(paused, 4),
+        ""other_checks_s"": round(checking, 4),
+        ""remaining_s"": round(other, 4),
+        ""elapsed_s"": round(wall, 4),
+    }
+```",0,1.255333,0.029181,64576,2
+rotated-65536-6-1-edit,65536,6,1,edit,7,rotated-1,False,False,paths.summary,"def summary(groups, root, require):
+    for i in range(2):
+        arm, stem = f""during{i}"", f""keep{i}""
+        if (arm, stem) in groups:
+            # Both arms use spread on completed files. In-flight moves are
+            # logged separately and verified in shift_stats.
+            entries = ({**row, ""policy"": ""spread""} for row in groups[arm, stem])
+            yield from parse(root / arm / (stem + "".check""), entries, arm, require)
+    for arm in (
+        ""history"",
+        ""resident"",
+        ""trio"",
+        ""anchors"",
+        ""spread0"",
+        ""spread1"",
+        ""spread2"",
+    ):
+        if (arm, ""rotation"") in groups:
+            rows = groups[arm, ""rotation""] + groups[arm, ""edits""]
+            yield from parse(root / arm / ""priority.check"", iter(rows), arm, require)
+        for suite in (""switches"", ""projects"", ""shift0"", ""shift1"", ""shift2""):
+            if (arm, suite) in groups:
+                yield from parse(
+                    root / arm / (suite + "".check""),
+                    iter(groups[arm, suite]),
+                    arm,
+                    require,
+                )",28,0,64982,64576,341,341,0.948,293,stop,"```python
+def summary(groups, root, require):
+    for i in range(2):
+        arm, stem = f""during{i}"", f""keep{i}""
+        if (arm, stem) in groups:
+            # Both arms use spread on completed files. In-flight moves are
+            # logged separately and verified in shift_stats.
+            entries = ({**row, ""policy"": ""spread""} for row in groups[arm, stem])
+            yield from parse(root / arm / (stem + "".check""), entries, arm, require)
+    for arm in (
+        ""history"",
+        ""resident"",
+        ""trio"",
+        ""anchors"",
+        ""spread0"",
+        ""spread1"",
+        ""spread2"",
+    ):
+        if (arm, ""rotation"") in groups:
+            rows = groups[arm, ""rotation""] + groups[arm, ""edits""]
+            yield from parse(root / arm / ""priority.check"", iter(rows), arm, require)
+        for suite in (""switches"", ""projects"", ""shift0"", ""shift1"", ""shift2""):
+            if (arm, suite) in groups:
+                yield from parse(
+                    root / arm / (suite + "".check""),
+                    iter(groups[arm, suite]),
+                    arm,
+                    require,
+                )
+```",1,1.002378,0.029457,64576,2
+rotated-65536-6-0-query,65536,6,0,query,7,rotated-0,False,False,"In rtx3060/qwen35/warm/cold.py, what is the name of the last positional parameter of the top-level Python function snapshot? Return only its name without quotes.",phase,0,0,64688,64576,149,149,0.172,2,stop,phase,1,0.227647,0.031155,64576,2
+rotated-65536-7-0-edit,65536,7,0,edit,7,rotated-0,False,False,paths.summary,"def summary(groups, root, require):
+    for i in range(2):
+        arm, stem = f""during{i}"", f""keep{i}""
+        if (arm, stem) in groups:
+            # Both arms use spread on completed files. In-flight moves are
+            # logged separately and verified in shift_stats.
+            entries = ({**row, ""policy"": ""spread""} for row in groups[arm, stem])
+            yield from parse(root / arm / (stem + "".check""), entries, arm, require)
+    for arm in (
+        ""history"",
+        ""resident"",
+        ""trio"",
+        ""anchors"",
+        ""spread0"",
+        ""spread1"",
+        ""spread2"",
+    ):
+        if (arm, ""rotation"") in groups:
+            rows = groups[arm, ""rotation""] + groups[arm, ""edits""]
+            yield from parse(root / arm / ""priority.check"", iter(rows), arm, require)
+        for suite in (""switches"", ""projects"", ""shift0"", ""shift1"", ""shift2""):
+            if (arm, suite) in groups:
+                yield from parse(
+                    root / arm / (suite + "".check""),
+                    iter(groups[arm, suite]),
+                    arm,
+                    require,
+                )",28,0,64982,64576,348,348,0.955,293,stop,"```python
+def summary(groups, root, require):
+    for i in range(2):
+        arm, stem = f""during{i}"", f""keep{i}""
+        if (arm, stem) in groups:
+            # Both arms use spread on completed files. In-flight moves are
+            # logged separately and verified in shift_stats.
+            entries = ({**row, ""policy"": ""spread""} for row in groups[arm, stem])
+            yield from parse(root / arm / (stem + "".check""), entries, arm, require)
+    for arm in (
+        ""history"",
+        ""resident"",
+        ""trio"",
+        ""anchors"",
+        ""spread0"",
+        ""spread1"",
+        ""spread2"",
+    ):
+        if (arm, ""rotation"") in groups:
+            rows = groups[arm, ""rotation""] + groups[arm, ""edits""]
+            yield from parse(root / arm / ""priority.check"", iter(rows), arm, require)
+        for suite in (""switches"", ""projects"", ""shift0"", ""shift1"", ""shift2""):
+            if (arm, suite) in groups:
+                yield from parse(
+                    root / arm / (suite + "".check""),
+                    iter(groups[arm, suite]),
+                    arm,
+                    require,
+                )
+```",1,1.010931,0.029651,64576,2
+rotated-65536-7-1-query,65536,7,1,query,7,rotated-1,False,False,"In rtx3060/qwen35/warm/cold.py, what is the name of the last positional parameter of the top-level Python function snapshot? Return only its name without quotes.",phase,0,0,64688,64576,137,137,0.165,2,stop,phase,1,0.217606,0.03005,64576,2

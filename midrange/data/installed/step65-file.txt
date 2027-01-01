@@ -1,0 +1,8 @@
+Temporary log on the running server. Earlier requests may already be cached.
+Step              Ticket     Input    Reused  Token ms  Text ms
+First question    475312    65,535         0    33,751   33,751
+Follow-up         246549    65,567    65,472       133      133
+Reset             475312    65,535    65,472        87       87
+Late edit         883209    65,535    62,208     2,254    2,254
+Undo              475312    65,535    65,472       125      125
+All five tickets matched. The temporary file was removed.

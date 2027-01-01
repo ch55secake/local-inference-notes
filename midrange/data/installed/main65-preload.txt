@@ -1,0 +1,9 @@
+Preloading the file with one extra local request. Type your question now.
+Chat remembers this session. Type :reset to clear turns and keep the document. Ctrl-D to exit. Type :reload to reread the file. A change clears earlier turns.
+File preload took 32.483 s, 64651 input tokens, 0 reused, 1 token discarded.
+120
+64,682 input tokens, 64,576 reused. Context used 64,686 of 131,072 tokens.
+Client setup took 31534 ms, included in the times below.
+31660 ms to first reported token.
+31660 ms to first text, 109.1 tokens/s while streaming, 4 tokens in 31.688 s (0.1 tokens/s including initial delay), finish stop
+Text gaps in ms, median 27.5, p95 27.5, longest 27.5, 0 over 100 ms

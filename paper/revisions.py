@@ -442,6 +442,105 @@ def draft_rows(data):
         )
 
 
+def switches_between_modes():
+    folder = r.DATA / "focus-mixed/switch"
+    if not (folder / "commands.jsonl").is_file():
+        return
+    commands = list(r.mixed_stats.read(folder))
+    for pair in r.mixed_stats.pairs(commands):
+        if pair["first_pair"]:
+            yield (
+                f"{pair['size']:,}",
+                pair["role"].capitalize(),
+                f"{pair['first_first_text_ms']:,}",
+                f"{pair['second_first_text_ms']:,}",
+                f"{pair['second_reused']:,}",
+                f"{pair['first_command_s']:.2f}",
+                f"{pair['second_command_s']:.2f}",
+            )
+
+
+def pool_times():
+    folders = [r.DATA / arm / "switch" for arm in ("focus-mixed", "pool90")]
+    if not all((f / "commands.jsonl").is_file() for f in folders):
+        return
+    rows = [list(r.mixed_stats.read(f)) for f in folders]
+    pairs = list(r.mixed_stats.pool_comparison(*rows))
+    for x in r.mixed_stats.pool_summary(pairs):
+        if x["size"] == "all":
+            continue
+        yield (
+            f"{x['size']:,}",
+            f"{x['fraction']:.2f}",
+            f"{x['open_s']:.2f}",
+            x["reloads"],
+            f"{x['returns_s']:.2f}",
+            f"{x['all_commands_s']:.2f}",
+            f"{x['slowest_return_ms']:,}",
+        )
+
+
+def typing_times():
+    folder = r.DATA / "focus-ready"
+    if not (folder / "typing.jsonl").is_file():
+        return
+    entries = list(r.preload_stats.commands(folder))
+    matched = [p for p in r.preload_stats.pairs(entries) if p["turn"] == "first"]
+    for pair in sorted(matched, key=lambda p: (p["size"], p["delay"])):
+        yield (
+            f"{pair['size']:,}",
+            pair["delay"],
+            f"{pair['plain_text_ms'] / 1000:.3f}",
+            f"{pair['preload_text_ms'] / 1000:.3f}",
+            f"{pair['plain_launch_text_s']:.3f}",
+            f"{pair['preload_launch_text_s']:.3f}",
+            f"{pair['preload_reused']:,}",
+        )
+
+
+def row_timings(data):
+    if ("rows16", "rows") not in data:
+        return
+    pairs = list(r.rows_stats.pairs(data["rows16", "rows"]))
+    for x in r.rows_stats.summary(pairs):
+        if x["size"] != "all":
+            yield (
+                f"{x['size']:,}",
+                x["kind"].capitalize(),
+                f"{x['full_first_s']:.3f}",
+                f"{x['tail_first_s']:.3f}",
+                f"{x['median_paired_ms']:.1f}",
+                x["faster"],
+                x["same_reply"],
+            )
+
+
+def vocab_timings(data):
+    if ("output8", "practice") not in data:
+        return
+    sections = {
+        "prose-greedy": "Prose, greedy",
+        "prose-sample": "Prose, sampled",
+        "code-greedy": "Code, greedy",
+        "code-sample": "Code, sampled",
+        "edit": "Function edits",
+    }
+    for x in r.output_rows.comparisons(
+        data, "edge8", "output8", r.matched, r.require, r.total, r.unfenced, r.streaming
+    ):
+        if x["group"] in sections:
+            yield (
+                sections[x["group"]],
+                x["pairs"],
+                f"{x['a_requests_s']:.2f}",
+                f"{x['b_requests_s']:.2f}",
+                x["same_reply"],
+                x["matched"],
+                f"{x['a_matched_s']:.2f}",
+                f"{x['b_matched_s']:.2f}",
+            )
+
+
 def command_edits():
     folder = r.DATA / "focus-edit"
     if not (folder / "client.jsonl").is_file():
@@ -479,6 +578,22 @@ def fast_commands():
             s["same_reply"],
             f"{s['neural_correct']} / {s['source_correct']}",
             f"{times['commands_and_checks_s']:.1f}",
+        )
+
+
+def attention_groups():
+    root = r.DATA / "heads"
+    if not (root / "heads.check").is_file():
+        return
+    rows = list(r.gpu_stats.grouped_heads(root))
+    for start in range(0, len(rows), 3):
+        reference, two, one = rows[start : start + 3]
+        yield (
+            f"{reference['limit']:,}",
+            f"{reference['tokens']:,}",
+            f"{reference['queries']:,}",
+            *(f"{x['median_ms']:.2f}" for x in (reference, two, one)),
+            *(f"{x['median_change_pct']:+.2f}" for x in (two, one)),
         )
 
 
@@ -817,6 +932,16 @@ def make():
     out += table("ChoiceRows", widths(data, "recent"))
     out += table("OutputRows", output_rows(data))
     out += table("DraftRows", draft_rows(data))
+    if transitions := list(switches_between_modes()):
+        out += table("ModeSwitchRows", transitions)
+    if pools := list(pool_times()):
+        out += table("PoolTimes", pools)
+    if typing := list(typing_times()):
+        out += table("TypingTimes", typing)
+    if rows := list(row_timings(data)):
+        out += table("SuffixRows", rows)
+    if vocab := list(vocab_timings(data)):
+        out += table("VocabularyTimingRows", vocab)
     out += table("CommandEditRows", command_edits())
     if commands := list(fast_commands()):
         out += table("FastCommandRows", commands)
@@ -825,6 +950,8 @@ def make():
     out += table("HistoryRows", history_rows(data))
     out += table("FilePriorityRows", priority_rows(data))
     out += table("TwoFileRows", terminals_for_two())
+    if groups := list(attention_groups()):
+        out += table("HeadRows", groups)
     if offsets := list(offset_rows(data)):
         out += table("OffsetRows", offsets)
     out += table("InputRows", input_rows(data))

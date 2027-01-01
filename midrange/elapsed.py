@@ -90,6 +90,7 @@ def summary(data, groups, total, require):
         "dialogue": ("dialogue",),
         "roots": tuple(s for s in ("root49", "root65b") if ("roots", s) in groups),
         "output8": ("confirm", "practice"),
+        "rows16": ("rows",),
         "offset64": ("offsets",),
         "offset32": ("offsets",),
         "offset16": ("offsets", "inputs"),

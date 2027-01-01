@@ -92,9 +92,27 @@ The [builder](profile_builder.py) creates the following variants. Except for the
 | `backoff`, `backoff8` | Start with seven source proposals for edits and fall back to six neural proposals when few tokens are accepted. Use BF16 or INT8 attention. |
 | `span13`, `byte13` | Widen the BF16 or INT8 worker to thirteen source proposals with the same fallback rule. |
 | `output8` | Repeat the writing and Python tasks on `edge8` with the Output vocabulary in the neural drafter. |
+| `rows16` | Test shorter output projection and feed-forward calls in the draft layer on long BF16 reads. |
 | `steady13` | Refresh the last two complete paths on the thirteen-proposal worker. |
 | `hint7` | Use a single MTP prediction to choose weak source matches on the seven-proposal worker. |
 | `focus-fast` | Support seven proposals with the weak-match hint and thirteen with the original ranking. Give priority to two paths on both sides of the edit comparison. |
+| `focus-ready` | The Fast package with optional preloading. We ran the same files as `focus-mixed` and again as `pool88`. |
+| `laststep` | Let the active file priority rule run even when fewer than 1,024 input tokens remain. |
+| `signature` | Use the 90% server to test one static list of Python function declarations before and after the files. |
+| `room88`, `room90`, `roomstep` | Test Ready, the larger pool and the final refresh in two continuing conversations. |
+| `follow90` | On the 90% worker keep the priority rule active through 73,728 tokens of input. |
+| `turn90` | On later chat turns, refresh a checkpoint near the latest prompt end. |
+| `prior90` | With the same request and verification settings, stop before the ordinary four-token thinking marker. |
+| `fixedturn`, `fixedfile`, `fixedbase` | Replay one fixed history on `turn90`, `follow90` and `pool90` respectively. |
+| `alignend`, `alignsafe` | Compare `turn90` and `prior90` on two new logs with chosen question lengths. |
+| `alignkey`, `alignwrite` | Account for one more token in the cache key, then request the missing checkpoint during prefill. |
+| `head2` | Change only the prefill workspace on `pool90` to process two key and value heads at once. |
+| `return90` | Continue the original two conversations on `prior90` for six more switches. |
+| `return91` | Repeat the 40 turns with two heads per prefill call and the 0.91 memory fraction. |
+| `turn91` | Repeat the 40 turns with the two-head buffer, 0.91 fraction and the `alignwrite` rules. |
+| `arrange` | Repeat the 90% server under a new label for two fixed orders of each source snapshot. |
+| `pool90` | Raise the memory fraction of the Ready server from 0.88 to 0.90. |
+| `recheck` | Add a per-question upper bound on prefix reuse for a control experiment with the 0.88 server. |
 | `focus-edit` | Expose source proposals with fallback to the Focus edit client. |
 | `focus-name` | Add a continuation starting at the Python function name and permit CPU text reuse for this layout. |
 | `turns`, `dialogue` | Two independent copies of Edge for history and chat tests. |
@@ -139,6 +157,44 @@ In the second terminal use `RAKE_COOL_GAPS=1 RAKE_WAIT_FOR_BUILD=0` with the cap
 
 During the seven-proposal INT8 test (`backoff8`), a separate foreground command temporarily limited CPU time for three running CI jobs. Each received up to 60 ms per 100 ms period across its processes. One job ended before a third began. We restored each previous unlimited setting on job or trial exit and verified all three values. [Intervals](data/backoff8/quotas.csv) are recorded to the second in UTC. The worker-seconds in [shared_host.csv](shared_host.csv) count overlapping intervals separately. They do not measure elapsed delay, CPU work lost or job outcomes. During the [thirteen-proposal terminal comparison](data/focus-fast/quotas.csv) two of the same workers had 50 ms per 100 ms period, first for seven seconds, then for part of the 49K and 65K measurements. Both limits expired with the trial or the affected job. We did not change CI settings in the public client or reproduction scripts. Compare methods within each launch. CI load, cooling and clock changes can affect timing comparisons across workers.
 
+The [first thirteen-proposal INT8 launch](data/byte13-cut/sensors.csv) reached 90°C on the CPU while waiting to submit its first warmup edit. The GPU was at 43.66°C. The supervisor stopped the worker. We terminated the waiting measurement process and kept [two initial reads](data/byte13-cut/partial-loads.jsonl) apart from the measured sequence. The last sensor record has no corresponding load sample because the supervisor checks the limit first. The [three short CI limits](data/byte13-cut/after-cut.csv) began three seconds after the cutoff and ended twelve seconds later. No request ran during those limits.
+
+The repeated launch used the identical manifest and a fresh endpoint. We first limited the two remaining CI workers to 50 ms of each 100 ms period and waited for four CPU readings at or below 79°C. This [interval](data/byte13/quotas.csv) includes a short period before the supervisor's first sample. The GPU, CPU and drive cutoffs remained in place. Both the interrupted opening and the fresh run count in startup measurements. Only the fresh run contributes to comparisons of code edits.
+
+During the [file preload experiment](data/focus-ready/quotas.csv), two further active CI jobs each received up to 90 ms per 100 ms period for 95 seconds. Once those limits expired, the CPU reached 88°C. A second interval for the same jobs allowed 70 ms per period for 585 seconds. We checked the original settings after both. This can slow unrelated builds on the machine. No quota operation is part of the client.
+
+In the subsequent mixed attempt the three jobs then running were each limited to 50 ms per 100 ms for 110 seconds. All three previous settings were restored at 22:35:48 UTC, twelve seconds before the CPU cutoff. Two jobs remained active. On the new server we limited those jobs to 45 ms per 100 ms from 22:37:37 to 22:48:37 UTC. The [two overlapping bounds](data/focus-mixed/quotas.csv) include initial cooling before the first combined reading. We verified release of both limits. No CI task was explicitly cancelled.
+
+For `pool90` we temporarily limited the two active jobs to 70 ms each per 100 ms from 22:49:41 to 22:56:41 UTC. The [intervals](data/pool90/quotas.csv) cover command capture and the server exit immediately after the last combined reading. The host began the new launch without these limits. We reinstated limits after observing CPU readings above 83°C. The foreground process restored both prior values on exit.
+
+In the [second 0.88 run](data/pool88/quotas.csv) two jobs initially received 60 ms per 100 ms. Both limits ended with those jobs. During the second layout trial we applied 55 ms limits to three replacement jobs and a 50 ms limit to another that started while that trial was active. The foreground process restored each original setting on job or trial exit. These jobs can run concurrently.
+
+The [fresh-read comparison](data/recheck/quotas.csv) covered three sizes on a single launch. During overlapping CI work, temporary limits ranged from 47 to 70 ms per 100 ms per affected worker. We allowed more CPU time as jobs finished. Each interval ended at a deadline or when the process it tracked exited. The foreground supervisor checked and restored the previous setting. We include the duration of each interval in [shared_host.csv](shared_host.csv) and retain the overlapping intervals in the worker's own directory. The benchmark command and reply clocks include contention during requests.
+
+During the [signature launch](data/signature/quotas.csv) the two initial jobs ended. Other jobs started and some limits expired or were replaced between commands. CPU time per affected worker ranged from 21 to 70 ms per 100 ms. The shortest allowance of 21 ms covered eleven seconds. We restored and verified the unlimited values. The supervisor recorded a CPU peak of 89.5°C while limits were being restored and a GPU peak of 72.38°C. Ten pauses for CPU load added 221.111 seconds outside command timers.
+
+For the declaration, body and question-wording comparisons we saved [two clock pairs](data/signature/clock.json) from the launch's two initial priming requests. Preserve `case`, `epoch`, `start` and `end` from each line of `prime.trace` as a JSON array. Use the same method for the [file-order launch](data/arrange/clock.json). The board sampler starts before the driver loads Python and parses the source. In the declaration run the overall sampling period exceeded the time from first attachment preparation to last command by 3.535 seconds. An initial check expected this difference to be under two seconds. The replay now uses the independent clock pairs to check both boundaries. The first GPU sample should follow priming and cover the beginning of the commands within one sampling interval. The last must be within a second of the last command ending. These checks leave all command times intact.
+
+An [initial file-order launch](data/arrange-start/cause.txt) stopped while loading the checkpoint. The external process used to count workers timed out after two seconds. We saved the [38 sensor samples](data/arrange-start/sensors.csv), [37 completed worker counts](data/arrange-start/workers.csv) and [three CPU intervals](data/arrange-start/quotas.csv). The final sensor line precedes the failed count. No prompts or startup measurements came from this attempt. Starting with the repeat, [the foreground supervisor](shared_run.py) counts process names directly from the numeric entries in `/proc` on Linux. Processes that have exited since the listing are skipped. The independent temperature and memory checks remain in force.
+
+In the [repeated layout run](data/arrange/quotas.csv), several replacement CI jobs started and exited while two other jobs continued. The per-job limits ranged from 36 to 42 ms per 100 ms. A worker that completed in the same recorded second as the start of its limit has a duration below the resolution of this log. The explicit `under_one_second` entry counts towards the number of limits and contributes zero whole seconds to the sum. The record retains both original timestamps. We logged the 30-second wait before submitting the 65K question about `wait_read` separately from the client time.
+
+Two CI jobs also ran during the [final prefill test](data/laststep/quotas.csv) and [combined file and index test](data/joined/quotas.csv). Each job could receive 51 ms per 100 ms during the former test and 49 ms per 100 ms during part of the latter. When one of the two jobs ended, its limit was restored. After 31 further seconds we released the remaining limit early. All three CI services showed the original unlimited setting. The model continued running. Two subsequent jobs began during the 65K block and the host CPU reached 87.75°C. We gave those jobs 44 ms per period until the commands finished or their workers exited.
+
+For the [first 90% two-chat run](data/room90/quotas.csv), two active jobs each had 44 ms per 100 ms while the server ran. All 276 combined samples overlapped at least one CI job. There was one 20-second CPU wait. On the [next launch](data/room88-cut/quotas.csv), two active jobs had the same limits and a third briefly had 34 ms per 100 ms. A separate Rust build was running outside those service groups. The supervisor [stopped vLLM](data/room88-cut/cut/cause.txt) when a CPU sensor reached 90.25°C during the wait before the third prompt. The last combined reading had the GPU at 46.47°C. The last two limits on the server ended with that stop. The third ended when we terminated the waiting client nine seconds later. No jobs were cancelled. We verified all three unlimited values, preserved the [first two opens](data/room88-cut/partial-opens.jsonl) separately and excluded them from the completed runs. We count only completed pauses in the shared-host table. The [unfinished wait](data/room88-cut/hold.txt) began 13 seconds before the cutoff.
+
+During the [complete 88% run](data/room88/quotas.csv), two CI jobs had 43 ms of CPU time per 100 ms. One limit ended with the job. The other ended with the server after the preparation timing run. The recorded 410 samples each included at least one CI job.
+
+The [final refresh on the same chats](data/roomstep/quotas.csv) overlapped CI for 498 of 504 samples. Each of the two active jobs had 48 ms per 100 ms from the start of its limit to the end of the server. All three services returned to their original settings. The three CPU holds added 64.03 seconds, included in the reported time for checks and waits.
+
+The [longer interval](data/follow90/quotas.csv) overlapped at least one CI job at all 208 samples. Two active jobs had 40 ms per 100 ms until the server stopped. A third had 35 ms per period until the driver finished. The service limits were restored before the next run.
+
+During [the recent-prompt trial](data/turn90/quotas.csv) each of three CI jobs had 35 ms per 100 ms. During [the first replay](data/fixedturn/quotas.csv) two active jobs had 53 ms each. The [marker-aware repeat](data/prior90/quotas.csv) used two temporary limits of 58 ms and a shorter one at 32 ms for a third job. The [replay with file priority](data/fixedfile/quotas.csv) used two limits at 61 ms. The limits ended with the active job, the measurement driver or the server. All three service values returned to their original unlimited settings between these launches.
+
+The first baseline replay ran without job limits. After [23 completed requests](data/fixedbase-cut/partial-replay.jsonl), the driver entered a hold. The supervisor stopped the model at a CPU reading of 90.25°C. The last complete combined sample showed 87°C. All 23 answers agreed with the recording. We excluded them from the comparison and started a fresh worker from turn one. The [partial run](data/fixedbase-cut/cut/cause.txt) has its own sensor logs. The remaining GPU samples include the idle period before the waiting client exited.
+
+During the [replacement baseline](data/fixedbase/quotas.csv) three jobs each had 35 ms per 100 ms. One limit ended with the job after 61 seconds and the other two ended with the server. All 270 combined readings overlapped a CI job. The original recording and the replacement had identical answers and reuse counts. The largest combined GPU and CPU readings on the replacement were 72.19°C and 76°C respectively.
+
 ### Measuring time between requests
 
 On later launches we also enabled `RAKE_COOL_GAPS=1` in the measurement harness. To enable both checks, export these in the terminal running `capture.py` before the measurement command.
@@ -152,6 +208,8 @@ Keep [temperatures.py](temperatures.py) importable alongside [quiet.py](quiet.py
 Save `gaps.log` as `gaps.txt` beside the sensor file for the launch. Every line gives the case, initial and final GPU readings, wait count, duration of the check in seconds and its start time on Python’s performance counter. [The offline analysis](elapsed.py) verifies the readings and aligns each case with its request. It excludes the two warmups. An interval runs from the first pre-request sensor check to receipt of the final response and includes time spent on intervening probes, counters, input preparation and any waits for builds. Add the separately measured token count for the first suffix because it precedes that check. Further suffix counts are already in the interval. This measure excludes server startup and preparing the first fixture. The cooling column counts the entire check when it caused a delay. The remaining time includes any holds for builds. These wall clocks refer to this schedule on Rake. A hot GPU at the start of a policy can reflect the previous policy.
 
 ### Board energy
+
+For [two-file sessions](session_power.csv) we use the full, separately recorded GPU trace for each workload. Read `mixed.gpu`, `varied.gpu` or `chat.gpu` as appropriate. The copy under the corresponding workload has to match byte for byte. Integrate the reported board power between successive sample timestamps by the trapezoid rule. The left and right rectangle sums serve as a cross-check. We do not estimate the power before the first sample or after the last one. Check the sampled duration against the command log, from the first pre-command check to the end of the final response. The two clocks must agree to within two seconds. This interval includes waits for the GPU to cool and any delays for CPU load. The mean is the integral divided by sampled time. We have no wall meter or per-process power readings. Report watt-hours for each full sequence, without attributing a single sample to a short prompt. The following nine-visit analysis uses a different clock alignment because it divides a continuous recording into smaller groups.
 
 [The calculation](board.py) uses the roughly half-second `nvidia-smi` samples in the GPU logs. We estimate energy for whole groups of nine serial visits. These samples cannot resolve the energy of a 100 ms return. For the [unchanged files](data/trio/switches.gpu), use the first request’s start, allowing for its suffix count, and the end of the ninth response. When [cooling checks](elapsed.csv) are recorded, start with the first check as described above. Each interval includes all intervening work and waits. The interval excludes loading the model and preparing the first file.
 
@@ -251,6 +309,16 @@ PYTHONPATH="$int8_dir/swift" python -B "$root/midrange/byte_check.py"
 
 The [contiguous prefill trial](dense_trial.py) feeds the same BF16 queries, keys and values to vLLM FlashAttention 2, FlashInfer and cuDNN. It measures attention after gathering and excludes the time to pack keys and values. Token-major and head-major variants receive the same values in their respective memory orders. The cuDNN arm requests bottom-right causal alignment on a grouped-query tensor. Before timing, compare the full output to vLLM on the original token-major input. Record a method as unavailable if it cannot run, returns a different shape or dtype, or exceeds 1% relative error in the output norm. Print any exception details on standard error only. Each timing row has nine CUDA event samples in shuffled order. Keep the initial version record and the measurements on stdout in `dense.check`.
 
+### How many heads need a workspace at once?
+
+The BF16 worker normally keeps room for 65,536 positions for each of four key and value heads on the GPU, with 256 channels per head. The same buffer serves all layers. [Group the heads](head_prefill.py) in pairs or singly, gather each group into a smaller buffer and apply the same causal FlashAttention 2 call to its corresponding query and output slices. Every query still sees the entire live key sequence. Only the order of work across independent groups changes. The space calculation for one head is 2 arrays × 65,536 tokens × 256 channels × 2 bytes = 64 MiB. Compare this allocation separately from peak memory on a server.
+
+Run [head_trial.py](head_trial.py) from the probe directory with the `pool90` worker on the import path and no server running. Save stdout in `heads.check` and the digests of the trial script and worker manifest in `source.check`. Each of six shapes uses shuffled physical pages with a spare head between successive pages. In two shapes the device length is smaller than the host limit. Check every gathered entry against an independent gather, the fill beyond the live length, the two cumulative lengths, and exact output equality with all four heads together. Use two warm-ups per setting. In each of three groups of rounds, shuffle the methods once, then rotate twice so each occupies every position. The [results](head_prefill.csv) report the median of nine CUDA event intervals including the gather and the median percentage difference against the four-head call in the same round. They exclude the initial allocation and compilation. The benchmark itself keeps buffers for all three methods.
+
+Repeat the [mixed terminal workload](mixed_commands.py) with `head2` and its own empty cache. The reference is the measured `pool90` worker. Both use the 0.90 memory fraction, BF16 storage, identical source order, queries, edits and priority settings. The new worker replaces only the temporary gather and attention path. Compare the replies byte for byte, the count of reused tokens on each command, the score and elapsed times. Inspect the sampled peak and minimum free device memory separately. Save the same receipts as for the 48-command reference.
+
+The `head2` launch overlapped CI in every host sample. [Six temporary CPU limits](data/head2/quotas.csv) covered four worker processes at different times. The same two workers received 52 ms and later 30 ms per 100 ms. Two shorter jobs received 39 and 42 ms per 100 ms. The [two readiness waits](data/head2/host-waits.txt) sum to 120.068 seconds. Include both in the elapsed measurement. The limits were removed after the jobs or the timed work ended.
+
 ### Comparing two INT8 page layouts
 
 [The write check](cache_writes.csv) uses the per-token, per-head vLLM writer for both storage layouts, including ignored slots. It compares every key, value and scale across a five-page cache after writes of 1, 9, 1,187 and 4,032 tokens, and checks a whole-page copy through the vLLM worker. We used both head-major and token-major input buffers with and without extra padding. Each logical page has 1,152 slots for each of four heads.
@@ -260,6 +328,247 @@ The read trial uses the BF16 fixture from the verification sweep, orders 576-tok
 [Read timings](cache_reads.csv) include the existing BF16 dispatcher and both 8-bit layouts. Select a launch by adding its three long-input median times at a given query width. We use the ordinary scale layout for the live INT8 server. Splitting into 32 segments was close to the fastest result at five through eight queries and faster than 64 segments on the short input. Three or four queries use 16 rows per tile. Five through nine use 32 rows. The long INT8 prefill gathers and converts one full layer into contiguous BF16 storage. Only the cache is quantized for this comparison. All servers already use AWQ weights.
 
 Set `int8_dir` to the `int8` service directory for [byte_check.py](byte_check.py). This test uses the installed INT8 writer, randomized pages, padded BF16 queries and an output sentinel. The reference for each call is FlashAttention on those same quantized inputs explicitly multiplied by their scales and converted to BF16. This numerical check isolates the dispatch and data conversion from the effect of quantization itself.
+
+### Do unused draft outputs matter during prefill?
+
+Run `rows16` with the [paired driver](rows_trial.py) on a new worker, in the directory that contains `swift`. The earlier attention restriction already computes only the final sixteen outputs of an eligible MTP prefill. The new [private switch](last_rows.py) marks only those same calls. Within a single dense MTP layer, the output projection and feed-forward operations act on independent rows. We slice both operations after attention and restore the expected output shape. Queries, keys, values, cache indexing and the target network stay on their established paths.
+
+The test requires one request and no more than eight draft slots. Late rejections can move the sampled row back by at most eight. The sampler consumes that row before the next decode call. The selection does not cover padded groups, longer speculation, additional MTP layers or applications returning all hidden states. Matrix multiplication can use different reductions on a smaller group. We compare suffix values before measuring speed.
+
+The first file has 8,256 input tokens. In audit mode each eligible call computes both paths on its actual input, compares the final sixteen outputs and returns the full result. For the timed pairs, alternate which method reads a new 32K, 49K or 65K file first. Four different files per length give two observations of each order. Within a pair the prompts are identical and the cache namespaces are separate. Each open is followed by a question about another position in the same file. No text is omitted. Record `rows.trace` and the last six fields of each `MTP row test` line as `rows.check`, with one projection line followed by one feed-forward line for each eligible chunk. Replay [the checks](rows_stats.py) on the submitted inputs, accounting for every group and every pair. The audit is excluded from timing comparisons.
+
+### Start a chat before the question is ready
+
+Use the [Focus Ready client](PRELOAD.md) from `--profile focus-ready`. The measured client differs from Focus Fast in the command processor, one Python module and the guide. The engine and settings have the same file hashes. The usual prime sequence must finish before the measurement. With the endpoint called `look`, run the [terminal driver](preload_trial.py) in the same directory as `ask9.py`. Set `RAKE_COOL_GAPS=1`. It uses the existing shared-host checks once per chat. Preserve `typing.jsonl` and copy the completed `gaps.log` to `client-gaps.txt`.
+
+The trial alternates order in nine pairs. Each uses a new private cache namespace per command. Every 32K, 49K and 65K sample is tested with each pause of 0, 10 and 38 seconds. Start the clock just before Python launches. After the client reports that the prompt is ready, pause, send the ticket question, wait for the reply and send a second question. Both arms enable normal greedy verification and file priority. The preload arm adds `--preload`. If input arrives during the 150 ms grace period it skips the optional request. Otherwise the request asks the server to read the same attachment with a short fixed instruction and a one-token output limit. No preload turn enters chat history. Time from Enter includes any wait for the first request to finish.
+
+The [replay](preload_stats.py) rebuilds the attachment digest and expected answers, checks the order and delays against the plan, validates nonoverlapping measurements, and extracts the client-reported time to first text from the command output. Time from launch adds the interval between process launch and writing the question to standard input. It excludes GPU cooling before a command. Do not add preload duration to either value. One observation at each size and delay measures the overlap possible on those files. The experiment uses synthetic delays and a loaded model.
+
+For this launch also record the [file boundary lookups](data/focus-ready/states.check) and [released paths](data/focus-ready/paths.check). Each preload and each first question has a boundary lookup. Each follow-up uses the transcript and has no new attachment boundary. Match all three kinds of requests with the engine's release records. Preserve the two prime checks at the beginning of the timing log.
+
+### Alternating questions and edits
+
+We first ran the [mixed command driver](mixed_commands.py) on the same private endpoint as the preload schedule. The CPU guard stopped the service at 90°C as the client waited to submit command 38. We kept the [37 completed commands](data/focus-ready/cut/commands.jsonl), receipts, [pending hold](data/focus-ready/cut/hold.txt) and [stop message](data/focus-ready/cut/cause.txt). The GPU meter continued through shutdown. The last joint reading before shutdown recorded 49.28°C on the GPU and 86.375°C on the CPU. The earlier preload test was complete.
+
+For the reported comparison, start a fresh `focus-ready` server and record it under `focus-mixed`. Check the [package digest](data/focus-mixed/manifest.txt) against [the first launch](data/focus-ready/manifest.txt). Run the standard two priming requests followed by the mixed driver. Use new namespaces and a fresh process per request. Set `RAKE_TRACE_PROPOSALS=1` before starting that server. The driver takes the server label and output path as positional arguments. Save `switch/commands.jsonl` and isolate the new entries for `states.check`, `paths.check`, `routes.check`, `fallback.check` and `client-gaps.txt` under `switch/`. Retain the initial two prime lines in the latter. Capture `switch/stage.gpu` for this interval separately.
+
+At each size, two namespaces each carry eight alternating questions and edits. One begins with a question, one with an edit. Ask Qwen for the final positional parameter of a named function in the archive, or supply a separate function on standard input and request a single change. The twelve edit cases each appear at one length and in both orders. Ordinary questions use greedy decoding. Edits use thirteen source proposals with the same fallback as the other Focus Fast commands. Both use file priority. There is no preload, shared conversation history or prior answer in the new process.
+
+Only the first request per namespace starts cold. Its paired command in the other namespace follows a command in the other mode. The remaining commands test whether returns keep using the file. The [offline replay](mixed_stats.py) recreates both the named function and expected edit, reconciles measured prefix hits and source proposals with engine records and scores answers without running generated code.
+
+All 37 completed commands [matched the repeat](mixed_cut.csv) on input length, prefix reuse, returned text and finish reason. We exclude the shorter run from the totals. To compare cache capacity, use `pool90` for another fresh run. The only file change from `focus-ready` outside the manifest is the GPU memory fraction in `swift/launch.sh`. Keep the test order, prompts, namespaces, model and sampling parameters fixed.
+
+To rerun the second layout, first finish the 48 commands. On that same worker use [rotation_trial.py](rotation_trial.py) with the label and `rotated/commands.jsonl`. Replace one copy by an archive with the second half of the component files moved before the first. The header, path of every component, and full source of every component stay intact. Choose four edits and four questions from the earlier 49K block. Verify that both layouts have the requested functions and the same references. Run this 16-command follow-up first on `pool90`, then on a newly started `focus-ready` worker recorded as `pool88` after its own 48-command run. Save the same per-command records and receipts, with the new interval of board readings. Both arms receive the same command order. The order of the memory settings is reversed.
+
+The [server package](data/pool90/manifest.txt) is generated by `midrange/profile_builder.py --profile pool90`. The distribution command `python3 -SB scripts/export_long.py /path/to/pool90.zip --pool90` verifies this digest before replacing the two instruction files and updating their hashes. [Verification](../scripts/verify.py) checks runtime files against the measured package and the launcher's single changed line against Focus Ready.
+
+### Refreshing a prefix at the last prefill step
+
+Run the `laststep` worker from a fresh start after the usual two priming requests. Use the 48-command mixed schedule. This is the 0.88 worker with one additional condition tested. The ordinary file refresh runs when 1,024 or more prompt tokens remain to be processed. Let it run throughout prefill, including when only one to 1,023 tokens remain. Leave the separate rule for the previous request alone. A refresh may change the order of existing cache pages in the free queue. It cannot recover a discarded page.
+
+For the `switch/final.check` receipt, start at command one and increment after each `Active file paths` record. For each `Final prefill refresh` line write the current command number followed by the last five integers (input length, remaining tokens, paths examined, pages moved, free pages). Rebuild all prefixes and answers in the usual way. Compare the timing and results of each command with the first 0.88 run. The extra log records add a small overhead.
+
+Repeat the second layout trial on this worker immediately after all 48 commands, keeping the 48-command history in the server. Count the records from the start of this 16-command interval in `rotated/final.check`. Compare the results with the earlier 88% trial on the second layout. The [runtime manifest](data/laststep/manifest.txt) identifies the measured version. In the [distributed client](LASTSTEP.md), only the two instruction files and their corresponding checksums change. Verify that replacing the digest of `swift/rake_swift/active_files.py` in the original `focus-ready` manifest yields the recorded digest.
+
+### Repeating two code questions
+
+Two of the parameter answers differed within a pair. After the complete 48-command run, use [repeat_query.py](repeat_query.py) with the server name and `repeat/commands.jsonl`. Open the 32K Python archive in eight new cache namespaces. Within each pass use a plain question about `book`, an edit, a preloaded question about `book` and a plain question about `suffix` to open four distinct namespaces. Start the preloaded client one second before sending input. After each opening, ask both questions with and without `--no-text-cache`, one invocation per question. Reverse the order of openings and of the four probes on the second pass. Every probe uses seed 731 and temperature zero.
+
+The server processes 42 requests across 40 commands. The two additional requests are the one-token preloads. Check all file receipts, both edit proposal logs, file hashes, prompt hashes, timings and order. Count opener answers separately. These two examples were selected after seeing disagreements, so their error rate cannot estimate the frequency of changed answers.
+
+### Do warm and fresh reads agree?
+
+Build the `recheck` profile in a fresh folder. Start the usual server with proposal counters and both priming requests. From the client directory run [recheck_trial.py](recheck_trial.py) once for each input size, in increasing order, without restarting the server. For example, the first invocation uses `python3 -SB ../probe/recheck_trial.py --size 32768 look n32768/commands.jsonl`. Use a new output directory per size. Record the same command and server receipts as in the mixed experiment, with the two primer rows followed by that size's 64 check intervals. For every `Prior chunk limit` entry, save the four trailing integers in `limits.check` in order.
+
+For each archive, use the four earlier parameter questions. Parse the supplied Python with `ast`. Rank the remaining top-level functions with at least two ordinary positional parameters by SHA-256 of `recheck-SIZE/PATH/NAME`. Exclude earlier tasks and functions already chosen in a smaller band. Take the first eight. This gives 24 additional questions. The reference is the final ordinary positional parameter in each definition. No answer enters the selection rule.
+
+Begin with twelve isolated cold reads per archive. Then open four separate namespaces, crossing two opening commands (an edit or a question with preload) with two reuse rules. Ask all twelve questions in each namespace in the same order, with a new client process and no transcript. Reverse the order of the two rules between openers and between successive sizes. Exclude the four opening commands from answer rates. Keep the two hidden single-token preloads in the engine audit. Each fresh answer serves as a reference for both openings. Count it once in the cold totals.
+
+The [experimental hook](replay_tail.py) lowers the maximum length for a local cache lookup on marked questions. The prefill budget admits seven complete 576-token pages. Round the end of the shared file down to a multiple of 4,032 tokens and keep any tighter limit from the scheduler. The engine may miss this earlier checkpoint. Check the observed hit against the receipt and include any misses in the results. This bound leaves the full text, question and verification rule unchanged. It does not force the same arithmetic as an independent read.
+
+Compare [answer agreement](recheck_pairs.csv) with a fresh read on exact text and finish reason. Separately count [correct answers](recheck_summary.csv) against the parsed source. Preserve the split between earlier and new tasks. The two observations for one question share a prompt and a fresh reference.
+
+### Repeating every module-level function declaration
+
+On a fresh 90% server, run [index_trial.py](index_trial.py) from the packaged client with `python3 -SB ../probe/index_trial.py look listing/commands.jsonl`. Record the usual priming and command receipts and cooling intervals. [pack_context.py](pack_context.py) constructs each attachment. The original matches the archive byte for byte. The other two add one block immediately after the header or at the very end. The block contains each path with module-level Python functions and every such declaration in file order. It includes async functions, annotations, defaults and multiline signatures through the colon. We use the original code to score responses. The block is independent of the question.
+
+Within each size, alternate the previous twelve parameter questions with twelve further questions on different functions. The union of unused eligible pairs of file and function across the snapshots contains exactly 36 members. Give priority to functions absent from all larger snapshots and break ties by SHA-256 of `index-SIZE/PATH/NAME`. Select twelve unused pairs at each size in ascending order of archive length. The additional set tests other definitions in the same project. We selected the question type after observing the errors in the fresh-read comparison.
+
+At 32K run plain, front, end. Rotate that order one place to the left at each larger size. For each layout open the file with a neutral request for OK, then run the 24 questions without history. This gives 225 separate client processes and nine cache namespaces. Include the nine opening times in total elapsed command time and exclude their replies from the answer counts. Check the [paired answers](declaration_pairs.csv), [lengths and times](declaration_summary.csv) and the complete [receipts](declaration_commands.csv). Preserve the split between previous and additional questions.
+
+#### Questions whose answers are in the function body
+
+We added this control after seeing the improvements on 32K and 49K parameter names. Use the same loaded server with six new cache namespaces. Run `python3 -SB ../probe/body_trial.py look body/commands.jsonl` after the 225 previous commands. Retain the two priming intervals plus the new command intervals. Capture the same four sets of worker counters for just this stage.
+
+The [driver](body_trial.py) visits the same 72 functions and asks for the first call name inside the body. We retain all 70 with a call. Consider only `ast.Call` nodes under statements of the function body. Order by the line and byte column at the end of the callee expression. This takes the first call-opening parenthesis in source order for the ordinary calls here, including calls such as `f(g())` and `f().g()` where the reference is `f`. Take just the final attribute or identifier. The function signature alone does not specify this answer. The same name may also occur elsewhere in the project or in the list.
+
+Compare the two unchanged attachments, plain and index at end. Run end first at 32K, plain first at 49K and end first at 65K. Each layout starts with the same request for OK. Include its command time and score only the following questions, with 22, 24 and 24 at the three sizes. [Individual responses](body_commands.csv) · [Paired comparisons](body_pairs.csv) · [Gains and losses](body_summary.csv)
+
+#### Varying the question and repeating the named function
+
+After the first 32K run produced many overlong answers we designed a [follow-up](locate_trial.py) with the original wording, a shorter question and the shorter question after a verbatim copy of the named function. Keep the complete unindexed project in every prompt. Use a new namespace per size with one neutral opening. For every function run all three prompts, cycling the order by function and shifting the starting point between sizes. The shorter question still asks for the first call in source order and just the name. The excerpt is obtained with `ast.get_source_segment` from the path and function supplied in the question. It includes the definition through the end of its body and omits preceding decorators. We do not select any lines using the answer.
+
+Run `python3 -SB ../probe/locate_trial.py look locate/commands.jsonl` on the same server after the preceding 371 commands. Keep the initial two priming checks plus this stage's 213 checks. Preserve the per-command path and checkpoint counters. Count all 70 responses per wording, including those that reached the 24-token limit. Compare [time, output length and exact answers](locate_summary.csv). Report the three shared opening times separately. Only one request per function includes its excerpt. The timer begins after preparing each prompt, so parsing the source to obtain an excerpt is separate from the client command.
+
+#### Attachment preparation
+
+Time the standalone script separately on the serving host with `timeout 90s python3 -SB ../probe/pack_trial.py packing.jsonl`. The [driver](pack_trial.py) writes out the snapshot files first. It then times five rotations of five commands per size, each with a new Python interpreter and its output redirected to a regular file. We apply the deadline to the whole trial to avoid the timed polling loop in Python 3.12 when waiting on a single process. Compare the original order, the three files moved to the end, a front index, an end index and the combination of moved files and an end index. Each output must match the expected bytes for the standalone header. These timings include local I/O and exclude server work and network transfer. We ran these 75 commands after the 88% two-chat driver had finished. The serving process was still loaded but handled no requests during packing. One build job was still subject to its temporary CPU allowance. Hardware waits between model calls are separate. The [recorded times](pack_times.csv) report five observations per size and method.
+
+### Keeping both histories
+
+Use the [two-terminal driver](growing_trial.py) on two fresh servers with the same packages as in the mixed run. Run the 90% trial first. Feed each client a different 65K release log. Set `--chat --keep-file --drafts 4 --seed 731 --temperature 0 --max-tokens 896` and save the same attachment and timing receipts. Each opening asks for a ticket. Follow the existing eight writing tasks per file and ask for a different ticket after each. Keep both processes open and never reset either. Only one request is in flight. Compare 34 turns per worker. An individual prompt can grow beyond 65,536 tokens, where we would usually start the next experiment with a fresh log.
+
+Rebuild the history fingerprint from the exact prompts and replies in each chat, including whitespace. The [analysis](growing_stats.py) checks the two opening file lookups and the file priority records on eligible turns. The priority rule in this package stops at 68,608 input tokens. Count the history matches and output matches separately. If one response changes, later questions can have different histories. Report total turn time including any prefix misses, the time between turns and correct ticket lookups separately. We sum time to first text on identical histories. For comparable completion times we require the same history, reply text, stop reason and output token count. Identical histories include the same rendering of previous visible replies. This matched subset can omit the very turns when a cache change affects the output. No reference is available for the writing tasks.
+
+After the two original launches, repeat the complete sequence on the [88% worker with the extra refresh](data/roomstep/manifest.txt). The runner records `growing/final.check` with the same six fields as for the mixed trial. The first column counts eligible commands because `Active file paths` is printed only when the file rule runs. Pair these rows with the subsequence of eligible inputs. The [matching script](growing_stats.py) verifies the original and edited worker against the same schedule.
+
+#### Keeping the priority rule active past 68,608 tokens
+
+In the 90% test the first complete miss after opening the files occurred at 68,909 tokens. We chose a second run on another fresh 90% worker. In [follow90](data/follow90/manifest.txt) the only change in the worker is the upper bound in `active_files.wanted`. A request with `--keep-file` can refresh an existing attachment through 73,728 tokens, enough for eight replies of at most 896 tokens plus the questions and short ticket answers in this test. We keep the previous lower bound, the 1,024-token condition during prefill and all the rules for opening an attachment. The single-request limit and memory allocation stay the same. The test uses [the same two logs and all 34 prompts](growing_trial.py). Retain the same receipts and compare [matched histories and replies](extended_pairs.csv) separately from [elapsed times](extended_summary.csv). This is a follow-up selected from the first run.
+
+#### Can each conversation resume closer to its latest question?
+
+In `room90`, turn 27 reused 65,280 of 69,103 input tokens, taking 2,723 ms to begin the reply. To test whether an existing more recent checkpoint helps, compare `turn90` with `follow90` using the same 34 turns. The service settings, memory fraction and 73,728-token ceiling match. The [client and worker change](profile_builder.py) uses `rake_turn_tail=1` only after a chat with `--keep-file` has history. The opening still requests the original file boundary. On subsequent turns the worker searches near the last 64-token boundary strictly before the end of the input. It searches at most 18 positions, each 64 tokens apart. A successful lookup uses a matching attention page and all three recurrent states. The normal promotion operation still checks the path. This changes priority only. The worker holds no local copy of the model state, and vLLM checks the actual prefix on every return.
+
+Check the requested point, actual point, number of surviving paths and inactive blocks moved on every eligible turn with [the same replay](growing_stats.py). A lost original file checkpoint could make a reset or a different question on the original file slower. These sessions never reset and do not test that tradeoff. The [command log](latest_commands.csv), [paired turns](latest_pairs.csv) and [summary](latest_summary.csv) keep these timings distinct from the original memory comparison.
+
+#### Does the prompt end survive the next request?
+
+Turn 33 on `turn90` produced a full miss despite two active paths at the end of turn 32. We replayed the tokenizer on the still-running server, after the timed suite, using `growing_tokens.py`. Check [the measurements](marker_tokens.csv) against the [per-turn log](data/turn90/growing/tokens.jsonl). For all three original 90% runs, reconstruct the original messages including the document in the opening user turn, append the visible answers in order, request the chat template with thinking disabled, and verify the length against the reported input count. The first audit of `room90` stopped after 31 of 32 comparisons. We repeated the entire token audit for that log. On `prior90`, use the same procedure with that worker before stopping the server. The extra tokenizer requests do not contribute to the client or GPU timing for the 34 prompts.
+
+```sh
+python3 -SB ../probe/growing_tokens.py demo growing/commands.jsonl >growing/tokens.jsonl
+```
+
+For every return, compare the resulting sequence to the previous request on that terminal. Save the digest of each full sequence, the common length and IDs at the first difference. Confirm the lengths, suffixes and digest chain in [growing_stats.py](growing_stats.py). The receipts retain a short part of each side. The rest of the comparison requires the tokenizer. The saved history uses the original assistant text, including whitespace, without a thinking marker.
+
+On turn 28 the worker selected 69,952 tokens. Log B's next request shared 69,950. Its final four tokens before generation were 248068, 271, 248069, 271 in the earlier prompt. For [the follow-up](data/prior90/manifest.txt) require that exact suffix on a later message. Start the backward search at the 64-token boundary at or before the suffix. With an absent or unknown suffix skip the new selection. Keep the opening question, search length, 73,728-token priority cutoff, memory allocation, proposal schedule and normal verification unchanged. We picked this change after examining the miss. Rerun all 34 turns with live answers on a fresh server. The [installation guide](PRIOR90.md) explains the remaining limits.
+
+#### Replaying a fixed conversation
+
+Two inputs in the longer-interval test reused 65,280 more tokens than the corresponding requests at 90% with the original cutoff. Both generated different writing. To compare the same questions and histories on all turns, take the first [90% recording](data/room90/growing/commands.jsonl) as the conversation. Run three fresh servers in reverse order. Use `turn90` for `fixedturn`, `follow90` for `fixedfile`, then `pool90` for `fixedbase`. Use the same memory and generation settings throughout. The baseline repeat also checks how well the replay reproduces the original session.
+
+Place the recorded file at `../room90/growing/commands.jsonl` relative to the worker directory. Put [replay_chats.py](replay_chats.py) in the shared probe folder beside [growing_trial.py](growing_trial.py). Use the preceding 34-turn protocol, substituting the following driver call after warmup.
+
+```sh
+python3 -SB ../probe/checked_trial.py holds.log ../probe/replay_chats.py demo >growing/commands.jsonl
+```
+
+The launcher prepares two terminals and reads the saved responses before the first prompt. Each request streams the model's actual answer. At the point where the terminal commits history, it inserts the recorded answer for the next request. This leaves all generated tokens in the timing and keeps the visible chat history fixed. The server's cache still reflects its actual execution. A session that generated a different reply can therefore have different cached pages. The replay measures the same input sequence, with ordinary verification and no constraint on generation.
+
+In these three raw logs only, `reply` is the committed text and `actual_reply` is the model output. The [validator](growing_stats.py) requires the reference digest, document, prompt, history hash, input count and committed text to match on every turn. It copies only the generated reply into [the analysis table](fixed_commands.csv) and grades that text. Compare the [two return times, all answers and matching counts](fixed_summary.csv) and [individual requests](fixed_pairs.csv). Writing quality and any benefit after a further switch are outside this comparison.
+
+#### Two new logs with controlled alignments
+
+This is a deliberate stress test. We selected the seeds 743121 and 743122, offsets and question order after diagnosing turn 33 and before issuing questions on either new file. Run the [same package as turn90](data/alignend/manifest.txt) and the [same package as prior90](data/alignsafe/manifest.txt) on separate fresh launches. Only the selection rule changes. Each runner alternates between two logs, one request at a time. The two opens each use a new 65K log. The next two prompts include 106 extra unlabelled records followed by a series of `ok` flags and a ticket request. The remaining 16 prompts each contain flags and a ticket request. All commands allow 24 generated tokens.
+
+For each log, the requested input lengths at the eight measured boundaries are 68,800 plus 192 times the zero-based index plus an offset. Use offsets 0, 1, 4, 2, 5, 3, 63 and 32 on A, and 3, 5, 2, 32, 1, 4, 0 and 63 on B. End each series with one more question so the last offset also has a successor. Alignments apply to the **previous question on the same log**. Every observation has exactly one intervening turn in the other terminal. Remainders 1, 2 and 3 can place the last complete 64-token boundary inside the marker. The other five are controls.
+
+Before measurement, we used the tokenizer on `prior90` to fit the number of flags assuming the expected ticket reply on each turn. Count the first flag when estimating length, since two adjacent periods can merge when no flag is present. This checks input length without neural generation. Use the same [frozen lengths](alignment.json) on both servers. Timed questions use actual answers. Keep any departure from the requested offsets and report it in the table.
+
+```sh
+python3 -SB ../probe/alignment_trial.py demo --fit >fit.json
+cmp fit.json ../probe/alignment.json
+mkdir alignment
+python3 -SB ../probe/checked_trial.py holds.log ../probe/alignment_trial.py demo >alignment/commands.jsonl
+python3 -SB ../probe/growing_tokens.py demo alignment/commands.jsonl >alignment/tokens.jsonl
+```
+
+Retain the same path, opening, empty proposal and fallback files, and command checks as for `growing/`. Keep `chat.gpu` and an identical `alignment/stage.gpu` for the timed driver only. Compare the [actual input digests](alignment_pairs.csv), [boundaries](alignment_tokens.csv) and [summary](alignment_summary.csv). The synthetic lengths cannot estimate the incidence of this alignment in real sessions.
+
+For the two initial alignment launches, the recent-prompt run had [two job limits of 56 ms and a shorter one of 43 ms](data/alignend/quotas.csv) per 100 ms. The earlier-checkpoint run had [two at 57 ms](data/alignsafe/quotas.csv). These limits were released on job or server exit. Host load and deliberate cooling varied. The recorder on the latter started 2.654 seconds before the first client check. A test comparing only the two durations rejected that run. For these new logs and the six additional switches we compare each command's wall and monotonic clocks, check the sample coverage of both ends of the actual request window and retain all raw samples, including any lead time before the first check. The [board table](session_power.csv) gives the two durations separately. No client timings were changed.
+
+#### Does the key look one token further?
+
+The original test grouped offsets 1–3 as inside the marker. While inspecting the first launch we saw an older hit on return 9 despite a selected state at the end of the matching tokens. In the installed vLLM 0.36.0 code, `MTPSpeculatorConfig` inherits `uses_target_hidden_states` and `draft_kv_depends_on_lookahead` from `EagleSpeculatorConfig`. `SpeculatorConfig.num_hash_lookahead_tokens` resolves to one. Each cache key includes the following token. We therefore report offsets 1–3, 4, and the remaining controls separately in an exploratory comparison. Keep the original grouping above intact.
+
+Run the identical 20 prompts and token audit on `alignkey` then `alignwrite`. These workers use the mounted block pool’s actual lookahead on later messages. They skip the hint if it differs from one or the last four token IDs differ from the expected marker. For each later prompt of length *n*, try a checkpoint at or before the largest multiple of 64 no greater than *n* − 5. Keep a receipt of the prompt length, lookahead and requested position from each `Turn hash lookahead` line in `alignment/lookahead.check`.
+
+The [optional write hint](turn_hint.py) also asks the scheduler for an aligned checkpoint at that position when the original prompt length modulo 64 is 1–4. It uses the existing shared-prefix and partial-attention mechanisms. It leaves an existing suffix hint or scheduler junction alone. Log the input length, prior hit and position from `Turn checkpoint requested` lines as `alignment/requested.check`. The request is advisory. Compare it with the state found on release and the amount reused on the next turn. A valid key can still be lost under memory pressure. The hit lengths are always vLLM's own.
+
+The [lookahead check](data/alignkey/quotas.csv) overlapped two limits of 62 ms per 100 ms. [Writing a state](data/alignwrite/quotas.csv) overlapped two at 37 ms. Both launches began with two active jobs. A fourth worker briefly overlapped the write trial. Limits ended with the job or the server. The separate host-load table records every sample with at least one running CI job.
+
+#### Switching again after turn 34
+
+After observing just one path at the end of `prior90`, we specified [six new returns](return_trial.py). Start an empty worker with [the same code](data/return90/manifest.txt). Run the full 34-turn growing chat, followed without a reset by three questions on each log in the order amber, rowan and harbour. Switch terminals on every new question, starting with A. None of these ticket names occurred in the earlier questions. Keep all real replies in history, the same 896-token cap and the same order up to turn 34. The program runs all 40 commands in one invocation.
+
+```sh
+mkdir returning
+python3 -SB ../probe/checked_trial.py holds.log ../probe/return_trial.py demo >returning/commands.jsonl
+python3 -SB ../probe/growing_tokens.py demo returning/commands.jsonl >returning/tokens.jsonl
+```
+
+Keep the same path, timing and GPU receipts as for growing chats. Do the token audit after timing ends. For each run compare the first 34 prompts, answers and reuse counts against `prior90` before scoring the next six requests. Report every full reload, count tickets by exact match, record first-text and completion times and separate the two initial reads. This schedule deliberately pushes both histories past 70K. It probes a possible failure at the end of one specific conversation.
+
+For the memory comparison, repeat those same 40 requests with `return91` from an empty cache. This worker makes two changes to `prior90`. It uses the temporary two-head buffer and sets the memory fraction to 0.91. The goal is to redirect about 120 MiB to persistent cache while holding measured peak memory near the baseline. Retain the same marker rule and the same BF16 storage. The [48-command control](#how-many-heads-need-a-workspace-at-once) tests the buffer alone on a separate workload. Compare both input histories before attributing a later wait to a different state.
+
+The [original 40-turn launch](data/return90/quotas.csv) overlapped three temporary limits of 32.5 ms per 100 ms. The [two-head launch](data/return91/quotas.csv) overlapped two at 49 ms. The original run paused once for 7.00 seconds for other work. These limits applied to specific jobs only and ended with the relevant job or server.
+
+Finally, repeat the 40 turns on `turn91`. This combines the 0.91 worker and the earlier `alignwrite` changes. Keep `returning/lookahead.check` and `returning/requested.check` as in the alignment trial. For each eligible turn confirm that the requested state is after the live hit and at the target implied by the prompt tokens. For both new workers compare digests from the tokenizer with those of `return90`. Also compare `turn91` directly with `return91` to separate the effect of the request for a checkpoint from the change in memory. The write and the extra token in the lookup key change together in that last comparison.
+
+The [combined launch](data/turn91/quotas.csv) overlapped two limits of 49 ms and one shorter limit of 41 ms per 100 ms. A [10.006 second pause](data/turn91/host-waits.txt) preceded turn 20. The [session power table](session_power.csv) includes this interval. The [client summaries](return_summary.csv) keep the readiness checks separate.
+
+### Checking the installed clients
+
+Use the [Last Step](LASTSTEP.md) and [Return 91](RETURN91.md) packages one at a time on the prepared host. Verify each manifest from its own directory with `sha256sum --quiet -c SHA256SUMS`. Run `python3 -ISB temperatures.py --csv --serve demo` in a login session. In another terminal in the same directory run `python3 -SB status9.py demo --wait --memory`. We used the labels `step65` and `main65` in the [transcripts](data/installed). The example uses `demo` for either server. Start with a fresh server each time.
+
+For Last Step, ask the same question from two isolated cache groups. Each command opens its own client. The first two [reads](data/installed/stepswitch.txt) took 32,723 and 32,768 ms. The returns took 87 and 79 ms. This isolates the prefixes of two copies of one file. The earlier 40-turn comparison used two different logs.
+
+```sh
+question='In rtx3060/qwen35/warm/messages.py, what is the default value of the timeout argument to the request function? Return only the integer.'
+for group in sampleLeft sampleRight sampleLeft sampleRight
+do
+    printf '%s\n' "$question" | python3 -SB ask9.py demo --context samples/project-65536.txt \
+        --keep-file --gaps --temperature 0 --seed 731 --max-tokens 24 --cache-group "$group"
+done
+```
+
+For Return 91, keep the messages in a [single conversation](data/installed/main65-chat.txt). All three replies must equal `120`.
+
+```sh
+question='In rtx3060/qwen35/warm/messages.py, what is the default value of the timeout argument to the request function? Return only the integer.'
+printf '%s\n' "$question" 'What was that timeout again? Reply with digits only.' \
+    'Check the default request timeout in that same Python file one more time. Reply with digits only.' |
+    python3 -SB ask9.py demo --context samples/project-65536.txt --chat --keep-file \
+        --gaps --temperature 0 --seed 731 --max-tokens 24 --drafts 4
+```
+
+On each server, follow the questions above with these checks. The essay is a timing sample. Check all five tickets against the generated log and compare the function with the expected edit after removing any outer Markdown fence. The last command gives the reader a one-second head start in a fresh cache group. It discards one generated token. Time to first text starts when the question arrives.
+
+```sh
+printf '%s\n' 'Write a short essay about cheese' | python3 -SB ask9.py demo --gaps
+python3 -SB try_file.py demo --size 65536
+python3 -SB try_edit.py demo --size 65536 --drafts 13
+(sleep 1; printf '%s\n' "$question") |
+    python3 -SB ask9.py demo --context samples/project-65536.txt --chat --keep-file \
+        --preload --cache-group checkpreload --temperature 0 --seed 731 --max-tokens 24 --gaps
+bash stop.sh demo
+```
+
+Two background jobs had temporary CPU allowances of 44 ms each per 100 ms during the Last Step check. During the first Return 91 launch two had 47 ms each. A third job started and the CPU guard [stopped the launch at 86.75°C](data/installed/cutoff.txt). The guard checks the host more often than the [GPU sampling loop](data/installed/temperatures.csv). That explains why the last periodic CPU sample before the stop was 75.875°C. On retry two allowances were 33 ms each and a third was 42 ms during part of the run. The CPU cutoff stayed at 84°C. Peak sampled GPU temperatures on the completed runs were 72.75°C and 72.22°C. These checks document a working installation under changing host load. They cannot establish a small speed difference between the packages.
+
+We restored the temporary CPU limits after each run. Python reported cleaning up one semaphore on both normal shutdowns. We found no remaining named semaphore for the serving user, private endpoint file or GPU compute process.
+
+### Changing file order before editing
+
+Start the 90% server from the identical [measured package](data/arrange/manifest.txt), with the same trace settings and two priming requests. Run [arrange_trial.py](arrange_trial.py) with the server label and `order/commands.jsonl`. Use the same receipts as in the mixed test, leaving the source proposal receipts empty. The script takes the frozen sources from `source.json` beside the driver on the test machine. On the laptop it can reconstruct them from the repository. [Replay](arrange_stats.py) always reads the repository files and verifies the digest of every attachment and prompt.
+
+For each of three existing archives, compare the original file order with a fixed order that moves the three files from [source_trials.py](source_trials.py) to the end. Keep all other paths in their original order. In that final group put `stride/analyse.py`, `warm/messages.py` and `warm/track.py` in that order. This uses decreasing byte size before any edits. The two layouts use the same headers, paths, contents and questions. We expect these three files to change. We also edit two files outside that group, `warm/interactive.py` and `warm/run.py`. These are the other two files common to all three layouts in which we found top-level functions with integer positional defaults of at least ten.
+
+For each function ask for the default value of one argument. Change that value to a different integer with the same digit count, ask again, restore and repeat. Use a new process for every question, with the same cache namespace for all fifteen commands of one layout and size. Run the original layout first in the smallest and largest bands and second in the middle band. Keep the order of edits fixed. Use normal verification, temperature zero, seed 731 and a limit of 24 output tokens. Do not include the output of earlier questions in subsequent prompts.
+
+The CLI timer includes interpreter startup and reading the file. The first-text timer starts inside the client. We report time for the checks and for writing each snapshot separately from command time. Constructing the snapshots in memory and starting the server are outside the comparison. The script checks a preselected edit list and does not estimate how often a user can identify it. Count a wrong or missing answer even if only one layout produced it.
+
+### Can an index help after moving the files?
+
+In the 65K moved layout the answer to one question was incorrect both before and after an edit. We chose to test an additional index after seeing those two errors. Start a separate `pool90` worker and repeat the 90-command schedule with `arrange_trial.py --joined`. Keep the marked files at the end in both arms. In one arm also append the list from `--python-index end`, rebuilding it before every change or undo. All source files still appear in full and in exactly the same order. Record the same command files, clocks and receipts under `data/joined/`. Both arms get a new cache namespace per size. Run the index first at 32K and 65K, and second at 49K.
+
+The [analysis](arrange_stats.py) verifies the input files and compares the answers, time and reuse [within this launch](joined_pairs.csv). An additional [repeat check](joined_repeat.csv) compares each of the 45 unindexed commands with its counterpart in the earlier moved layout. A disagreement with its own control would limit what we could infer about the index. The experiment reuses all five earlier functions. The answer to each of these questions occurs in the declaration. The command clock excludes packing and the guard before each request.
+
+### Changing just the neural draft vocabulary
+
+Use `output8` with the same `confirm` and `practice` command order, fixture hashes and temperature settings as `edge8`. Run `input_trial.py --with-cache confirm` and then `function_check.py` on the same server. Preserve the same profile, quantization and output verification method. The [builder](output_rows.py) checks the digest of the HyperQwen list, keeps 40,944 valid ordinary IDs, then adds the first sixteen missing English IDs. The draft model scores the same number of rows in both conditions. The ordinary target, including its approximate Sprint scoring, is unchanged. The replay separates lookups, prose, code-like writing and Python edits. Count differences in completions and volume alongside timing and matched work. See [credits and terms](SOURCES.md).
 
 ## Where the shared file ends
 

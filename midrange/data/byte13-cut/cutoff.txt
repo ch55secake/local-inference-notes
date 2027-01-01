@@ -1,0 +1,1 @@
+RuntimeError: CPU at 90°C reached the 90°C test cutoff

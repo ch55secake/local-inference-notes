@@ -1,0 +1,9 @@
+profile,sample,turns,planned,selected_past_match,reloads,correct,median_ms,max_ms,wait_s,client_s
+alignend,offset_1_to_3,6,6,6,4,6,35918.5,36417,147.34,147.755
+alignend,other_offsets,10,10,0,1,10,248.5,36403,39.081,39.738
+alignend,test,16,16,6,5,16,299.0,36417,186.421,187.493
+alignend,all,20,,,5,20,1599.5,36417,257.721,259.121
+alignsafe,offset_1_to_3,6,6,0,0,6,402.0,2686,4.637,5.091
+alignsafe,other_offsets,10,10,0,0,10,242.5,583,3.102,3.742
+alignsafe,test,16,16,0,0,16,302.0,2686,7.739,8.833
+alignsafe,all,20,,,0,20,399.5,33628,79.516,80.937

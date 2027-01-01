@@ -358,7 +358,7 @@ def active_files(arm, folder, rows):
                 point == (n - r["tail_tokens"]) // 64 * 64
                 if "tail_tokens" in r
                 else (
-                    arm in ("fast7", "focus-fast")
+                    arm in ("fast7", "focus-fast", "focus-ready")
                     and n - 2048 < point < n
                     and point % 64 == 0
                 )

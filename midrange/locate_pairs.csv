@@ -1,0 +1,80 @@
+size,task,subset,path,subject,expected,original_input,original_reused,original_first_text_ms,original_command_s,original_reply,original_finish,original_exact,short_input,short_reused,short_first_text_ms,short_command_s,short_reply,short_finish,short_exact,excerpt_input,excerpt_reused,excerpt_first_text_ms,excerpt_command_s,excerpt_reply,excerpt_finish,excerpt_exact
+32768,1,previous,context/bench.py,book,bundle,32968,32896,84,0.156082,subprocess,stop,0,32943,32896,59,0.129523,book,stop,0,33259,32896,235,0.311176,bundle,stop,1
+32768,2,new,context/tiles.py,configure,Launch,32968,32896,90,0.320233,"In the `configure` function within `context/tiles.py`, the first function or method call with an opening parenthesis in",length,0,32943,32896,56,0.126139,wrap,stop,0,33057,32896,132,0.203375,wrap,stop,0
+32768,3,previous,context/holdout.py,suffix,join,32969,32896,81,0.165272,suffix_length,stop,0,32944,32896,58,0.124573,document,stop,0,33227,32896,222,0.295717,willow,stop,0
+32768,4,new,rtx3060/qwen35/stride/stage.py,replace,read_text,32979,32896,90,0.164756,replace,stop,0,32954,32896,67,0.150278,write_text,stop,0,33027,32896,117,0.207525,read_text,stop,1
+32768,5,previous,context/junction.py,choose,type,32968,32896,80,0.294648,"In the function `choose` within `context/junction.py`, the first function or method call with an opening parenthesis in",length,0,32943,32896,59,0.127315,original,stop,0,33014,32896,105,0.179191,original,stop,0
+32768,6,new,rtx3060/qwen35/stride/analyse.py,paired_gain,defaultdict,32980,32896,95,0.166142,gain,stop,0,32955,32896,65,0.151856,grouped,stop,0,33272,32896,236,0.307766,gain,stop,0
+32768,7,previous,rtx3060/qwen35/stride/analyse.py,group_pairs,defaultdict,32980,32896,88,0.172737,group_pairs,stop,0,32955,32896,67,0.13409,validate,stop,0,33152,32896,170,0.255008,defaultdict,stop,1
+32768,8,new,rtx3060/qwen35/warm/trial.py,describe,sorted,32979,32896,88,0.28981,"In the `describe` function within `rtx3060/qwen35/warm/trial.py`,",length,0,32954,32896,71,0.1442,describe,stop,0,33399,32896,299,0.380162,sorted,stop,1
+32768,9,previous,rtx3060/qwen35/stride/audit.py,check_complete,len,32980,32896,88,0.164659,validate,stop,0,32955,32896,70,0.159927,check_complete,stop,0,33428,32896,330,0.402256,validate,stop,0
+32768,10,new,rtx3060/qwen35/stride/stage.py,stage,copytree,32979,32896,87,0.162659,shutil,stop,0,32954,32896,67,0.134473,shutil,stop,0,33394,32896,296,0.370075,shutil,stop,0
+32768,11,previous,rtx3060/qwen35/stride/bench.py,generate,list,32979,32896,133,0.20974,generate,stop,0,32954,32896,132,0.208943,generate,stop,0,33159,32896,179,0.251855,list,stop,1
+32768,12,new,rtx3060/qwen35/warm/tasks.py,check,isinstance,32978,32896,87,0.162256,request,stop,0,32953,32896,70,0.138714,check,stop,0,33019,32896,114,0.185672,json,stop,0
+32768,13,previous,rtx3060/qwen35/warm/run.py,run,Path,32978,32896,95,0.307028,"In the `run` function within `rtx3060/qwen35/warm/run.py`, the",length,0,32953,32896,71,0.142339,suite,stop,0,33423,32896,326,0.397601,repeated,stop,0
+32768,14,new,context/branch.py,sequence,str,32968,32896,84,0.155509,document,stop,0,32943,32896,62,0.130283,read,stop,0,33165,32896,184,0.251634,read,stop,0
+32768,15,previous,rtx3060/qwen35/stride/analyse.py,summarise,group_pairs,32980,32896,91,0.197281,first_token_ms,stop,0,32955,32896,70,0.142492,summarise,stop,0,33182,32896,187,0.277514,group_pairs,stop,1
+32768,16,previous,rtx3060/qwen35/warm/working_set.py,library_pages,sysconf,32981,32896,94,0.294506,"The first function or method call with an opening parenthesis inside the body of `library_pages` is:
+
+**`stat",length,0,32956,32896,67,0.163344,library_pages,stop,0,33426,32896,331,0.419144,library_pages,stop,0
+32768,17,new,rtx3060/qwen35/warm/cli_check.py,run,Path,32979,32896,87,0.160613,subprocess,stop,0,32954,32896,66,0.143044,cases,stop,0,33509,32896,354,0.425127,repeated,stop,0
+32768,18,previous,rtx3060/qwen35/warm/track.py,snapshot,Path,32979,32896,96,0.308687,"In the file `rtx3060/qwen35/warm/track.py`, the top-level function",length,0,32954,32896,68,0.137032,snapshot,stop,0,33268,32896,300,0.402277,result,stop,0
+32768,19,new,rtx3060/qwen35/warm/sample.py,sample,loads,32978,32896,93,0.167394,request,stop,0,32953,32896,70,0.163107,sample,stop,0,33489,32896,348,0.420507,counters,stop,0
+32768,20,previous,rtx3060/qwen35/stride/baseline.py,check,map,32979,32896,92,0.162926,validate,stop,0,32954,32896,67,0.135483,check,stop,0,33302,32896,246,0.317174,map,stop,1
+32768,21,previous,rtx3060/qwen35/stride/analyse.py,compare,startswith,32979,32896,94,0.165652,first,stop,0,32954,32896,71,0.160101,paired_gain,stop,0,33383,32896,292,0.38308,paired_gain,stop,0
+32768,22,new,rtx3060/qwen35/stride/bench.py,measure,take,32979,32896,87,0.160559,take,stop,1,32954,32896,68,0.13691,take,stop,1,33383,32896,296,0.367254,take,stop,1
+49152,1,previous,rtx3060/qwen35/stride/audit.py,planned,append,48744,48640,115,0.330429,In the `planned` function within `rtx3060/qwen35/stride/audit.py,length,0,48719,48640,93,0.1672,planned,stop,0,48825,48640,160,0.232972,generate,stop,0
+49152,2,new,context/report.py,require,ValueError,48732,48640,108,0.183217,check,stop,0,48707,48640,98,0.175125,load,stop,0,48742,48640,122,0.197469,ok,stop,0
+49152,3,previous,rtx3060/qwen35/stride/bench.py,parse_widths,int,48746,48640,113,0.353563,In the function `parse_widths` within `rtx3060/qwen35/stride/bench,length,0,48721,48640,106,0.180999,int,stop,1,48770,48640,147,0.218348,a,stop,0
+49152,4,new,context/report.py,load,read,48732,48640,107,0.344392,The first function or method call with an opening parenthesis inside the body of the `load` function in `context/report.py,length,0,48707,48640,100,0.178444,require,stop,0,49444,48640,547,0.625529,read,stop,1
+49152,5,previous,rtx3060/qwen35/stride/position_report.py,comparison,sum,48745,48640,124,0.198784,first,stop,0,48720,48640,101,0.173835,comparison,stop,0,48999,48640,280,0.353125,hit,stop,0
+49152,6,new,context/report.py,read,list,48732,48640,110,0.462876,"read
+
+In the source code of `context/report.py`, the top-level function is `report`. Inside its body,",length,0,48707,48640,95,0.170185,load,stop,0,48753,48640,125,0.20159,json,stop,0
+49152,7,previous,rtx3060/qwen35/warm/cold.py,snapshot,Path,48744,48640,121,0.394494,The first function call with an opening parenthesis in the body of the `snapshot` function (ignoring the function definition itself,length,0,48719,48640,104,0.185736,found,stop,0,48854,48640,208,0.283795,snapshot,stop,0
+49152,8,new,context/report.py,write,list,48732,48640,103,0.178808,write,stop,0,48707,48640,96,0.168324,write,stop,0,48815,48640,157,0.231664,list,stop,1
+49152,9,previous,context/probe.py,document,max,48733,48640,108,0.357289,"In the `document` function within `context/probe.py`, the first called function or method (ignoring the function",length,0,48708,48640,95,0.173275,document,stop,0,48937,48640,228,0.301873,source,stop,0
+49152,10,new,rtx3060/qwen35/stride/concurrent_chat.py,summarize,zip,48745,48640,123,0.203685,first,stop,0,48720,48640,97,0.173698,summarize,stop,0,49299,48640,464,0.54113,verify,stop,0
+49152,11,previous,rtx3060/qwen35/warm/review.py,label,get,48744,48640,117,0.351359,"In the `label` function within `rtx3060/qwen35/warm/review.py`,",length,0,48719,48640,99,0.195261,read_all,stop,0,48805,48640,162,0.234438,mode,stop,0
+49152,12,new,rtx3060/qwen35/stride/concurrent_chat.py,verify,ValueError,48745,48640,121,0.198243,first,stop,0,48720,48640,100,0.175279,verify,stop,0,49242,48640,415,0.494057,verify,stop,0
+49152,13,previous,rtx3060/qwen35/stride/analyse.py,write,open,48744,48640,122,0.360507,"In the `write` function within `rtx3060/qwen35/stride/analyse.py`,",length,0,48719,48640,103,0.177758,write,stop,0,48828,48640,164,0.236162,open,stop,1
+49152,14,new,context/probe.py,count,messages,48733,48640,111,0.37042,"In the `count` function within `context/probe.py`, the first function or method call with an opening parenthesis (",length,0,48708,48640,99,0.194299,query_http,stop,0,48782,48640,153,0.243473,query_http,stop,0
+49152,15,previous,context/probe.py,logs,Random,48733,48640,109,0.357598,"In the `logs` function within `context/probe.py`, the first function or method call with an opening parenthesis (",length,0,48708,48640,232,0.307611,logs,stop,0,48961,48640,270,0.346472,logs,stop,0
+49152,16,new,context/dialog.py,report,get,48732,48640,113,0.209508,suffix_length,stop,0,48707,48640,98,0.174373,cached,stop,0,48828,48640,196,0.268249,cached,stop,0
+49152,17,previous,rtx3060/qwen35/stride/analyse.py,percentile,sorted,48744,48640,118,0.194367,median,stop,0,48719,48640,103,0.180506,sorted,stop,1,48797,48640,233,0.308272,sorted,stop,1
+49152,18,new,rtx3060/qwen35/warm/wall.py,measure,Path,48744,48640,120,0.195358,subprocess,stop,0,48719,48640,107,0.184352,measure,stop,0,49203,48640,411,0.50892,subprocess.Popen,stop,0
+49152,19,previous,rtx3060/qwen35/stride/client_check.py,source,map,48744,48640,124,0.375646,"In the `live` function within `rtx3060/qwen35/stride/client_check.py`,",length,0,48719,48640,103,0.181758,source,stop,0,48798,48640,152,0.223537,json,stop,0
+49152,20,new,rtx3060/qwen35/warm/review.py,quantile,sorted,48745,48640,126,0.202266,sorted,stop,1,48720,48640,105,0.178715,sorted,stop,1,48772,48640,147,0.220447,sorted,stop,1
+49152,21,previous,rtx3060/qwen35/warm/disk.py,delta,zip,48744,48640,117,0.245782,write_mib_sec,stop,0,48719,48640,96,0.225902,read_mib_sec,stop,0,48989,48640,321,0.43091,read_mib_sec,stop,0
+49152,22,new,rtx3060/qwen35/warm/audit_tasks.py,evaluate,read_config,48745,48640,122,0.198257,take,stop,0,48720,48640,95,0.168274,evaluate,stop,0,49003,48640,273,0.363735,read_config,stop,1
+49152,23,previous,rtx3060/qwen35/warm/trial.py,sample,NOW,48744,48640,114,0.363689,"The first function call with an opening parenthesis inside the `sample` function body is:
+
+```python
+sample(pids",length,0,48719,48640,96,0.169543,sample,stop,0,48954,48640,235,0.310565,data,stop,0
+49152,24,new,rtx3060/qwen35/stride/client_check.py,sequence,map,48744,48640,122,0.196856,sequence,stop,0,48719,48640,99,0.174518,source,stop,0,49148,48640,353,0.429538,source,stop,0
+65536,1,previous,rtx3060/qwen35/warm/interactive.py,wait_read,select,64714,64576,173,0.248481,select,stop,1,64689,64576,151,0.304489,select,stop,1,64789,64576,244,0.319583,select,stop,1
+65536,2,new,context/scan.py,run,manual_seed,64702,64576,145,0.265532,torch.manual_seed,stop,0,64677,64640,77,0.150143,measure,stop,0,65893,64576,957,1.041698,measure,stop,0
+65536,3,previous,rtx3060/qwen35/warm/messages.py,request,update,64712,64640,116,0.199539,request,stop,0,64687,64640,75,0.154716,request,stop,0,65620,64576,783,0.865818,request,stop,0
+65536,4,new,rtx3060/qwen35/stride/combined.py,consistency,observations,64713,64640,114,0.191945,compare,stop,0,64688,64640,88,0.161931,a,stop,0,65011,64576,348,0.423269,observations,stop,1
+65536,5,previous,rtx3060/qwen35/warm/run.py,repeated,findall,64712,64640,114,0.196112,copy,stop,0,64687,64640,90,0.166775,repeated,stop,0,64801,64576,245,0.318502,Counter,stop,0
+65536,6,new,context/dialog.py,suffix_length,HTTPConnection,64702,64640,105,0.183103,http,stop,0,64677,64576,135,0.256923,http.client.HTTPConnection,stop,0,64940,64576,321,0.436501,http.client.HTTPConnection,stop,0
+65536,7,previous,rtx3060/qwen35/warm/track.py,take,time,64713,64640,115,0.192751,request,stop,0,64688,64640,89,0.16253,snapshot,stop,0,65160,64576,480,0.558422,counters,stop,0
+65536,8,new,rtx3060/qwen35/stride/combined.py,combine,set,64713,64640,123,0.222415,group_pairs,stop,0,64688,64640,85,0.163077,combine,stop,0,64921,64576,318,0.394849,observations,stop,0
+65536,9,previous,rtx3060/qwen35/warm/review.py,disk_report,removesuffix,64714,64640,120,0.197251,sample,stop,0,64689,64640,104,0.205454,disk_report,stop,0,65048,64576,400,0.483365,weighted,stop,0
+65536,10,new,rtx3060/qwen35/warm/prefill.py,measure,snapshot,64714,64640,114,0.191596,request,stop,0,64689,64640,96,0.17775,request,stop,0,64963,64576,338,0.417609,request,stop,0
+65536,11,previous,rtx3060/qwen35/warm/trial.py,mark,time_ns,64713,64640,123,0.219272,query_http,stop,0,64688,64640,84,0.159906,mark,stop,0,64892,64576,271,0.350646,json,stop,0
+65536,12,new,rtx3060/qwen35/stride/options.py,add_options,replace,64713,64640,121,0.197015,ready9,stop,0,64688,64640,84,0.183784,add_options,stop,0,65467,64576,722,0.804218,replace,stop,1
+65536,13,previous,rtx3060/qwen35/warm/prefill.py,progress_metric,round,64715,64640,116,0.213705,progress_metric,stop,0,64690,64640,91,0.191518,progress_metric,stop,0,64792,64576,250,0.323786,values,stop,0
+65536,14,new,rtx3060/qwen35/warm/prefill.py,query_http,HTTPConnection,64715,64640,117,0.197153,http,stop,0,64690,64640,103,0.182159,request,stop,0,64885,64576,271,0.345747,request,stop,0
+65536,15,previous,rtx3060/qwen35/warm/review.py,emit,open,64713,64640,117,0.201436,request,stop,0,64688,64640,80,0.154836,emit,stop,0,64771,64576,237,0.333968,csv.DictWriter,stop,0
+65536,16,new,context/unpack.py,_expand,program_id,64703,64576,147,0.307554,flash_attn_varlen_func,stop,0,64678,64640,81,0.175329,tl.load,stop,0,65043,64576,395,0.497302,tl.load,stop,0
+65536,17,previous,rtx3060/qwen35/warm/prefill.py,sized,loads,64714,64640,114,0.192334,count,stop,0,64689,64640,93,0.170051,count,stop,0,64978,64576,331,0.409027,count,stop,0
+65536,18,new,context/probe.py,run_one,active,64703,64640,94,0.172165,request,stop,0,64678,64576,131,0.209307,count,stop,0,65415,64576,641,0.7246,active,stop,1
+65536,19,previous,context/unpack.py,expand,stride,64702,64640,105,0.372014,"expand
+
+raw, scales, table, lengths, maximum, out, *raw.stride()[:3], *scales",length,0,64677,64640,86,0.162025,expand,stop,0,64971,64576,333,0.411713,expand,stop,0
+65536,20,new,context/probe.py,source,list,64702,64640,105,0.181211,count,stop,0,64677,64640,78,0.153113,logs,stop,0,64862,64576,269,0.345684,logs,stop,0
+65536,21,previous,rtx3060/qwen35/stride/position_report.py,test_pair,min,64715,64640,112,0.191686,test,stop,0,64690,64640,101,0.180058,min,stop,1,64767,64576,190,0.26421,sum,stop,0
+65536,22,new,rtx3060/qwen35/stride/window.py,select,len,64712,64640,109,0.186046,select,stop,0,64687,64640,84,0.166292,select,stop,0,64995,64576,345,0.455227,adaptive_width,stop,0
+65536,23,previous,context/build.py,profile,copyfile,64701,64576,155,0.242719,mixed,stop,0,64676,64640,91,0.164998,profile,stop,0,65198,64576,484,0.566996,profile,stop,0
+65536,24,new,context/build.py,client,replace,64701,64640,94,0.175184,ready9,stop,0,64676,64640,83,0.157154,client,stop,0,65669,64576,851,0.938617,patch,stop,0

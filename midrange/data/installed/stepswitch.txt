@@ -1,0 +1,28 @@
+Test sampleLeft
+120
+64,682 input tokens, 0 reused. Context used 64,686 of 131,072 tokens.
+Client setup took 4 ms, included in the times below.
+32723 ms to first reported token.
+32723 ms to first text, 112.1 tokens/s while streaming, 4 tokens in 32.751 s (0.1 tokens/s including initial delay), finish stop
+Text gaps in ms, median 26.8, p95 26.8, longest 26.8, 0 over 100 ms
+Test sampleRight
+120
+64,682 input tokens, 0 reused. Context used 64,686 of 131,072 tokens.
+Client setup took 4 ms, included in the times below.
+32768 ms to first reported token.
+32768 ms to first text, 113.9 tokens/s while streaming, 4 tokens in 32.795 s (0.1 tokens/s including initial delay), finish stop
+Text gaps in ms, median 26.3, p95 26.3, longest 26.3, 0 over 100 ms
+Test sampleLeft
+120
+64,682 input tokens, 64,640 reused. Context used 64,686 of 131,072 tokens.
+Client setup took 5 ms, included in the times below.
+87 ms to first reported token.
+87 ms to first text, 136.5 tokens/s while streaming, 4 tokens in 0.110 s (36.2 tokens/s including initial delay), finish stop
+Text gaps in ms, median 22.0, p95 22.0, longest 22.0, 0 over 100 ms
+Test sampleRight
+120
+64,682 input tokens, 64,640 reused. Context used 64,686 of 131,072 tokens.
+Client setup took 5 ms, included in the times below.
+79 ms to first reported token.
+79 ms to first text, 136.4 tokens/s while streaming, 4 tokens in 0.102 s (39.1 tokens/s including initial delay), finish stop
+Text gaps in ms, median 22.0, p95 22.0, longest 22.0, 0 over 100 ms

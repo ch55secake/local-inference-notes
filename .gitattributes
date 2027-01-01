@@ -27,3 +27,15 @@ rtx3060/**/results/*.cli -text whitespace=-blank-at-eol,-blank-at-eof
 /midrange/data/*/*.check -text linguist-generated=true
 /paper/revisions.tex linguist-generated=true
 /paper/starts.tex linguist-generated=true
+/paper/layout.tex linguist-generated=true
+/paper/turns.tex linguist-generated=true
+/index.html linguist-generated=true
+/explorer/returns.svg linguist-generated=true
+
+# Raw replies in quoted CSV fields can contain indented blank lines.
+# They must round-trip to the exact text emitted by the model.
+/midrange/*_commands.csv -text whitespace=-blank-at-eol linguist-generated=true
+/midrange/*.csv linguist-generated=true
+/midrange/data/** linguist-generated=true
+# The generated edit prompt has a trailing space before the newline.
+/midrange/data/installed/*-edit.txt -text whitespace=-blank-at-eol

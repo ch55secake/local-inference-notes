@@ -34,11 +34,11 @@
 \raggedbottom
 \title{\vspace{-1.1cm}\LARGE\bfseries How much of a changed file must a model read again?}
 \author{ch55secake}
-\date{\normalsize 31 December 2026}
+\date{\normalsize 1 January 2027}
 \begin{document}
 \maketitle
 \begin{abstract}
-One changed number near the end of a 65,536-token log made our original Qwen3.5-4B service read the whole file again. On a 12\,GiB RTX 3060, the wait for the first visible text was 35.28 seconds. Saving intermediate recurrent states in vLLM reduced it to 3.69 seconds. After changes to checkpoint placement, attention and eviction priority, the wait was 2.28 seconds. Reading a new log still took 33.55 seconds. When alternating two 65K files in separate terminals, giving existing paths higher eviction priority prevented ten reloads over two comparisons. Request time fell from 662 to 338 seconds. All ticket answers were correct but ten of 32 longer replies changed. Pairing a 49K file with a 65K one gave negligible savings. Separately, changing how vLLM enumerates cache copies preserved all 385 replies in a BF16 comparison. Median time to first text on 144 short requests sharing a partial page fell from 153 to 88 milliseconds. In a separate experiment, placing an attached Python project and a code edit in consecutive user messages added four tokens. Exact code matches rose from 9 to 31 in 48 paired trials after allowing removal of a Markdown fence. On 36 new edits, proposing continuations from the input with a switch to neural drafting reduced total terminal command time from 52.80 to 39.79 seconds with the archive loaded. Both methods returned the same text and matched 22 references. With two file paths retained and up to thirteen proposals, warm commands took 53.57 and 37.25 seconds. One reply changed, with the same 22 edits correct on both paths. All measurements use a single active request and normal block verification.
+A one-number change near the end of a 65,536-token log cost 35.28 seconds to first text on a 12\,GiB RTX 3060. We measured one Qwen3.5-4B request at a time in vLLM. Saving intermediate recurrent states reduced the wait to 3.69 seconds. Tuning checkpoint placement, attention and cache eviction reduced it to 2.28 seconds. A new log still took 33.55 seconds. When we alternated questions and edits between two copies of a 65K Python archive, refreshing cache priority through the final prefill step prevented three reloads at the original memory setting. Fourteen returns took 14.56 seconds, down from 111.99. Increasing peak device memory by 244\,MiB also avoided all three reloads. All replies agreed across settings, including errors. In a separate trial on 36 edits with the archive already loaded, allowing the model to verify up to thirteen proposals from the source reduced total command time from 53.57 to 37.25 seconds. One reply changed. Both methods matched the same 22 reference edits. These measurements use normal block verification and include the time spent waiting for the first text.
 \end{abstract}
 
 \section{A one-number change}
@@ -129,12 +129,59 @@ This checkpoint uses a single multi-token prediction (MTP) layer for proposals. 
 
 On shuffled pages of random BF16 data, the retained outputs matched the full prompt calculation exactly at three lengths. In the complete service, changing only this path after enabling dense retention preserved all 30 replies. At 65,536 tokens the first visible text arrived in 34.06 seconds instead of 35.44. At 32,768 tokens the saving disappeared. For this workload a first read remains expensive.
 
+\ifdefined\SuffixRows
+\paragraph{Which later operations need those rows?}
+We next applied the same argument to the output projection and feed-forward network of the single MTP layer. Both operate independently on the tokens. No further attention follows them on the proposal path. For each eligible group of more than 128 actual input tokens, we evaluated each operation on its last sixteen rows and returned zeros in the omitted positions. The preceding cache update, all target layers, and the target verification rule remained unchanged. The restriction assumes one request, no padding, one dense proposal layer and at most eight rejections. It would be unsafe to discard the outputs of a layer whose earlier hidden states supply another attention layer.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{rlrrrrr}
+\toprule
+Input & Query & Full & Last 16 & Median ms saved & Faster & Same \\
+\midrule
+\SuffixRows
+\bottomrule
+\end{tabular}
+\caption{Four pairs per cell on the same BF16 worker. Time to first text summed over the four requests in seconds. The median uses paired differences. Same counts matching text and finish reasons.}
+\label{tab:suffix-rows}
+\end{table}
+
+An initial 8,256-token audit computed both shapes on the same input at each operation and returned the full result. For the subsequent comparison, each run asked about a number in a file and then another number in the same file. The first question used a new cache namespace each time. We used identical documents within pairs and assigned each order twice at each size. A separate record of operator calls counts the actual rows. The audit contributes no timing observations.
+
+In the audit, maximum relative errors on the retained rows were $6.13\times10^{-5}$ or less for the projection and $5.93\times10^{-4}$ or less for the feed-forward network. In each timed arm, 156 groups qualified, all on first reads. The number of rows evaluated at each operation fell from 589,824 to 2,496. All twelve opening pairs were faster, reducing the sum of times to first text from 277.598 to 273.692\,s (1.41\%). On follow-ups the difference went the other way, from 1.020 to 1.028\,s. Both versions gave all 24 correct replies. The gain on the first read is small because the target and the draft cache still require the full input. These lookups do not establish agreement on longer outputs.
+\fi
+
 \paragraph{Temporary data layouts.}
 We tested five combinations of implementation and layout with identical, already gathered BF16 queries, keys and values. Nine rounds per shape used shuffled order and CUDA events. On 4,032 queries with 65,536 keys, vLLM FlashAttention~2 took 177.10\,ms, or 175.29\,ms with keys and values contiguous by head. FlashInfer took 176.09 and 175.36\,ms, respectively, and cuDNN took 182.75\,ms on the head-major layout. At 32,768 keys the fastest alternative saved about 2\,ms on 86.25\,ms. These timings exclude the assembly of the buffers and concern only one layer. We retained the original layout.
 
 We also timed the cost of unpacking a single Marlin matrix into BF16 on the device and using a dense matrix multiplication. On five layer shapes with 1,152 or 4,032 input rows, the combined time showed no consistent advantage over the existing 4-bit kernel. We checked every restored element against its integer code and group scale.
 
 A different result emerged for attention. Gathering a single layer's keys and values in logical order allowed FlashAttention to read contiguous memory. With a 65,536-token prefix including 4,032 query positions, the median time for this operation fell from 188.85 to 179.27\,ms, including the gather. Using the already prepared data took 178.39\,ms. The staged operation was quicker at all six shapes with identical BF16 outputs. We interleaved seven measurements of each attention operation and eleven of each matrix operation, using CUDA events around graph replays. Kernel results are insufficient to predict the benefit of an extra buffer in a complete server.
+
+\ifdefined\HeadRows
+\paragraph{How large a temporary buffer is necessary?}
+Each of the four key and value heads serves a separate group of four query heads. We filled the same buffer four times with one head each, twice with two heads each or once with all four. One CUDA stream reuses the workspace for successive calls. Every query still attends to the full set of preceding positions. At 65,536 tokens, two arrays of 256 BF16 values per position require 64\,MiB per head. The workspace for the three variants therefore holds 64, 128 or 256\,MiB. The server's overall memory use also depends on its allocator and its cache budget.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{rrr rrr rr}
+\toprule
+& & & \multicolumn{3}{c}{Time (ms)} & \multicolumn{2}{c}{Change (\%)} \\
+\cmidrule(lr){4-6}\cmidrule(l){7-8}
+Limit & Live & Queries & Four & Two & One & Two & One \\
+\midrule
+\HeadRows
+\bottomrule
+\end{tabular}
+\caption{One layer of attention, including each gather. The host specifies the limit. Two cases have fewer live positions on the GPU. Each time is the median over nine rounds. The last columns show the median relative change within rounds from four heads per call.}
+\label{tab:headgroups}
+\end{table}
+
+We used shuffled physical pages and an extra unused head per page. We checked the live entries, lengths, writes beyond the live sequence and the complete outputs. Two warm-up calls preceded the nine timed rounds. We shuffled the three methods every third round and cycled through that order over the next two rounds so each ran first, second and third three times. CUDA event intervals exclude compilation and allocation. All three workspaces were present during measurement.
+Using two heads changed the median paired time by between $-0.82\%$ and $+3.93\%$ across these shapes. One head freed another 64\,MiB but cost 19.66\% at 1,024 queries with 65,421 live positions. All outputs agreed exactly. We therefore chose two heads for the server trial.
+
+On a full worker at a memory fraction of 0.90, we repeated the 48 alternating code questions and edits at three lengths. Both settings reported room for 144,844 tokens. Using two heads reduced peak sampled memory from 11,495 to 11,381\,MiB. The measured 114\,MiB difference includes all other allocations on the device. All 48 answers, including 20 errors, and all reuse counts agreed. Total command time changed from 167.94 to 166.99\,s. Two pauses for other work on the host added 120.07\,s to the second run. Elapsed time including checks therefore rose from 224.29 to 319.58\,s. With one run per setting we draw no conclusion about a speed difference. Note~9 examines whether the extra space is useful for retaining longer conversations.
+\fi
 
 \paragraph{Generation.}
 Our starting service uses FlashAttention 2 for prefill and vLLM's Triton kernels for short queries. With four proposals the target checks five positions together. The 4B model has four query heads per key/value head. A 32-row tile therefore holds up to eight positions from that group. We use a wider split-KV launch for short verification calls when the existing scratch space accommodates it. At nine positions the stock dispatcher uses a slower path. We test a private dispatcher that also splits this case across the key sequence. It keeps all target positions, keys and values.
@@ -567,6 +614,11 @@ On a second seven-proposal worker we kept the first proposed token from the MTP 
 
 In this run the control took 118.62\,s and lookup took 84.46\,s. The difference from the earlier source run was 1.46\%. All 72 source replies, token counts, finish reasons and prefix hits matched across launches. The number of verified rounds dropped on 69 edits and stayed constant on three. The total fell from 3,786 to 3,712 and the number accepting zero proposals from 873 to 725. On the 48 exact edits, time fell from 50.02 to 49.19\,s. This small difference is descriptive. The input functions were reused, and a resample over functions would omit launch-to-launch effects.
 
+\paragraph{Cache precision and proposal count.}
+With the eight-bit attention cache and seven proposals, all 72 reply pairs agreed and 46 edits matched their references on each route. With thirteen, 71 reply pairs agreed and the exact count again reached 46 on both routes. Neither worker had to reload an archive during an edit. The larger eight-bit cache accommodated both paths without the additional file refresh rule.
+
+Comparing the thirteen-proposal source paths across precision settings, 69 replies had matching text, finish reason, output count and prefix hit length. Their time fell from 72.82 to 69.79\,s with INT8, which won 68 of these comparisons. The three other replies occurred at 49K. Functions 03 and 12 lost exact matches, while function 06 exhausted the output allowance in both runs. At 65K all 24 source replies matched and total time fell from 28.89 to 27.61\,s. The precision comparisons involve separate launches and different path management. The matched subset omits two regressions that matter for use.
+
 \paragraph{New functions through the command line.}
 We then selected twelve more functions from the experiment and analysis scripts, none appearing in full in the three attached archives. Each instruction describes a single substitution. Both arms used the packaged client. For each length we first loaded the file in each namespace with a separate small edit. On the subsequent twelve edits each combination of order and namespace appeared three times. We held all three sizes together when resampling the twelve functions. We timed each command from subprocess launch until exit, including file access and the Python interpreter. Supervisor checks and deliberate pauses were timed separately. We compared the returned code with the requested substitution without executing it.
 
@@ -841,7 +893,7 @@ Across the two sizes request time fell from 654.21 to 298.68 seconds. The differ
 The policy is intended for a single private worker. Its two slots are shared across cache groups. An attachment is identified by the cache key for the first 576 tokens of the rendered prompt. Distinct files with an identical first page in the same group can replace one another in the two-slot list. This affects priority only. Full prefix matching still uses the usual cache keys.
 
 \paragraph{Two different attachments.}
-We exposed this policy in the BF16 terminal client as \texttt{--keep-file}. We checked that its GPU modules match those in the preceding comparison byte for byte. Two independent terminal processes now shared an ordinary cache without salts. The files differed. One process opened a 49K log and the other a 65K log. Requests were serial. We started with one ticket lookup per file. Then each process alternated writing with a fresh ticket question, six times. The first four writing turns started after clearing message history but keeping the attachment. The last two continued the fourth exchange. We limited each response to 896 tokens. Block two used another pair of logs with the longer file first. The first worker used ordinary priority then file priority. We repeated the same blocks with these assignments reversed on a fresh worker.
+We exposed this policy in the BF16 terminal client as \texttt{-{}-keep-file}. We checked that its GPU modules match those in the preceding comparison byte for byte. Two independent terminal processes now shared an ordinary cache without salts. The files differed. One process opened a 49K log and the other a 65K log. Requests were serial. We started with one ticket lookup per file. Then each process alternated writing with a fresh ticket question, six times. The first four writing turns started after clearing message history but keeping the attachment. The last two continued the fourth exchange. We limited each response to 896 tokens. Block two used another pair of logs with the longer file first. The first worker used ordinary priority then file priority. We repeated the same blocks with these assignments reversed on a fresh worker.
 
 \begin{table}[ht]
 \centering\small
@@ -1011,6 +1063,26 @@ On the same 36 writing prompts, Copy and Indexed produced 13,107 and 13,094 toke
 
 On INT8 the index changed ten greedy and twelve sampled writing responses. The number of tokens decreased from 13,484 to 12,774. The pooled rate decreased from 166.0 to 162.3 tokens/s while completion time fell from 87.19 to 81.59 seconds. A higher streaming rate alone cannot identify which run finished earlier. For code edits the exact count stayed at 46, with one new success and one new error. The eight requests over three files took 81.87 seconds on Indexed8, including all initial reads. All five return visits started within 113 milliseconds.
 
+\ifdefined\VocabularyTimingRows
+\subsection{Does a different vocabulary help the drafter?}
+We replaced the proposal model's fixed vocabulary with the Output list from our shorter-context experiment. Both lists cover 40,960 rows. The target verifier, INT8 attention cache, prompt text and request order stayed fixed. We repeated 36 writing requests, 72 Python edits and the twelve initial file or ticket lookups. The writing tasks called code here ask for a schema, command or extraction. The table excludes the twelve lookups.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{lrrrrrrr}
+\toprule
+& & \multicolumn{2}{c}{All (s)} & & & \multicolumn{2}{c}{Matched (s)} \\
+\cmidrule(lr){3-4}\cmidrule(lr){7-8}
+Task & Pairs & Base & Output & Same & Match & Base & Output \\
+\midrule
+\VocabularyTimingRows
+\bottomrule
+\end{tabular}
+\caption{End-to-end request time using the two proposal vocabularies. Same requires agreement in text and finish reason. Match also requires equal output length and prefix reuse. The matched subset depends on the observed outputs.}
+\label{tab:vocabtimes}
+\end{table}
+\fi
+
 \section{Copying a shared page}\label{sec:copies}
 
 The reported number of reused tokens conceals another cost. A shared prefix can end part way through a physical page. Before appending to that page the worker may need to allocate a private destination and copy the original. A hit that ends exactly at a page boundary can proceed with a fresh page.
@@ -1140,12 +1212,111 @@ Both runs gave all nine correct ticket numbers. The six returns took 141.02 seco
 
 On a subsequent launch we repeated the terminal exercise with the During variant from Table~\ref{tab:during}. All nine tickets were correct. All six returns reused a prefix and together took 21.50 seconds. Commands plus checks took 113.10 seconds. This variant protects a wider range of edit positions. Here every edit was late and Tail was faster. We keep this separate launch outside the paired comparison in Table~\ref{tab:terminal-rotations}.
 
+\ifdefined\TypingTimes
+\subsection{Reading while the user types}
+We added an optional switch to the two-file client. Once the file is selected the client can ask the local server to read it. This sends the attachment and a short instruction and discards the single generated token. The transcript stays empty. A question already available in the first 150\,ms cancels this extra call. Once a read has started the client waits for its completion and then submits the actual question with the full file. No request is batched with the next. Whether a prefix is still present and how much of it the server can reuse depend on its cache.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{rrrrrrr}
+\toprule
+& & \multicolumn{2}{c}{After Enter} & \multicolumn{2}{c}{From launch} & \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+Input & Delay & Plain & Preload & Plain & Preload & Reused \\
+\midrule
+\TypingTimes
+\bottomrule
+\end{tabular}
+\caption{Time to first visible text in seconds. Delay is a scripted pause after the prompt appears. From launch includes client startup, file access, that pause and the remainder of any earlier read. Reused counts input tokens in the first real question with preload enabled. The model was already loaded.}
+\label{tab:typing}
+\end{table}
+
+With ten seconds of input time, the wait after Enter fell by 9.759, 9.672 and 9.736\,s as file length increased. With 38 seconds, first text appeared in 79, 81 and 90\,ms with preload. The 65K server read alone took 33.275\,s in this last case. With immediate input the 65K pair took 33.146 and 33.165\,s after Enter. The main gain comes from doing file work earlier. It requires selecting the attachment before composing the question.
+
+We assigned a fresh namespace to each command and alternated order between successive pairs. A second question checked that the file remained usable in conversation. Each cell represents a single run. These are chosen delays, not a sample of human typing speeds. Adding the duration of the anticipatory request to the reported launch time would count it twice.
+\fi
+
+\ifdefined\ModeSwitchRows
+\subsection{Does a question prepare the file for an edit?}
+A question and a function edit put different text after the attachment. The question appends one sentence to the file in a user message. An edit provides the original function and requested change in a second user message. Each invocation starts a fresh client. All requests go to the same server. We tested whether an exact prefix ending before this formatting difference could be reused.
+
+For each of three Python archives we used two new cache namespaces. In one, we asked for the last positional parameter of a named function and then requested an edit. In the other, we reversed the order. Both modes requested file priority. The edits used thirteen source proposals and the fallback rule. Both modes used greedy decoding, without anticipatory reads or a shared message history.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{rlrrrrr}
+\toprule
+& & \multicolumn{2}{c}{First text (ms)} & & \multicolumn{2}{c}{Command (s)} \\
+\cmidrule(lr){3-4}\cmidrule(lr){6-7}
+Archive & Task & First & Second & Hit & First & Second \\
+\midrule
+\ModeSwitchRows
+\bottomrule
+\end{tabular}
+\caption{The same task when it opens an archive and when a different task opens the archive first. Hit is the number of input tokens reused in second place. The command clock includes interpreter startup and reading the archive. Each cell is one command.}
+\label{tab:modes}
+\end{table}
+
+We then alternated tasks for three further pairs in each namespace. Across the three archive lengths this gives twelve distinct questions and twelve edits, each issued twice. We constructed the question references by parsing the named files and compared the returned functions with the requested substitutions. The twelve edit cases had already been used to evaluate the editor. The server reused a prefix on all fourteen returns at each of 32K and 49K. At 65K only eleven returns hit. Three reloads occupied 101.99 of 111.99 seconds. In each case the final attention and recurrent entries were present. Respectively seven, five and five of the 112 earlier attention pages were missing.
+\fi
+
+\ifdefined\PoolTimes
+\subsection{Does more room prevent the reloads?}
+Keeping file priority and the thirteen-proposal limit fixed, we raised the configured memory fraction from 0.88 to 0.90 and repeated all 48 commands. The estimated capacity rose from 139,145 to 144,844 tokens. The per-request limit remained 131,072. Peak sampled device memory rose from 11,251 to 11,495\,MiB, leaving as little as 428\,MiB free. No weights moved to the host.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{rrrrrrr}
+\toprule
+& & \multicolumn{1}{c}{First two} & \multicolumn{2}{c}{Next fourteen} & \multicolumn{1}{c}{All} & Slowest \\
+\cmidrule(lr){4-5}
+Archive & Fraction & Time (s) & Reloads & Time (s) & Time (s) & First (ms) \\
+\midrule
+\PoolTimes
+\bottomrule
+\end{tabular}
+\caption{Sixteen terminal commands per row in two namespaces. Each starts with one read of the same archive. Slowest first text refers to the fourteen subsequent commands. Elapsed command times exclude server startup and separate checks between commands.}
+\label{tab:pooltimes}
+\end{table}
+
+The change saved 97.52 seconds on the 65K returns. All three missing paths now gave hits of 64,576 tokens. Two other requests gained 64 tokens each. All 48 replies and finish reasons were identical across the memory settings. Including both first reads reduced the relative saving from 87.1\% to 54.7\% at 65K. The smaller inputs already fit. Across all lengths commands took 265.44 and 167.94 seconds. The separate checks and cooling intervals took 94.16 and 56.17 seconds.
+
+To check whether the reloads depended on launch order, we returned to 0.88 on a third fresh server. The same three requests lost their prefixes and the fourteen returns took 111.97 seconds. All replies and finish reasons again matched. The two runs at 0.88 bracket the run at 0.90. They do not measure variability across machines.
+
+We also took the 65K project and moved the second half of its component files to the front in just one namespace. We chose four questions and four edits from the 49K block and issued each in both namespaces. This time we ran 0.90 first, then 0.88. After the two opening commands, the fourteen returns took 9.07 and 106.51 seconds respectively, with zero and three reloads. Including both first reads gives 75.07 and 172.70 seconds. All sixteen replies agreed. Four question answers and five function edits were correct. This comparison changes file order and tasks within the same project.
+
+\subsection{Refreshing the file paths through the last step}
+We next asked whether eviction priority could prevent the reloads within the original memory budget. Previously the server refreshed the priority of up to two file paths during prefill only when at least 1,024 prompt tokens remained. We changed this threshold to one. The operation still checks each saved path and only moves existing inactive blocks in the eviction queue. A missing block cannot be reconstructed by this operation. We logged the additional calls, so their cost is included in the command times.
+
+We ran the original 48 commands on a fresh 0.88 worker, then the sixteen commands with the different layouts. Peak sampled memory was again 11,251\,MiB. In the first 65K pair the second opening triggered two extra checks with 524 and 460 prompt tokens left. Each moved 116 pages. At the end of this command two paths remained intact. The original worker had retained one. Across the two layouts we recorded 74 additional checks in 63 commands.
+
+The fourteen returns took 14.56 and 9.12 seconds respectively, with maximum waits of 387 and 420\,ms to first visible text. The two first reads took 66.24 and 66.21 seconds. Each of the six former misses reused 64,576 tokens. All 58 other reuse counts agreed with the original 0.88 trials. All 64 replies and finish reasons agreed across settings. With only one run of the new policy we cannot resolve its small differences in elapsed time from the 0.90 worker. The results show that both changes sufficed in this particular sequence of requests.
+
+\paragraph{Energy over each sequence.}
+We integrated GPU board power over each complete recording, including initial reads and pauses for hardware checks. At the original memory fraction the 48-command sequence used 12.63\,Wh, or 12.66\,Wh on a second launch. The extra refresh reduced this to 8.01\,Wh. On the separate sixteen-command layout the corresponding values were 8.63 and 3.58\,Wh. Average board power in the latter comparison rose from 115 to 125\,W. Shorter running time more than offset the increase in average power. The sample intervals spanned the commands to within 0.4 seconds on each run. We used trapezoidal integration between the first and last reported samples at roughly half-second intervals. These observations exclude server startup and power consumed by the host. Cooling waits and other jobs on the system varied across runs.
+
+\paragraph{Correctness and repeatability.}
+Sixteen of 24 parameter answers and twelve of 24 edits matched the references at either memory setting. Across the two namespaces, the paired edits agreed with each other on all twelve tasks, and the paired answers on ten of twelve. We selected both disagreements for further testing. We opened the 32K archive in eight new namespaces. The opening command was a question about \texttt{book}, an edit, a preloaded question about \texttt{book} or an ordinary question about \texttt{suffix}. We ran this sequence and its reverse. In each namespace we asked both questions again with and without the CPU tokenization cache. All 32 probes reused exactly 32,896 tokens.
+
+The two fresh questions about \texttt{book(name, folder)} gave \texttt{folder}. All sixteen subsequent probes about it gave \texttt{parts}. For \texttt{suffix} the eight probes after an edit or preload gave the correct \texttt{extra}. All eight after an ordinary question gave \texttt{suffix}, as did the two initial fresh reads. Changing the cache used for tokenization never changed either answer within a namespace. Reusing the same number of tokens did not guarantee the same reply. These observations alone do not identify which computation led to the difference.
+\fi
+
+A separate study asks whether these disagreements persist on more functions, and whether moving existing code within an attachment helps (Note~8).
+
+When two chats retain their entire conversations the file endpoint recedes into the history. Note~9 examines that case, including a switch where the saved state exceeded the shared prefix by just two tokens.
+
 \section{Measurement and limits}
 
 \paragraph{Hardware and inference.}
 All requests ran on an RTX 3060 with 12\,GiB and a host with 16\,GiB of RAM. The checkpoint was cyankiwi's Qwen3.5-4B AWQ 4-bit conversion~\cite{checkpoint}. The same vLLM 0.36.0 installation ran one request at a time with thinking disabled, GPU-resident weights and a BF16 attention cache except in the explicitly marked INT8 comparison. The two client packages add an interactive front end to the measured configurations. Focus uses Indexed and Focus8 uses Indexed8. The server had no swap allowance. GPU samples at roughly half-second intervals measure device use, including the preallocated pool. They can miss short peaks. The host also serves build jobs. Host load, prior compilations, the order of trials and clock changes can affect small differences.
 
 \paragraph{Interrupted requests.}
+The first attempt to alternate questions and edits followed the completed typing trial. The CPU reached $90\,^\circ$C while command 38 was waiting. The last combined reading a second earlier recorded $49.28\,^\circ$C on the GPU. The repeat on a newly launched worker agreed on all 37 completed replies and prefix lengths. We used the complete run alone in Table~\ref{tab:modes}. Concurrent build processes were temporarily subject to CPU limits during parts of the mixed trials. The companion records give the exact intervals, including overlaps and restoration.
+
+The first 0.88 launch for the growing chats stopped after opening both logs. The CPU reached $90.25\,^\circ$C during a wait before turn three. The last GPU reading before the cutoff was $46.47\,^\circ$C. The interrupted sample is separate from the paired runs. The replacement server began with an empty cache.
+
+During the first INT8 launch with thirteen source proposals, we finished two initial reads before the CPU reached the $90\,^\circ$C cutoff while the worker was waiting. The GPU read $43.66\,^\circ$C. We exclude these reads from the completed run. The replacement used the identical worker manifest and a fresh cache. We temporarily limited CPU time for concurrent builds during parts of the seven- and thirteen-proposal INT8 trials. On the replacement worker the two per-job limits, each half a CPU, lasted 560 seconds and were restored before the end of the trial.
+
 In a first Indexed8 code-edit run the host CPU crossed our experimental stop threshold of $90\,^\circ$C. The control process stopped the server after three file loads and 60 edit attempts. The last sample showed $93.25\,^\circ$C on the higher CPU sensor and $76.06\,^\circ$C on the GPU. We retain the completed requests with the label \texttt{interrupted}. Of the 60 attempts, 38 matched the reference code after removal of an enclosing fence. After the host cooled, we repeated the entire edit sequence with an identical package on a new server. The first 63 texts and cache-hit lengths all matched the interrupted run. Only the uninterrupted sequence enters the paired comparisons.
 
 Two attempts at a separate rotation ended at the same CPU cutoff after six replies each. Both recorded $90.50\,^\circ$C on the higher CPU sensor. The GPU showed $72.66\,^\circ$C and $71.47\,^\circ$C respectively. All six replies and prefix lengths agreed across those attempts. The companion data retain them under \texttt{truncated} and \texttt{retry}. Neither partial sequence enters the results for switching files. The trigger identifies the sensor that crossed the threshold. It cannot isolate heat from inference and heat from other work on the machine.

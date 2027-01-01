@@ -1,6 +1,7 @@
 """Run the offline replay and check published links, archives and derived results."""
 
 import argparse
+import csv
 import hashlib
 import json
 import os
@@ -195,6 +196,58 @@ def stage_checks(tmp):
         assert (first / name).resolve().is_relative_to(first.resolve())
         assert hashlib.sha256((first / name).read_bytes()).hexdigest() == digest
     print("The original and combined stages match their recorded sources.", flush=True)
+
+
+def installed_receipts():
+    """Replay the terminal checks against the source files, without a server."""
+    root = ROOT / "midrange"
+    directory = root / "data" / "installed"
+
+    def read(name):
+        return (directory / name).read_text()
+
+    def delays(log):
+        return [
+            int(t) for t in re.findall(r"^(\d+) ms to first text,", log, re.MULTILINE)
+        ]
+
+    source = (root / "board.py").read_text()
+    start = source.index("def integrate(")
+    expected = source[start : source.index("\n\ndef ", start)].strip()
+    assert "lag=0.5" in expected
+    expected = expected.replace("lag=0.5", "lag=0.25", 1)
+    messages = (ROOT / "rtx3060/qwen35/warm/messages.py").read_text()
+    assert re.search(r"^def request\(.*timeout=120\):", messages, re.MULTILINE)
+    chat = read("main65-chat.txt")
+    switches = read("stepswitch.txt")
+    assert delays(chat) == [32758, 122, 134]
+    assert delays(switches) == [32723, 32768, 87, 79]
+    for log, count in ((chat, 3), (switches, 4)):
+        assert log.splitlines().count("120") == count
+        assert log.count("64,640 reused") == 2
+    samples = list(csv.DictReader(read("temperatures.csv").splitlines()))
+    assert "86.75°C reached the 84°C test cutoff" in read("cutoff.txt")
+    assert any(row["run"] == "interrupted" for row in samples)
+    for name, peak, wait, rate in (
+        ("step65", 72.75, 32101, "194.0"),
+        ("main65", 72.22, 31660, "193.6"),
+    ):
+        assert read(f"{name}.status").endswith(f"{name} is ready.\n")
+        rows = [row for row in samples if row["run"] == name]
+        assert max(float(row["gpu_c"]) for row in rows) == peak
+        answers = read(f"{name}-file.txt").splitlines()[2:7]
+        assert [line.split()[-5] for line in answers] == [
+            "475312",
+            "246549",
+            "475312",
+            "883209",
+            "475312",
+        ]
+        edited = read(f"{name}-edit.txt").split("```python\n")[1].split("\n```")[0]
+        assert edited == expected
+        preload = read(f"{name}-preload.txt")
+        assert delays(preload) == [wait] and "120" in preload.splitlines()
+        assert f"({rate} tokens/s including initial delay)" in read(f"{name}-essay.txt")
 
 
 def terminal_receipt():
@@ -653,6 +706,137 @@ def build_checks(tmp):
         )
         assert b"--source-drafts" in z.read(base + "ask9.py")
         assert z.testzip() is None
+    ready, second = focus / "focus-ready.zip", focus / "ready-again.zip"
+    print(run("scripts/export_long.py", ready, "--focus-ready").strip(), flush=True)
+    run("scripts/export_long.py", second, "--focus-ready")
+    same(ready, second)
+    with ZipFile(ready) as newer, ZipFile(archive) as baseline:
+        prefix = "focus-ready/"
+        hashes = json.loads((ROOT / "midrange/snapshots/manifests.json").read_text())
+        assert (
+            hashlib.sha256(newer.read(prefix + "SHA256SUMS")).hexdigest()
+            == hashes["focus-ready"]
+        )
+        assert b"--preload" in newer.read(prefix + "ask9.py")
+        assert b"Preload" in newer.read(prefix + "preload9.py")
+        for name in baseline.namelist():
+            short = name.removeprefix("focus-fast/")
+            if short not in {"README.md", "SHA256SUMS", "ask9.py"}:
+                assert baseline.read(name) == newer.read(prefix + short)
+        assert newer.testzip() is None
+    for variant, change in (
+        ("pool90", "swift/launch.sh"),
+        ("laststep", "swift/rake_swift/active_files.py"),
+        ("prior90", "swift/launch.sh"),
+    ):
+        path = focus / (variant + ".zip")
+        run("scripts/export_long.py", path, "--" + variant)
+        prefix = variant + "/"
+        with ZipFile(ready) as a, ZipFile(path) as b:
+            assert b.testzip() is None
+            assert sorted(
+                k.removeprefix("focus-ready/") for k in a.namelist()
+            ) == sorted(k.removeprefix(prefix) for k in b.namelist())
+            records = {
+                name: digest
+                for digest, name in (
+                    line.split("  ", 1)
+                    for line in b.read(prefix + "SHA256SUMS").decode().splitlines()
+                )
+            }
+            assert set(records) == {k.removeprefix(prefix) for k in b.namelist()} - {
+                "SHA256SUMS"
+            }
+            assert all(
+                hashlib.sha256(b.read(prefix + k)).hexdigest() == d
+                for k, d in records.items()
+            )
+            assert (
+                b.read(prefix + "README.md")
+                == (ROOT / "midrange" / (variant.upper() + ".md")).read_bytes()
+            )
+            assert ("~/qwen35/" + variant).encode() in b.read(prefix + "FAST.md")
+            changes = [change]
+            if variant == "prior90":
+                changes.extend(("ask9.py", "swift/rake_swift/active_files.py"))
+            original = a.read("focus-ready/SHA256SUMS")
+            for path_name in changes:
+                old = hashlib.sha256(a.read("focus-ready/" + path_name)).hexdigest()
+                assert original.count(old.encode()) == 1
+                original = original.replace(old.encode(), records[path_name].encode())
+            assert hashlib.sha256(original).hexdigest() == hashes[variant]
+            for name in a.namelist():
+                short = name.removeprefix("focus-ready/")
+                if short in ("SHA256SUMS", "README.md"):
+                    continue
+                expected = a.read(name)
+                if short == "FAST.md":
+                    expected = expected.replace(b"focus-fast", variant.encode())
+                if variant == "prior90" and short in changes[1:]:
+                    code = b.read(prefix + short)
+                    assert b"rake_turn_tail" in code
+                    if short.endswith("active_files.py"):
+                        assert b"point = stable_turn(request)" in code
+                        assert b"size - len(marker)" in code
+                        assert b"<= 73728" in code
+                    continue
+                if short == change:
+                    if variant == "laststep":
+                        code = b.read(prefix + change)
+                        assert (
+                            b"request.num_prompt_tokens - total_computed_tokens > 0"
+                            in code
+                        )
+                        assert b"Final prefill refresh" in code
+                        assert (
+                            b"request.num_prompt_tokens - total_computed_tokens >= 1024"
+                            in expected
+                        )
+                        continue
+                    assert expected.count(b"RAKE_GPU_FRACTION=0.88") == 1
+                    expected = expected.replace(
+                        b"RAKE_GPU_FRACTION=0.88", b"RAKE_GPU_FRACTION=0.90"
+                    )
+                assert expected == b.read(prefix + short)
+    run("scripts/index.py", "--out", tmp / "index.html")
+    same(tmp / "index.html", ROOT / "index.html")
+    # Check every measured runtime byte, including the new prefill module.
+    for chat in ("return91", "turn91"):
+        archive = focus / (chat + ".zip")
+        again = focus / (chat + "-repeat.zip")
+        run("scripts/export_long.py", archive, "--" + chat)
+        run("scripts/export_long.py", again, "--" + chat)
+        same(archive, again)
+        measured = focus / ("worker-" + chat)
+        run("midrange/profile_builder.py", measured, "--profile", chat)
+        assert (
+            hashlib.sha256((measured / "SHA256SUMS").read_bytes()).hexdigest()
+            == hashes[chat]
+        )
+        with ZipFile(archive) as checked:
+            assert checked.testzip() is None
+            prefix = chat + "/"
+            manifest = checked.read(prefix + "SHA256SUMS").decode().splitlines()
+            receipt = {k: v for v, k in (entry.split("  ", 1) for entry in manifest)}
+            assert len(receipt) == len(manifest)
+            assert sorted(checked.namelist()) == sorted(
+                prefix + k for k in [*receipt, "SHA256SUMS"]
+            )
+            assert set(receipt) == {
+                p.relative_to(measured).as_posix()
+                for p in measured.rglob("*")
+                if p.is_file() and p.name != "SHA256SUMS"
+            }
+            for filename, digest in receipt.items():
+                data = checked.read(prefix + filename)
+                assert hashlib.sha256(data).hexdigest() == digest
+                expected = (measured / filename).read_bytes()
+                if filename == "README.md":
+                    expected = (ROOT / "midrange" / (chat.upper() + ".md")).read_bytes()
+                elif filename == "FAST.md":
+                    expected = expected.replace(b"focus-fast", chat.encode())
+                assert data == expected, filename
+    installed_receipts()
     guide = overview(ROOT, "1234567890abcdef")
     assert "1234567890</span>" in guide and "{{" not in guide
     payload = json.loads(guide.split("const measures=", 1)[1].splitlines()[0])
@@ -661,6 +845,128 @@ def build_checks(tmp):
     assert payload["drafts"]["65536"]["steady13"]["source_reloads"] == 0
     assert payload["drafts"]["65536"]["span13"]["source_reloads"] == 6
     assert set(payload["commands"]) == {"32768", "49152", "65536", "all"}
+    assert set(payload["rotations"]) == set(payload["typing"]) | {"rotated"}
+    assert set(payload["indexes"]) == set(payload["typing"])
+    for key in ("orders", "joined"):
+        assert set(payload[key]) == set(payload["typing"])
+        for layouts in payload[key].values():
+            assert len(layouts) == 2
+            for layout in layouts:
+                rows = [
+                    r for phase in ("before", "edits", "restore") for r in layout[phase]
+                ]
+                assert len(rows) == 15 and layout["seconds"] > 0
+                assert layout["correct"] == sum(r["correct"] for r in rows)
+                assert sum(r["planned"] for r in rows) == 9
+                for row in rows:
+                    assert (
+                        0 < row["percent"] < 100
+                        and row["first"] > 0
+                        and row["hit"] >= 0
+                    )
+                for old, changed, restored in zip(
+                    layout["before"], layout["edits"], layout["restore"], strict=True
+                ):
+                    assert (
+                        old["expected"] == restored["expected"] != changed["expected"]
+                    )
+                    assert old["task"] == changed["task"] == restored["task"]
+            for phase in ("before", "edits", "restore"):
+                assert len(layouts[0][phase]) == 5
+                for a, b in zip(*(x[phase] for x in layouts), strict=True):
+                    for field in ("file", "task", "expected", "planned"):
+                        assert a[field] == b[field]
+    held = payload["orders"]["65536"][1]
+    assert held["before"][2]["expected"] == "1536"
+    assert held["before"][2]["reply"] == held["restore"][2]["reply"] == "359"
+    for size in payload["orders"]:
+        questions = payload["indexes"][size]
+        assert len(questions) == 24 and sum(q["fresh"] for q in questions) == 12
+        plain, located = payload["calls"][size], payload["questions"][size]
+        assert len(plain) == len(located) == (22 if size == "32768" else 24)
+        for a, b in zip(plain, located, strict=True):
+            assert all(a[k] == b[k] for k in ("file", "fn", "want", "fresh"))
+            assert len(a["answers"]) == 2 and len(b["answers"]) == 3
+            assert a["answers"][0]["tokens"] == b["answers"][0]["tokens"]
+            full, short, repeat = b["answers"]
+            assert (
+                short["tokens"] < full["tokens"] and short["tokens"] < repeat["tokens"]
+            )
+            assert all(
+                t["time"] >= t["first"] > 0 and (not t["limit"] or not t["exact"])
+                for t in a["answers"] + b["answers"]
+            )
+        for question in questions:
+            assert question["fn"] and question["want"] and question["file"]
+            answers = question["answers"]
+            assert len(answers) == 3
+            for answer in answers:
+                assert answer["first"] > 0 and answer["tokens"] >= answers[0]["tokens"]
+    for size, (baseline, larger, late) in payload["rotations"].items():
+        assert baseline["tokens"] == late["tokens"] and baseline["peak"] == late["peak"]
+        assert len(late["entries"]) == 16
+        assert (
+            baseline["tokens"] < larger["tokens"] and baseline["peak"] < larger["peak"]
+        )
+        assert len(baseline["entries"]) == len(larger["entries"]) == 16
+        for i, (a, b, c) in enumerate(
+            zip(baseline["entries"], larger["entries"], late["entries"], strict=True)
+        ):
+            for k in ("id", "task", "question", "reply", "want", "exact", "slot"):
+                assert a[k] == b[k] == c[k]
+            for turn in (a, b, c):
+                assert turn["exact"] in (0, 1) and turn["slot"] in ("A", "B")
+                assert 0 < turn["first"] <= 1000 * turn["seconds"] + 1
+                assert turn["reused"] >= 0 and (i > 1 or not turn["reused"])
+        assert sum(r["reused"] == 0 for r in baseline["entries"][2:]) == (
+            3 if size in ("65536", "rotated") else 0
+        )
+        for worker in (larger, late):
+            assert all(t["reused"] for t in worker["entries"][2:])
+    timelines = payload["histories"]
+    assert len(timelines) == 34
+    for j in range(9):
+        cumulative = 0
+        for i, turn in enumerate(timelines):
+            event = turn["trials"][j]
+            assert len(turn["trials"]) == 9
+            assert turn["replies"][str(event["answer"])].strip()
+            assert len(turn["boundary"]) == (0 if i < 2 else 2)
+            if j >= 6:
+                assert event["context"] == turn["trials"][1]["context"]
+                assert event["input"] == turn["trials"][1]["input"]
+            for key in ("context", "answer"):
+                assert 0 <= event[key] <= j
+                assert turn["trials"][event[key]][key] == event[key]
+            assert turn["log"] in ("A", "B") and (turn["kind"] == "open") == (i < 2)
+            assert (event["correct"] is None) == (turn["kind"] == "write")
+            assert 0 <= event["reused"] < event["input"] and (
+                i >= 2 or not event["reused"]
+            )
+            assert 0 < event["first"] <= 1000 * event["seconds"] + 1
+            cumulative += event["seconds"]
+            assert abs(event["total"] - cumulative) < 1e-6
+        assert sum(t["trials"][j]["correct"] is not None for t in timelines) == 18
+    assert [
+        i for i, t in enumerate(timelines, 1) if i > 2 and not t["trials"][1]["reused"]
+    ] == [29, 33]
+    key_turn = timelines[32]
+    sample = [key_turn["replies"][str(x["answer"])] for x in key_turn["trials"][4:6]]
+    assert len(os.path.commonprefix(sample)) == 183
+    before, after = timelines[32]["boundary"]
+    assert before["previous"] == after["previous"] == 28
+    assert before["common"] == after["common"] == 69950
+    assert before["found"] == 69952 and after["found"] == 68992
+    assert all(t["trials"][5]["reused"] for t in timelines[2:])
+    for size, measurements in payload["typing"].items():
+        assert size in {"32768", "49152", "65536"}
+        assert set(measurements) == {"0", "10", "38"}
+        for delay, record in measurements.items():
+            assert 0 <= record["reused"] <= record["size"]
+            assert 0 <= record["exact"] <= 2
+            assert record["status"] == ("completed" if int(delay) else "skipped")
+            for seconds, ms in zip(record["elapsed"], record["wait"], strict=True):
+                assert 0 < ms <= 1000 * (seconds - int(delay) + 0.01)
     for b, trials in payload["commands"].items():
         assert set(trials) == {"7", "13"}
         for row in trials.values():
@@ -672,7 +978,49 @@ def build_checks(tmp):
     assert (thirteen["neural_correct"], thirteen["source_correct"]) == (22, 22)
     assert round(thirteen["source_command_s"], 2) == 37.25
     assert round(thirteen["neural_command_s"], 2) == 53.57
+    aligned = payload["alignments"]
+    assert len(aligned) == 16
+    assert {(r["offset"], r["log"]) for r in aligned} == {
+        (k, log) for k in (0, 1, 2, 3, 4, 5, 32, 63) for log in ("A", "B")
+    }
+    for i, r in enumerate(aligned, 5):
+        assert r["turn"] == i and r["matched"]
+        assert len(r["runs"]) == len(aligned[0]["runs"]) >= 2
+        for j, row in enumerate(r["runs"]):
+            assert row["before"] == row["common"] + 4
+            assert row["remainder"] == row["before"] % 64 == r["offset"]
+            assert 0 <= row["reused"] < row["common"]
+            assert row["first_ms"] > 0 and row["correct"] == 1
+            if j >= 2:
+                assert row["found"] <= row["target"] < row["common"]
+    assert [r["turn"] for r in aligned if not r["runs"][0]["reused"]] == [
+        7,
+        10,
+        11,
+        15,
+        16,
+    ]
+    assert all(r["runs"][1]["reused"] for r in aligned)
+    streams = payload["switches"]
+    assert [s["name"] for s in streams] == ["return90", "return91", "turn91"]
+    for stream in streams:
+        assert 0 < stream["peak"] < 12288
+        assert 0 <= stream["correct"] <= 6
+        assert len(stream["waits"]) == len(stream["hits"]) == 6
+        assert min(stream["waits"]) > 0
+        assert all(x >= 0 and x % 64 == 0 for x in stream["hits"])
+        assert 0 < sum(stream["waits"]) <= 1000 * stream["seconds"] + 6
     assert set(payload) == {
+        "switches",
+        "histories",
+        "alignments",
+        "joined",
+        "calls",
+        "questions",
+        "orders",
+        "indexes",
+        "rotations",
+        "typing",
         "commands",
         "drafts",
         "files",
@@ -721,6 +1069,8 @@ def build_checks(tmp):
     page = tmp / "explorer.html"
     print(run("explorer/build.py", "--out", page).strip(), flush=True)
     same(page, ROOT / "explorer.html")
+    run("explorer/returns.py", "--out", tmp / "returns.svg")
+    same(tmp / "returns.svg", ROOT / "explorer/returns.svg")
     run("explorer/figure.py", "--out", tmp / "edits.svg")
     same(tmp / "edits.svg", ROOT / "explorer/edits.svg")
     run("explorer/figure.py", "--copy", "--out", tmp / "copy.svg")
@@ -733,6 +1083,8 @@ def build_checks(tmp):
         ("windows", "05-long-context"),
         ("revisions", "06-changing-files"),
         ("starts", "07-python-completions"),
+        ("layout", "08-project-layout"),
+        ("turns", "09-chat-checkpoints"),
     ]:
         tex = script + ".tex"
         run(f"paper/{script}.py", "--out", tmp / tex)

@@ -6,7 +6,7 @@ import json
 import math
 import re
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta
 from hashlib import sha256
 from pathlib import Path
 from statistics import median
@@ -116,6 +116,134 @@ def check_voluntary_stop(root):
     )
 
 
+def check_cutoff_attempt(folder, stamps):
+    """Retain the failed opening sequence without including it in the trial."""
+    from elapsed import read_checks
+
+    with (folder / "host.csv").open() as f:
+        host = list(csv.DictReader(f))
+    steps = read_checks(folder / "opening-gaps.txt", require)
+    partial = list(
+        map(json.loads, (folder / "partial-loads.jsonl").read_text().splitlines())
+    )
+    case, status, start = (folder / "hold.txt").read_text().split()
+    manifest = json.loads((HERE / "snapshots/manifests.json").read_text())["byte13"]
+    require(
+        [r["sampled_at"] for r in host] == [t.isoformat() for t in stamps[:-1]]
+        and int(host[-1]["workers"]) > 0
+        and (folder / "manifest.txt").read_text().strip() == manifest + "  SHA256SUMS"
+        and (folder / "cutoff.txt")
+        .read_text()
+        .strip()
+        .startswith("RuntimeError: CPU at 90°C")
+        and status == "hold"
+        and datetime.fromisoformat(start) < stamps[-1]
+        and len(partial) == 2
+        and all(
+            r["phase"] == "load" and r["reused"] == 0 and r["correct"] for r in partial
+        )
+        and [r["case"] for r in partial] + [case] == [s.case for s in steps],
+        folder,
+    )
+    after = job_limits(
+        folder / "after-cut.csv",
+        stamps[-1].isoformat(),
+        (stamps[-1] + timedelta(seconds=30)).isoformat(),
+    )
+    require(after == [12, 12, 12], "post-stop CI intervals")
+    complete = folder.with_name("byte13") / "fallback.trace"
+    if complete.exists():
+        with complete.open() as f:
+            for previous in partial:
+                next_run = json.loads(next(f))
+                require(
+                    all(
+                        previous[k] == next_run[k]
+                        for k in (
+                            "case",
+                            "sha256",
+                            "size",
+                            "input_tokens",
+                            "slot",
+                            "seed",
+                        )
+                    ),
+                    previous["case"],
+                )
+
+
+def check_chat_cutoff(root, stopped):
+    """Keep the two opening reads separate from the complete chat sessions."""
+    from elapsed import read_checks
+    from growing_trial import logs, plan
+
+    hold, state, stamp = (root / "hold.txt").read_text().split()
+    manifest = json.loads((HERE / "snapshots/manifests.json").read_text())[
+        "focus-ready"
+    ]
+    reads = list(
+        map(json.loads, (root / "partial-opens.jsonl").read_text().splitlines())
+    )
+    checks = read_checks(root / "opening-gaps.txt", require)
+    require(
+        (root / "manifest.txt").read_text().strip() == manifest + "  SHA256SUMS"
+        and (hold, state) == ("pair-1-0-2", "hold")
+        and datetime.fromisoformat(stamp) < stopped
+        and len(reads) == 2
+        and [row["case"] for row in reads] + [hold] == [c.case for c in checks],
+        root,
+    )
+    files = logs()
+    for i, (r, item) in enumerate(zip(reads, itertools.islice(plan(), 2), strict=True)):
+        key, step, kind, reset, prompt, want = item
+        require(
+            r["case"] == f"pair-1-0-{i}"
+            and (r["size"], r["step"], r["kind"], r["reset"])
+            == (key, step, kind, reset)
+            and r["document"]
+            == sha256(files[key][0].removesuffix("\n\n").encode()).hexdigest()
+            and r["prompt"] == prompt
+            and r["reply"].strip() == r["expected"] == want
+            and r["finish"] == "stop"
+            and r["reused"] == 0
+            and 65000 < r["input"] < 65536,
+            r["case"],
+        )
+
+
+def check_replay_cutoff(root, stopped):
+    """A complete prefix before an interrupted hold, outside the paired trials."""
+    from elapsed import read_checks
+
+    source = (root.parent / "room90/growing/commands.jsonl").read_bytes()
+    baseline = list(map(json.loads, source.splitlines()))
+    partial = list(
+        map(json.loads, (root / "partial-replay.jsonl").read_text().splitlines())
+    )
+    hold, state, stamp = (root / "hold.txt").read_text().split()
+    checks = read_checks(root / "replay-gaps.txt", require)
+    require(
+        len(baseline) == 34
+        and len(partial) == 23
+        and (hold, state) == ("pair-1-0-23", "hold")
+        and datetime.fromisoformat(stamp) < stopped
+        and [r["case"] for r in partial] + [hold] == [c.case for c in checks]
+        and (root / "manifest.txt").read_bytes()
+        == (root.parent / "fixedbase/manifest.txt").read_bytes(),
+        root,
+    )
+    for item, before in zip(partial, baseline[: len(partial)], strict=True):
+        require(
+            item["source_sha256"] == sha256(source).hexdigest()
+            and all(
+                item[k] == before[k]
+                for k in ("case", "document", "history", "prompt", "input", "reply")
+            )
+            and item["actual_reply"] == before["reply"],
+            item["case"],
+        )
+
+
 def supervision():
     """Combined foreground sensor samples. The faster host checks are separate."""
     logs = {
@@ -135,10 +263,18 @@ def supervision():
         "focus/sensors.csv": "complete",
         "focus8/sensors.csv": "complete",
     }
+    if (DATA / "byte13-cut/sensors.csv").is_file():
+        logs["byte13-cut/sensors.csv"] = "CPU cutoff"
+    if (DATA / "arrange-start/sensors.csv").is_file():
+        logs["arrange-start/sensors.csv"] = "worker count timeout"
     for path in DATA.glob("*/build-stop.csv"):
         logs[path.relative_to(DATA).as_posix()] = "build arrived"
     for path in DATA.glob("*/watch.csv"):
-        logs[path.relative_to(DATA).as_posix()] = "complete"
+        logs[path.relative_to(DATA).as_posix()] = (
+            "CPU cutoff between samples"
+            if (path.parent / "cut/cause.txt").is_file()
+            else "complete"
+        )
     details = []
     for name, result in logs.items():
         path = DATA / name
@@ -149,7 +285,36 @@ def supervision():
         require(gaps and min(gaps) > 0, name)
         samples = [Sample(*map(float, x[1:6]), *x[6:]) for x in rows]
         failures = [(i, s.reason()) for i, s in enumerate(samples) if s.reason()]
-        if result == "build arrived":
+        if result == "CPU cutoff between samples":
+            text = (path.parent / "cut/cause.txt").read_text().strip()
+            t, reason = text.split(" ", 1)
+            expected_cpu = "90"
+            if name == "room88-cut/watch.csv":
+                expected_cpu = "90.25"
+                check_chat_cutoff(path.parent, datetime.fromisoformat(t))
+            elif name == "fixedbase-cut/watch.csv":
+                expected_cpu = "90.25"
+                check_replay_cutoff(path.parent, datetime.fromisoformat(t))
+            require(
+                reason == f"CPU at {expected_cpu}°C reached the 90°C test cutoff"
+                and 0 <= (datetime.fromisoformat(t) - stamp[-1]).total_seconds() <= 2
+                and all(s.gpu < 80 for s in samples)
+                and not failures,
+                name,
+            )
+        elif result == "worker count timeout":
+            expected = json.loads((HERE / "snapshots/manifests.json").read_text())
+            cause = path.with_name("cause.txt").read_text().strip()
+            require(
+                not failures
+                and all(s.gpu < 80 for s in samples)
+                and cause
+                == "subprocess.TimeoutExpired: Command '['pgrep', '-x', 'Runner.Worker']' timed out after 2 seconds"
+                and path.with_name("manifest.txt").read_text().strip()
+                == expected["pool90"] + "  SHA256SUMS",
+                name,
+            )
+        elif result == "build arrived":
             text = path.with_name("cause.txt").read_text().strip()
             t = datetime.fromisoformat(text.removesuffix(" build worker started"))
             require(
@@ -168,6 +333,8 @@ def supervision():
                 name,
             )
         elif result == "CPU cutoff":
+            if name == "byte13-cut/sensors.csv":
+                check_cutoff_attempt(path.parent, stamp)
             require(
                 len(failures) == 1
                 and failures[0][0] == len(samples) - 1
@@ -220,7 +387,7 @@ def host_holds(path):
     return waits
 
 
-def job_limits(path, begin, end):
+def job_limits(path, begin, end, lead=0, cleanup=0):
     """Recorded seconds per CI worker. Parallel intervals may overlap."""
     if not path.is_file():
         return []
@@ -231,8 +398,16 @@ def job_limits(path, begin, end):
     for row in records:
         start = datetime.fromisoformat(row["start_utc"])
         stop = datetime.fromisoformat(row["end_utc"])
+        # A worker can exit between the two polls in the same wall-clock
+        # second. Count an explicitly recorded subsecond interval once,
+        # without inventing a duration shorter than the clock resolution.
+        precision = row.get("duration_note", "")
         require(
-            datetime.fromisoformat(begin) <= start < stop <= datetime.fromisoformat(end)
+            datetime.fromisoformat(begin) - timedelta(seconds=lead)
+            <= start
+            <= stop
+            <= datetime.fromisoformat(end) + timedelta(seconds=cleanup)
+            and precision == ("under_one_second" if start == stop else "")
             and row["original_us"] == row["restored_us"] == "max"
             and 0 < int(row["quota_us"]) <= 2 * int(row["period_us"]),
             row,
@@ -243,9 +418,16 @@ def job_limits(path, begin, end):
 
 def shared_launch(path):
     """Time-align the two samples. Counts do not measure a job's CPU use."""
-    with path.open() as stream, path.with_name("watch.csv").open() as host:
+    interrupted = path.parent.name == "arrange-start"
+    filename = "sensors.csv" if interrupted else "watch.csv"
+    with path.open() as stream, path.with_name(filename).open() as host:
         rows = list(csv.DictReader(stream))
         sensors = list(csv.DictReader(host))
+    if interrupted:
+        # The sensor line is written before counting workers. The final
+        # timeout produced no count, so keep that line in supervision only.
+        require(len(sensors) == len(rows) + 1, path)
+        sensors.pop()
     require(len(rows) == len(sensors) > 1, path)
     active = []
     free = []
@@ -267,8 +449,48 @@ def shared_launch(path):
         free.append(memory)
         loads.append(load)
     holds = host_holds(path.with_name("host-waits.txt"))
+    launch_bound = path.parent.name in {
+        "focus-mixed",
+        "pool88",
+        "pool90",
+        "recheck",
+        "signature",
+        "arrange",
+        "joined",
+        "arrange-start",
+        "head2",
+        "laststep",
+        "room90",
+        "room88",
+        "room88-cut",
+        "roomstep",
+        "follow90",
+        "turn90",
+        "prior90",
+        "alignend",
+        "alignsafe",
+        "alignkey",
+        "alignwrite",
+        "return90",
+        "return91",
+        "turn91",
+        "fixedbase",
+        "fixedfile",
+        "fixedturn",
+        "output8",
+        "offset16",
+        "offset32",
+        "offset64",
+        "span8",
+    }
     limits = job_limits(
-        path.with_name("quotas.csv"), rows[0]["sampled_at"], rows[-1]["sampled_at"]
+        path.with_name("quotas.csv"),
+        rows[0]["sampled_at"],
+        rows[-1]["sampled_at"],
+        # A launch-bound limit can cover initial cooling and shutdown of the
+        # same foreground command outside its combined sensor readings.
+        lead=30 if launch_bound or path.parent.name == "byte13" else 0,
+        cleanup=12 if launch_bound else 0,
     )
     return {
         "launch": path.parent.name,
@@ -430,6 +652,70 @@ def components():
             "already_staged_ms": round(timing["dense"], 4),
             "relative_error": round(row["error"][alternative], 8),
         }
+
+
+def grouped_heads(folder):
+    """Verify the isolated BF16 prefill comparison, including the paired order."""
+    hashes = json.loads((HERE / "snapshots/manifests.json").read_text())
+    script = sha256((HERE / "head_trial.py").read_bytes()).hexdigest()
+    module = sha256((HERE / "head_prefill.py").read_bytes()).hexdigest()
+    require(
+        (folder / "source.check").read_text().splitlines()
+        == [
+            f"{script}  ../probe/head_trial.py",
+            f"{hashes['pool90']}  ../pool90/SHA256SUMS",
+        ],
+        folder,
+    )
+    shapes = [
+        (4032, 4032, 4032),
+        (32768, 32768, 4032),
+        (48925, 48925, 2304),
+        (65536, 65536, 4032),
+        (65536, 48925, 4032),
+        (65427, 65421, 1024),
+    ]
+    lines = (folder / "heads.check").read_text().splitlines()
+    for shape, line in zip(shapes, lines, strict=True):
+        obj = json.loads(line)
+        trials = obj["trials_ms"]
+        require(
+            tuple(obj["shape"]) == shape
+            and obj["source_sha256"] == module
+            and obj["exact"] is True
+            and obj["checked_heads"] == 4
+            and len(trials) == 9,
+            shape,
+        )
+        for row in trials:
+            require(
+                sorted(k for k, ms in row) == [1, 2, 4]
+                and all(0 < ms < 1000 for _, ms in row),
+                shape,
+            )
+        for position in range(3):
+            require(
+                sorted(row[position][0] for row in trials)
+                == [1, 1, 1, 2, 2, 2, 4, 4, 4],
+                shape,
+            )
+        base = [dict(row)[4] for row in trials]
+        for heads in (4, 2, 1):
+            arm = [dict(row)[heads] for row in trials]
+            yield {
+                "limit": shape[0],
+                "tokens": shape[1],
+                "queries": shape[2],
+                "kv_heads_per_call": heads,
+                "workspace_mib": heads * 64,
+                "repeats": len(trials),
+                "exact": 1,
+                "median_ms": round(median(arm), 4),
+                "median_change_pct": round(
+                    median(100 * (a / b - 1) for a, b in zip(arm, base, strict=True)),
+                    3,
+                ),
+            }
 
 
 def wide_source(folder):
@@ -666,19 +952,111 @@ def prefill_variants(path):
             }
 
 
+def session_power():
+    """Compare whole board traces, including intervals outside the client clock."""
+    import board
+
+    schedules = (
+        (
+            "switch",
+            "mixed",
+            48,
+            ("focus-mixed", "pool88", "pool90", "laststep", "head2"),
+        ),
+        ("rotated", "varied", 16, ("pool88", "pool90", "laststep")),
+        ("alignment", "chat", 20, ("alignend", "alignsafe", "alignkey", "alignwrite")),
+        ("returning", "chat", 40, ("return90", "return91", "turn91")),
+        (
+            "growing",
+            "chat",
+            34,
+            (
+                "room90",
+                "room88",
+                "roomstep",
+                "follow90",
+                "turn90",
+                "prior90",
+                "fixedbase",
+                "fixedfile",
+                "fixedturn",
+            ),
+        ),
+    )
+    for schedule, run, expected, profiles in schedules:
+        for profile in profiles:
+            p = DATA / profile / schedule
+            path = p / "stage.gpu"
+            if not path.exists():
+                continue
+            source = p.parent / (run + ".gpu")
+            require(path.read_bytes() == source.read_bytes(), path)
+            rows = list(
+                map(json.loads, (p / "commands.jsonl").read_text().splitlines())
+            )
+            points = board.samples(path, require)
+            start, end = points[0][0], points[-1][0]
+            span = end - start
+            opening = rows[0]
+            if schedule in ("growing", "alignment", "returning"):
+                before = opening["start"] - opening["checks_s"]
+                wall = sum(row["end"] - row["start"] for row in rows)
+                clock = sum(row["client_s"] for row in rows)
+            else:
+                before = opening["checked"]
+                wall = clock = sum(row["end"] - row["begin"] for row in rows)
+            elapsed = rows[-1]["end"] - before
+            pre = post = 0.0
+            if schedule in ("alignment", "returning"):
+                pre, post = board.chat_window(rows, points, require)
+            require(
+                len(rows) == expected
+                and 0 < clock <= wall <= elapsed
+                and abs(elapsed - (span - pre + post)) < 2,
+                path,
+            )
+            joules, extension = board.integrate(points, start, end, lag=0)
+            left = sum(a[1] * (b[0] - a[0]) for a, b in itertools.pairwise(points))
+            right = sum(b[1] * (b[0] - a[0]) for a, b in itertools.pairwise(points))
+            require(
+                not extension and math.isclose(joules, (left + right) / 2),
+                path,
+            )
+            yield {
+                "schedule": schedule,
+                "profile": profile,
+                "commands": len(rows),
+                "client_s": round(clock, 4),
+                "elapsed_s": round(elapsed, 4),
+                "samples": len(points),
+                "sampled_s": round(span, 4),
+                "board_kj": round(joules / 1000, 4),
+                "board_wh": round(joules / 3600, 4),
+                "mean_w": round(joules / span, 2),
+                "left_wh": round(left / 3600, 4),
+                "right_wh": round(right / 3600, 4),
+            }
+
+
 def tables(directory, csv_file):
     trial = DATA / "dense-timing/dense.check"
     if trial.is_file():
         csv_file(directory / "dense_attention.csv", prefill_variants(trial))
     csv_file(directory / "capacity.csv", capacities())
+    csv_file(directory / "session_power.csv", session_power())
     csv_file(directory / "supervision.csv", supervision())
-    if shared := sorted(DATA.glob("*/shared.csv")):
+    shared = sorted(
+        (*DATA.glob("*/shared.csv"), *DATA.glob("arrange-start/workers.csv"))
+    )
+    if shared:
         csv_file(directory / "shared_host.csv", [shared_launch(p) for p in shared])
     csv_file(directory / "gpu.csv", (gpu_file(p) for p in sorted(DATA.glob("*/*.gpu"))))
     csv_file(directory / "kernels.csv", kernels())
     csv_file(directory / "components.csv", components())
     if (DATA / "wide/launch.check").is_file():
         csv_file(directory / "launches.csv", launches())
+    if (DATA / "heads/heads.check").is_file():
+        csv_file(directory / "head_prefill.csv", grouped_heads(DATA / "heads"))
     if (DATA / "widetile/tiles.check").is_file():
         csv_file(directory / "wide_queries.csv", launches(wider=True))
     if (DATA / "wide/cache.check").is_file():

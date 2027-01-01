@@ -1,6 +1,16 @@
 # Fast follow-ups on changing files
 
-[Open the explorer](explorer.html) · [Changing files](../pdf/06-changing-files.pdf) · [Python completions](../pdf/07-python-completions.pdf) · [Start the chat client](CHAT.md) · [Test one edit](SOURCE-EDITS.md) · [Switch files](PROJECTS.md) · [Request log](requests.csv) · [Reproduce the trials](PROTOCOL.md)
+[Project home](../README.md) · [Interactive experiments](explorer.html) · [Request log](requests.csv) · [Reproduction protocol](PROTOCOL.md)
+
+| Workload | Try it | Measurements | Paper |
+|---|---|---|---|
+| Read and edit a file | [File client](CHAT.md) | [First reads and edits](#what-to-expect-in-the-file-client) | [06 · Changing files](../pdf/06-changing-files.pdf) |
+| Edit one function | [Source proposals](SOURCE-EDITS.md) | [Function completions](explorer.html#function-start) | [07 · Completions](../pdf/07-python-completions.pdf) |
+| Assemble a project | [File order](ORDER.md) | [Nine planned edits](#moving-three-files-before-the-first-question) | [08 · Project layout](../pdf/08-project-layout.pdf) |
+| Alternate two projects | [Last Step](LASTSTEP.md) | [Two file orders](#keeping-both-files-without-a-larger-cache) | [06 · Changing files](../pdf/06-changing-files.pdf) |
+| Alternate two chats | [Chat setup](RETURN91.md) | [Six more switches](#six-more-switches) | [09 · Chat checkpoints](../pdf/09-chat-checkpoints.pdf) |
+
+[Three changing files](PROJECTS.md) · [Installed client checks](#installed-client-checks) · [Accuracy checks](#what-did-we-check-for-accuracy) · [Reading the data](#reading-the-timing-data)
 
 We optimized a single stream from Qwen3.5-4B AWQ on a 12 GiB RTX 3060. **The biggest saving comes when the same large file changes near the end.** A first read still takes seconds. The window is 131,072 tokens including output. These tests concentrate on 32,768 to 65,536 input tokens. All measured generations use normal block verification and keep the model and attention cache on the GPU.
 
@@ -17,6 +27,228 @@ Use [Focus](CHAT.md) for a changing document. Start it once, then keep the same 
 These are measurements on one loaded server. The first four timing columns end at the first visible text. Writing and transcription rates measure one stream after its first output group. All three lengths used four drafts per verification. The 30 requests took **100.74 seconds** combined, down from 179.69 seconds on the original service. All 21 retrieval and transcription checks passed. Of the nine writing replies, 8 changed. The timing files label this configuration `edge`. [Per-request timings](requests.csv) · [Profile comparisons](runs.csv)
 
 **Starting from a stopped server costs extra.** Across 81 recorded launches of the different configurations the API took 36 to 117 seconds to start, followed by 0.87 to 7.18 seconds of generation warmup. The host also runs build jobs. These samples do not isolate the effect of any single configuration on startup. [Readiness reports](data/starts.json)
+
+### Reading the file while you type
+
+A 65K attachment took about **33 seconds** to read. [Focus Ready](PRELOAD.md) can start this work when a chat opens. If you already have the question ready, the extra request is usually skipped. If the read has started, the client finishes it before sending the full question. It discards the one token that the preload generates. The first turn the model sees in conversation is still your own.
+
+| Input | Wait after 10 s typing, ordinary chat | With `--preload` | Saved after Enter | Reused |
+|---:|---:|---:|---:|---:|
+| 32K | 13.543 s | 3.784 s | 9.759 s | 32,704 |
+| 49K | 22.537 s | 12.865 s | 9.672 s | 49,088 |
+| 65K | 33.114 s | 23.378 s | 9.736 s | 65,472 |
+
+After 38 seconds of typing, first text with preload took **79 ms at 32K, 81 ms at 49K and 90 ms at 65K**. The ordinary 65K command took 33.096 seconds after Enter. The earlier read still cost 33.275 seconds on the running server. With immediate input, the same file took 33.146 and 33.165 seconds. The 150 ms grace period let the client skip the extra request on the immediate run.
+
+Use `python3 -SB ask9.py demo --context samples/project-65536.txt --chat --keep-file --preload --gaps` in the new client directory after the server is ready. Select the attachment when you know which file you want to ask about. Using the flag for an already prepared question gives the GPU little to do in advance.
+
+Each pair used two fresh cache namespaces. Each command also asked a second question. The delays are scripted and each cell has one measurement. The time from Enter includes any remaining wait for the initial read. The [original clocks](typing_commands.csv) and [pairs](typing_pairs.csv) also report time from starting the command. [Check every prefix](typing_cache.csv) · [Reproduce the timing](PROTOCOL.md#start-a-chat-before-the-question-is-ready)
+
+### Switching between code questions and edits
+
+We ran 48 fresh client processes against a single server. For each archive, two isolated cache namespaces represented two open files. A question opened one copy and a function edit opened the other. We asked the same question and requested the same edit in the opposite order on the other copy. Each command received the entire attachment and no previous conversation.
+
+| Archive | Reused a prefix on return | Median first text on return | Slowest first text on return | All return commands |
+|---:|---:|---:|---:|---:|
+| 32K | 14/14 | 130 ms | 234 ms | 5.48 s |
+| 49K | 14/14 | 189 ms | 348 ms | 7.96 s |
+| 65K | 11/14 | 259 ms | 32,840 ms | 111.99 s |
+
+At 65K three reloads took **101.99 seconds**. In each case all three recurrent states and the last attention block were still present. Between five and seven earlier attention pages were missing. Once both complete paths survived, each of the last ten commands reused at least 64,576 tokens. The [command clock](mixed_summary.csv) includes Python startup and file I/O. The table excludes the two initial reads at each size and reports the time between requests separately in the CSV.
+
+**The answers can change.** Of the [24 paired tasks](mixed_pairs.csv), all twelve edit pairs and ten of twelve question pairs gave identical replies. Only 12 of 24 individual edits exactly matched the requested change. Only 16 of 24 questions were correct. A cache hit confirms that a prefix was reusable. It says nothing about the answer.
+
+For example, the 32K archive contains `def book(name, folder)`. On a fresh read the model correctly identified the last positional parameter after 13.92 seconds. After an edit in the other namespace, it answered `parts` in 59 ms. In a separate [control](repeat_questions.csv), both fresh reads returned `folder` and all 16 warm repeats returned `parts`. Disabling tokenization reuse on the CPU had no effect on these answers. For `suffix`, the eight warm questions following a preload or edit correctly returned `extra`. The eight following an ordinary question returned `suffix`. These two functions were chosen because of their disagreements.
+
+[Inspect the commands](mixed_commands.csv) · [Check the first 37 requests against an interrupted run](mixed_cut.csv) · [Reproduce the comparison](PROTOCOL.md#alternating-questions-and-edits)
+
+### Does a fresh read improve the answer?
+
+In a [192-command comparison](recheck_commands.csv) we opened every question once in isolation, then asked it again after loading the project with an edit or a preload. We also tried a fresh cache for each opening with reuse limited to the end of a complete 4,032-token prefill chunk. We kept the whole input. The final portion ran again on the GPU.
+
+| Archive | Correct on first read | Correct on ordinary returns | Agreed with first read, ordinary / limited | Median first text on return, ordinary / limited |
+|---:|---:|---:|---:|---:|
+| 32K | 9/12 | 18/24 | 20 / 24 of 24 | 66 / 389 ms |
+| 49K | 5/12 | 10/24 | 23 / 24 of 24 | 95 / 274 ms |
+| 65K | 7/12 | 14/24 | 24 / 24 of 24 | 90 / 206 ms |
+
+Limiting reuse reproduced all 72 fresh answers. Ordinary reuse matched 67. **Both policies got 42 right.** All four cases that changed correctness concerned the two functions above. Two correct answers became wrong and two wrong ones became correct. On 24 additional functions a single comparison disagreed, and both answers were wrong. At 65K the model missed the same five parameters after every opening.
+
+The extra work raised median first text from 89 to 274 ms overall. The 72 warm commands took 11.64 seconds with ordinary reuse and 26.71 seconds with the limit. We kept ordinary reuse in the packaged client. [Compare each answer](recheck_pairs.csv) · [See the split between previous and additional questions](recheck_summary.csv) · [Replay](PROTOCOL.md#do-warm-and-fresh-reads-agree)
+
+### Where to put a Python function index
+
+The [file tool](ORDER.md) can repeat all module-level Python signatures after the last file. The same list serves every question about an archive, with the entire project still present. At 65K this adds 1,913 tokens. The first command took 1.44 seconds longer. On a return the median time to first text was 84 ms with either layout.
+
+| Archive | Correct, plain / front / end | Added tokens | Total seconds, plain / front / end |
+|---:|---:|---:|---:|
+| 32K | 17 / 19 / 23 | 963 | 17.54 / 17.79 / 17.66 |
+| 49K | 15 / 22 / 21 | 1,339 | 26.43 / 27.30 / 27.31 |
+| 65K | 16 / 15 / 19 | 1,913 | 36.88 / 38.05 / 38.30 |
+| All | **48 / 56 / 63** | — | 80.85 / 83.14 / 83.28 |
+
+Each cell includes one opening and 24 questions on the already loaded project. The end index fixed 15 errors and lost zero correct answers. On the 36 additional functions we had yet to ask about, it produced 33 correct answers against 27 without the list. All three layouts answered each question once. The function name and path were supplied. Anyone who just wants the parameter name could get it directly from Python’s parser.
+
+**That gain was specific to the parameter question.** We kept all 70 of the same functions containing at least one call. Asked for the first call in the body, Qwen returned the correct name on [3 of 70 plain prompts and 4 of 70 indexed ones](body_summary.csv). We counted 19 and 20 responses respectively that hit the 24-token limit. The index does not show which call comes first.
+
+**A shorter question cut the wait, with poor accuracy.** We tested those same 70 first-call questions on the full unindexed projects. Each of the three files opened once. All 210 questions reused a prefix.
+
+| Wording | Exact names | Hit the output limit | Tokens out | Median first text | 70 commands |
+|---|---:|---:|---:|---:|---:|
+| Original | 3 | 19 | 582 | 113 ms | 16.47 s |
+| Brief | 6 | 0 | 164 | 91 ms | 11.93 s |
+| Brief with the named function repeated | 18 | 0 | 165 | 271 ms | 26.85 s |
+
+The three shared openings took another 68.82 seconds. All original replies matched the first run. Repeating the full definition fixed 14 brief answers and broke two. Even with that help the model missed most questions. [See each comparison](locate_pairs.csv) · [Timing and lengths](locate_summary.csv)
+
+[Inspect all 72 questions](declaration_pairs.csv) · [See both subsets](declaration_summary.csv) · [How the questions were chosen](PROTOCOL.md#repeating-every-module-level-function-declaration)
+
+### Moving three files before the first question
+
+We marked three files likely to change, moved them to the end once, and left the rest in order. Each session reads the entire archive, asks for a Python default argument, changes it, asks again, then restores it and checks the answer again. We did this for five files including two we had left in place. The script uses regular block verification and sends a fresh attachment for each question.
+
+| Archive | Three planned changes, original → moved | Two other changes, original → moved | All 15 commands, original → moved | Correct, original → moved |
+|---:|---:|---:|---:|---:|
+| 32K | 23.21 → 5.63 s | 21.95 → 23.19 s | 60.48 → 43.88 s | 15 → 15 |
+| 49K | 46.58 → 8.37 s | 42.73 → 29.52 s | 113.20 → 61.72 s | 15 → 15 |
+| 65K | 68.35 → 10.76 s | 65.16 → 65.40 s | 167.80 → 110.37 s | 15 → 13 |
+
+All nine planned changes had reusable prefixes with the new order. Five had lost the entire prefix with the original order. At 65K the change in `track.py` moved from 4.7% to 99.0% of the characters. First text arrived in **3.24 seconds instead of 32.54**. The answer to the changed default was correctly `1762`. Before the change and again after the undo, the model returned `359` for the original value of `1536`. The declaration contains `seed=359, limit=1536`. The model returned the default for the preceding argument. Those two requests account for both errors in the 45 commands.
+
+The two unplanned changes at 65K still lost their prefixes. One was 82% of the way through the attachment. A long common prefix can only help when a matching state survives on the server. Across all three sizes and all commands the time fell by **36.8%**. These times include Python startup and reading the attachment. The [command log](arrange_commands.csv) lists attachment writes and checks between commands separately. Each size and layout ran once. The functions recur across sizes.
+
+**Preparing the attachment took [31.35 to 35.06 ms](pack_times.csv)** for the three moved layouts on Rake, using medians of five fresh processes per size. At 65K an ordinary attachment took 34.05 ms and moving the files took 35.06 ms. Both wrote 234,455 bytes. Moving the files and appending an index took 118.53 ms and wrote 240,185 bytes. Prepare the file again when its contents change. Reusing the same attachment avoids paying this cost on each question.
+
+**Should we add a signature index as well?** On a fresh server we repeated the moved layout with and without the index. The [45 commands](joined_summary.csv) took 219.55 seconds without it and 220.48 with it. The index left both 65K errors in place and added the same two at 49K. It gave 41 correct answers against 43. Both methods got all nine planned changes right. The two [unindexed runs](joined_repeat.csv) agreed on every answer. At 65K, `analyse.py` lost a 58,176-token hit and `interactive.py` gained a 52,416-token hit. That changed individual waits by tens of seconds even though the files and their order were identical.
+
+[Pack a local project](ORDER.md) · [Test the index after moving files](joined_pairs.csv) · [Inspect each change](arrange_pairs.csv) · [Compare all phases](arrange_summary.csv) · [Reproduce the runs](PROTOCOL.md#changing-file-order-before-editing)
+
+### How much VRAM do two 65K files need?
+
+Increasing the vLLM memory fraction from **0.88 to 0.90** made room for three missing prefixes. The single-request limit stayed at 131,072 tokens. The reported cache estimate rose from 139,145 to 144,844 tokens. Peak sampled device use increased from 11,251 to **11,495 MiB**. The smallest free reading was 428 MiB.
+
+| Input | Two first reads at 88% / 90% | 14 returns at 88% / 90% | Slowest first text on return at 88% / 90% |
+|---:|---:|---:|---:|
+| 32K | 27.95 / 27.97 s | 5.48 / 5.49 s | 234 / 239 ms |
+| 49K | 45.68 / 45.70 s | 7.96 / 7.95 s | 348 / 342 ms |
+| 65K | 66.37 / 66.36 s | 111.99 / **14.47 s** | 32,840 / **395 ms** |
+
+In command four at 65K we asked for a change to `span_trial.tasks`. Both answers exactly matched the requested function. Reusing 64,576 tokens let the client finish in 1.08 seconds instead of 33.53 seconds. Over the 16 commands at that size this single setting saved 97.52 seconds, or 54.7% including first reads. Across all 48 commands the time fell from 265.44 to 167.94 seconds. Separate checks and cooling took another 94.16 and 56.17 seconds.
+
+We restored 0.88 on another fresh server. The [second run](pool_repeat_summary.csv) reproduced the same three misses and the 14 returns took 111.97 seconds. All 48 [replies and finish reasons](pool_repeat.csv) agreed across the three launches. The 65K references still passed only four of eight questions and two of eight exact edits. A larger pool made these answers arrive faster. Review the result before using an edit.
+
+We also changed the order of the source files in one attachment and used different questions and edits. We tested 90% first. The fourteen [returns with different layouts](rotated_summary.csv) took **9.07 seconds at 90% and 106.51 at 88%**. The longest wait for text was 415 ms versus 32.81 seconds. All [sixteen replies](rotated_pairs.csv) still agreed. Four questions and five edits were correct. Both attachments contained the same project. These results cover this pair of layouts and this request sequence.
+
+[Run the 90% client](POOL90.md) · [Compare every command](pool_pairs.csv) · [Command totals](pool_summary.csv) · [Capacity and headroom](capacity.csv)
+
+### Keeping both files without a larger cache
+
+The same 88% memory setting worked when we extended the cache refresh through the last part of prefill. The [control](active_files.py) refreshes the priority of existing file paths while at least 1,024 input tokens remain. The [change](profile_builder.py) runs that check while any prompt tokens remain. All pages stay evictable, and vLLM still checks the entire prefix. The worker logs each additional opportunity and the number of pages moved.
+
+| 65K trial | Two initial reads | 14 returns | Full reloads | Longest wait on return | Peak memory |
+|---|---:|---:|---:|---:|---:|
+| Original order, 88% | 66.37 s | 111.99 s | 3 | 32,840 ms | 11,251 MiB |
+| Original order, 90% | 66.36 s | 14.47 s | 0 | 395 ms | 11,495 MiB |
+| Original order, 88% with final refresh | 66.24 s | 14.56 s | 0 | 387 ms | 11,251 MiB |
+| Different order, 88% | 66.19 s | 106.51 s | 3 | 32,810 ms | 11,251 MiB |
+| Different order, 90% | 66.01 s | 9.07 s | 0 | 415 ms | 11,495 MiB |
+| Different order, 88% with final refresh | 66.21 s | 9.12 s | 0 | 420 ms | 11,251 MiB |
+
+In the first trial the second opening had two extra opportunities, with 524 and 460 prompt tokens left. Both moved 116 inactive pages. By the end of the command **both files still had a complete path**. The ordinary 88% worker retained one. Each of the six saved requests reused 64,576 tokens. Reuse counts on all 58 other commands matched the ordinary 88% runs. Replies and stop reasons agreed on all 64. Both variants made the same errors. These measurements cover the tested layouts and order of requests. A single run cannot resolve the small timing differences between the two settings with no reloads.
+
+**The GPU also used less energy over each complete test.** For all 48 commands across the three sizes, board energy fell from 12.63 Wh to 8.01 Wh (36.6%). The second 65K layout used 8.63 Wh and 3.58 Wh (58.5% less), even though the board drew more power on average in the faster run. We integrated GPU readings from the first sample to the last, including first reads and pauses for hardware checks. These are separate tests on a shared host. The measurements exclude the rest of the computer and server startup. [Elapsed times, samples and power](session_power.csv) · [Method](PROTOCOL.md#board-energy)
+
+[Run Last Step](LASTSTEP.md) · [48 pairs](laststep_pairs.csv) · [Extra refreshes](laststep_refresh.csv) · [16 pairs with different layouts](final_rotated_pairs.csv) · [Method](PROTOCOL.md#refreshing-a-prefix-at-the-last-prefill-step)
+
+### Two chats without a reset
+
+We put a different 65K release log in each of two terminal sessions. The sessions shared a server and took turns. We asked for a ticket when opening each log, then requested eight pieces of writing per log. Each writing prompt was followed by a lookup. Both conversations kept their entire histories. At the end each client was sending about 71K tokens. The following times cover all 34 turns on a loaded server, including the two initial reads. Only the 18 ticket answers have references.
+
+| Setting | Reloads on 32 returns | Tickets correct | Output tokens | Client time | Checks and waits |
+|---|---:|---:|---:|---:|---:|
+| 88% | 6 | 18/18 | 9,953 | 364.77 s | 81.47 s |
+| 88% with final refresh | 6 | 18/18 | 9,953 | 364.81 s | 177.57 s |
+| 90% | 2 | 18/18 | 10,080 | 231.74 s | 94.28 s |
+| 90% through 73,728 tokens | 0 | 18/18 | 10,080 | 165.60 s | 69.12 s |
+| 90% near the recent prompt | 1 | 18/18 | 10,009 | 187.51 s | 70.12 s |
+| 90% before the chat marker | 0 | 18/18 | 10,009 | **152.09 s** | 67.06 s |
+
+**The conversations diverged on turn nine.** The same prompt produced 214 and 224 tokens. Of 34 turns, 12 shared identical histories and 10 also matched in reply, stop reason and output length. The ten matching turns took 76.19 and 76.29 seconds. They included both initial reads. Eight writing replies reached the 896-token cap in each run. The [full sessions](growing_summary.csv) tell us about waiting in this workload. They cannot establish how much faster either worker would run the exact same conversation.
+
+**The final refresh helped when switching files, but it did nothing for these growing chats.** At 88%, all 34 [replies and reuse counts](growing_final_pairs.csv) matched. Both runs lost all six of the same prefixes. On turn 17, with just 54 input tokens left to process, the [last refresh](growing_final_refresh.csv) found no inactive pages it could move. By the end of the turn neither file had a complete path. The next switch, on turn 21, took about 34 seconds to show text.
+
+**The last two stalls occurred after the rule had switched off.** At 90%, the first complete miss came at 68,909 input tokens. We extended the rule for existing file paths from 68,608 to 73,728. With the same memory allocation, the two [previous misses](extended_pairs.csv) each reused 65,280 tokens. The wait for first text fell from 35.70 to 2.61 seconds on turn 29 and from 36.46 to 3.51 seconds on turn 33. Both comparisons had the same prompt and history up to the measured turn. Both writing replies changed.
+
+After the two opens, [32 commands](extended_summary.csv) took 99.19 instead of 165.29 seconds. Each run produced 10,066 tokens on those commands. In the new run three writing replies changed and four later prompts had different histories. Only one of the two paths remained after turn 33. The last request continued with the same log. A switch back could still have been slow.
+
+**A checkpoint can be two tokens too late.** Looking for a more recent state got 15 of the 16 writing prompts streaming in under 200 ms. But the last switch took 36.49 seconds to show text. The previous question on that log, turn 28, ended at 69,954 tokens. The worker kept a state at 69,952. We [retokenized the history](marker_tokens.csv) and found that turn 33 shared only 69,950 tokens. The four IDs for the empty thinking marker at the end of the old prompt had disappeared.
+
+**[Test the earlier checkpoint](PRIOR90.md) on the 90% setting.** We looked for the last available state before the marker. On the same input as the earlier slow turn, the new worker reused 68,992 of 70,008 tokens. First text arrived in **801 ms**. The complete 896-token answer took 8.59 instead of 43.48 seconds. Turn 33 was the [only reuse count and reply to change](marker_pairs.csv). Both runs passed all 18 ticket checks. The changed writing has no quality score.
+
+After the initial reads, the [32 returns](marker_summary.csv) took 85.64 instead of 120.54 seconds. Median delay rose slightly from 168.5 to 174.5 ms. The longest delay fell to 801 ms. Measured [GPU board energy](session_power.csv) including checks and pauses for the full 34 turns fell from 8.82 to 7.17 Wh. At the end just one of the two paths remained, so the next switch could still require a full read. See [Note 9](../pdf/09-chat-checkpoints.pdf) for the timing controls.
+
+#### Same prompts, different cache rules
+
+We replayed all 34 prompts with the **same document, question and conversation history** on each 90% worker. The client timed and kept the full generated answer, then used the original recording when preparing the next input. The original worker repeated all 34 answers and hit lengths, including the two stalls. Both later variants used the longer priority interval.
+
+| Rules used on 32 returns | Reloads | Median first text | Longest wait | Sum of waits | After first text | Complete replies |
+|---|---:|---:|---:|---:|---:|---:|
+| File, through 68,608 | 2 | 480.5 ms | 36,441 ms | 90.435 s | 74.804 s | 165.239 s |
+| File, through 73,728 | 0 | 488 ms | 3,513 ms | 24.526 s | 74.911 s | 99.437 s |
+| Recent question, through 73,728 | 0 | 169 ms | 803 ms | 10.871 s | 75.103 s | 85.974 s |
+
+**Almost the entire 48% saving came before the first text.** The last worker generated 19 more tokens than the first and took 0.30 seconds longer after streaming began. The time for the two initial reads was 66.396 to 66.625 seconds combined. Every worker answered all 18 ticket checks correctly. Relative to the recording, three writing replies changed with the longer interval and ten with the recent question. None of these saved inputs selected a checkpoint inside the marker.
+
+[All three replays](fixed_summary.csv) · [Match each request](fixed_pairs.csv) · [Inspect the generated text](fixed_commands.csv)
+
+#### Deliberately testing the boundary
+
+We chose eight different offsets in each of two new logs and asked about a ticket on every turn. All 20 questions and answers matched across the two workers. The [16 measured returns](alignment_pairs.csv) had identical input token IDs, including the preceding question on the same log. The other four turns opened the files and supplied extra records.
+
+| Priority rule | Full reloads | Median first text | Longest wait | 16 returns | All 20 replies |
+|---|---:|---:|---:|---:|---:|
+| Recent question | 5 | 299 ms | 36,417 ms | 187.49 s | 259.12 s |
+| Before the marker | 0 | 302 ms | 2,686 ms | 8.83 s | 80.94 s |
+
+This [stress test](PROTOCOL.md#two-new-logs-with-controlled-alignments) deliberately overrepresents the problematic lengths. The median hardly moved. Of six cases where the first rule selected a checkpoint beyond the common text, four reloaded and two reused an older checkpoint. A fifth reload occurred exactly at the last common token. A key in this worker also covers the following token. [Timing by offset](alignment_summary.csv) · [Previous and current prompts](alignment_tokens.csv)
+
+**Saving the right state was faster than searching for it afterwards.** Checking the extra token in the key alone changed no hit lengths. In the [next run](alignwrite_pairs.csv) we also asked for a checkpoint during prefill on the eight prompts where that token or the marker would be lost. The worst first-text time across the 16 returns fell from **2,689 to 318 ms**, and complete replies took **5.49 instead of 8.72 seconds**. All 20 answers agreed. One return accounted for 2.43 of the 3.23 seconds saved. With initial reads and setup included the total fell from 80.42 to 77.17 seconds. The [key comparison](key_offsets.csv) separates the extra token from the four-token marker. A new checkpoint can cost time even if the user never comes back.
+
+[Inspect each turn](growing_pairs.csv) · [See the prompts and replies](growing_commands.csv) · [Reproduce the workload](PROTOCOL.md#keeping-both-histories)
+
+#### Six more switches
+
+**A correct answer in 799 ms hid a problem on the next turn.** When we ran the 90% worker again, [all 34 inputs, replies and reuse counts](return90_pairs.csv) matched. At the end of turn 34 one of the two file paths was gone. We asked for three previously unqueried tickets on each log. Turns 35 and 36 had to read the full prompts, taking **36.96 and 37.05 seconds** to start. After that both paths were available and the four remaining waits were 168, 160, 96 and 106 ms. The median of 164 ms missed both stalls.
+
+We then cut the prefill workspace from 256 MiB to 128 MiB, raised the GPU memory fraction from 0.90 to 0.91 and kept the marker rule. vLLM's estimate rose from 144,844 to 147,693 tokens. Peak usage rose by **6 MiB**. On the same 40 prompts the two workers produced identical replies. The change removed both reloads while barely affecting the first 32 returns.
+
+| Setting | Peak MiB | Opens | Next 32 | Last six | Longest of six | All 40 | Tickets |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Four heads at 90% | 11,495 | 66.40 s | 85.50 s | 74.97 s | 37,052 ms | 226.88 s | 24/24 |
+| Two heads at 91% | 11,501 | 67.08 s | 85.61 s | 1.10 s | 158 ms | 153.79 s | 24/24 |
+| Also save a checkpoint | 11,501 | 66.22 s | 84.72 s | 1.08 s | 155 ms | 152.02 s | 24/24 |
+
+Client time includes the full response. Comparing the first two settings, it fell by 32.2% across 40 requests. The full exercise, including readiness and cooling checks, took 306.30 and 220.07 seconds. The two runs used an estimated 10.69 and 7.20 Wh at the GPU board. These are single runs under different CPU loads. Both chats use synthetic logs and all 16 writing tasks are ungraded.
+
+**Start with [the two-head client](RETURN91.md).** The third configuration, [Turn 91](TURN91.md), requested an extra checkpoint on turn 28. That turn took 36 ms longer to show text. On turn 33 the worker reused 896 more tokens and the wait dropped from 814 to 158 ms. The answer changed on that writing task and four later inputs differed. The third worker answered all tickets correctly. All 40 responses took 152.02 seconds, just 1.77 seconds less than the second configuration. [Compare the added hint](turn91_hint_pairs.csv).
+
+[40 matched pairs](return91_pairs.csv) · [Token receipts](return_tokens.csv) · [Client totals](return_summary.csv) · [Elapsed time and energy](session_power.csv) · [Reproduction steps](PROTOCOL.md#switching-again-after-turn-34)
+
+### Installed client checks
+
+On the installed [Return 91](RETURN91.md) client, we asked for a function's default timeout three times in one chat. It answered `120` each time. The 64,682-token opening prompt took **32.76 s** to show text. The next two questions reused 64,640 tokens and took **122 and 134 ms**. [Read the transcript](data/installed/main65-chat.txt).
+
+| Check on a loaded server | Last Step | Return 91 |
+|---|---:|---:|
+| First text on a fresh 65K log | [33.75 s](data/installed/step65-file.txt) | [33.18 s](data/installed/main65-file.txt) |
+| First text after editing near the end | 2.25 s | 2.25 s |
+| Exact function edit, complete reply | [33.90 s](data/installed/step65-edit.txt) | [33.52 s](data/installed/main65-edit.txt) |
+| First text after one second of typing during preload | [32.10 s](data/installed/step65-preload.txt) | [31.66 s](data/installed/main65-preload.txt) |
+| One short essay, including the initial wait | [194.0 tokens/s](data/installed/step65-essay.txt) | [193.6 tokens/s](data/installed/main65-essay.txt) |
+
+Both servers passed all five log questions. The essays were ungraded. Each cell is a single observation. Preloading overlaps the read with time spent typing. It helps most when you take a while to write your question.
+
+Starting the API took [74.49 s](data/installed/step65.status) and [52.60 s](data/installed/main65.status), respectively, plus about a second of warmup. The CPU cutoff interrupted an earlier Return 91 launch. We kept the cutoff in place for the retry. [Method and host load](PROTOCOL.md#checking-the-installed-clients) · [Temperature samples](data/installed/temperatures.csv) · [Interrupted launch](data/installed/cutoff.txt)
 
 ### In the terminal
 
@@ -275,6 +507,28 @@ We then gave five kernels or data layouts identical, already gathered BF16 tenso
 
 Values are median milliseconds over nine shuffled rounds. Reordering keys and values on the vLLM path preserved the exact output for all six shapes. The other implementations differed slightly. [All 30 combinations](dense_attention.csv) · [Method](dense_trial.py)
 
+#### How much space does attention actually need?
+
+**Half of the temporary buffer was enough.** On six attention shapes, [processing two heads at a time](head_prefill.py) halved the 256 MiB workspace and gave bit-for-bit identical outputs. At 65,536 live positions and 4,032 queries, one layer took 177.29 ms with four heads and 175.82 ms with two. The worst median cost for two heads was 3.93% across the six shapes. One head needed just 64 MiB but was 19.66% slower on a shorter query. Each head still sees the full context.
+
+**On the full server the saving was 114 MiB.** With the same 90% allocation, peak usage went from 11,495 to 11,381 MiB. All [48 replies and token reuse counts](head_pairs.csv) matched, including 20 incorrect answers. The server still reported room for 144,844 tokens. Complete commands took 167.94 and 166.99 seconds. Including checks, elapsed time rose from 224.29 to 319.58 seconds because the second run paused twice for 120.07 seconds while other jobs were active. The [two clocks](session_power.csv) answer different questions. A sub-second difference across these commands is too small to claim a speedup here.
+
+[All six shapes](head_prefill.csv) · [Command totals](head_summary.csv) · [Measurement protocol](PROTOCOL.md#how-many-heads-need-a-workspace-at-once)
+
+#### Does skipping the last two draft operations on unused rows help?
+
+**Yes, by about a third of a second on a fresh read.** The single draft layer only needs the end of the prompt to start generating. We already shortened the attention calculation. We now limited the output projection and feed-forward network after it to the last 16 rows of each eligible chunk. The target still read every token, and the draft layer still wrote every key and value.
+
+| Input | Full, four opens | Last 16, four opens | Median saving per open | Faster |
+|---:|---:|---:|---:|---:|
+| 32K | 54.67 s | 53.49 s | 207 ms | 4/4 |
+| 49K | 90.31 s | 89.14 s | 287 ms | 4/4 |
+| 65K | 132.62 s | 131.06 s | 382 ms | 4/4 |
+
+On the same BF16 worker we balanced which mode ran first and opened each attachment in two fresh cache groups. Across the twelve pairs time to first visible text fell from 277.60 to 273.69 seconds (**1.41%**). Both modes answered all 12 first questions and all 12 follow-ups correctly, with identical replies. The follow-ups took 1.020 and 1.028 seconds to first text in total. They needed none of the shortened operations.
+
+The [worker records](row_counts.csv) account for 156 eligible chunks per measured arm. Each of the two operations processed 589,824 rows in full and 2,496 with the change. Outputs in an initial audit differed slightly because a smaller matrix can change rounding. This is a research worker. The scope is one dense prediction layer on one stream. [Compare every pair](row_pairs.csv) · [Totals](row_savings.csv) · [Method](PROTOCOL.md#do-unused-draft-outputs-matter-during-prefill) · [Code](last_rows.py)
+
 ### Why 65 new tokens can cost twice as much as 64
 
 A follow-up can reuse almost the entire prompt and still spend time attending to it. At a 65,536-token total length, processing 64 new query positions took **5.24 ms** per attention layer. At 65 it took **10.38 ms**. We tested a single split-KV launch that distributes the existing keys across 16 groups, then combines their partial results. It uses 32.25 MiB of temporary GPU memory and reads every key. We hold the launch settings fixed across lengths.
@@ -380,6 +634,21 @@ At 65K, the wider worker streamed quickly once it got going. It also had to read
 At 65K each of the 48 edit requests reused 64,576 tokens. The worker [refreshed 232 blocks](draft_files.csv) after each. In the previous wider run eight neural requests and six source requests reloaded. All 144 replies and output lengths matched their respective earlier runs. Comparing source and neural within the repeat gives **33.5% less time** (26.3–39.4% resampling functions). Only the 65K band preserved every answer between methods. Median first text stayed near 325 ms there.
 
 The comparison with the seven-token fallback is smaller. On [69 source replies with matching text, token count and reuse](draft_changes.csv) across the two launches, time fell from 81.51 to 74.79 seconds. On the 47 matching correct replies it fell from 49.15 to 44.57 seconds. Those are selected subsets. The whole 162-request wider run, including six first reads, warmup questions, sampled controls and cooling intervals, took 487 seconds. The earlier wider run took 1,134. Cooling accounted for 135 and 293 seconds respectively. [View the comparison](explorer.html#drafts) · [Inspect elapsed time](elapsed.csv) · [Use the optional client](FAST.md)
+
+#### Is the faster 8-bit cache worth using for edits?
+
+With thirteen proposals the INT8 cache gave the lowest total on the 72 edits, **75.54 seconds**. The BF16 worker took 79.10 seconds and returned two more exact functions. All four workers reused the archive on every edit. These are separate launches. The thirteen-proposal BF16 run also refreshed both paths. The larger INT8 pool did not need that rule for this test.
+
+| Cache and proposals | Neural seconds | Source seconds | Source wins | Same reply within worker | Exact on each route |
+|---|---:|---:|---:|---:|---:|
+| BF16, seven | 118.61 | 85.71 | 66 | 72 | 48 |
+| INT8, seven | 110.46 | 79.73 | 65 | 72 | 46 |
+| BF16, thirteen with path refresh | 118.90 | 79.10 | 64 | 69 | 48 |
+| INT8, thirteen | 110.66 | 75.54 | 64 | 71 | 46 |
+
+For thirteen source proposals the [69 pairs with matching replies, finish reasons, lengths and reuse](draft_changes.csv) took 72.82 seconds in BF16 and 69.79 in INT8. INT8 won 68 of them. All three different replies occurred at 49K. Functions 03 and 12 lost exact matches. Function 06 ran out of tokens on both workers. At 65K every source reply matched across the two workers and the 24 edits took 28.89 and 27.61 seconds. That does not establish equal quality on other files.
+
+The [first INT8 attempt with thirteen proposals](data/byte13-cut/sensors.csv) stopped on a host temperature limit after loading two files. A fresh launch completed all 162 requests. We [temporarily limited CPU time for concurrent builds](PROTOCOL.md) during part of the measurements and restored the limits. These timings exclude startup, the file loads and any waits before submission. [Compare cache choices](proposal_summary.csv) · [Check the shared host](shared_host.csv)
 
 #### Does that carry over to new edits in the terminal?
 

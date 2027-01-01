@@ -1,0 +1,10 @@
+profile,section,turns,reloads,matched,compared_to,correct,graded,output,capped,median_ms,max_ms,first_s,after_first_s,client_s,checks_s
+fixedbase,opens,2,0,2,room90,2,2,14,0,33133.0,33264,66.266,0.13,66.396,7.2668
+fixedbase,returns,32,2,32,room90,16,16,10066,8,480.5,36441,90.435,74.804,165.239,58.6925
+fixedbase,all,34,2,34,room90,18,18,10080,8,557.5,36441,156.701,74.934,231.635,65.9593
+fixedfile,opens,2,0,2,room90,2,2,14,0,33187.0,33311,66.374,0.13,66.504,9.3337
+fixedfile,returns,32,0,29,room90,16,16,10066,8,488.0,3513,24.526,74.911,99.437,56.6409
+fixedfile,all,34,0,31,room90,18,18,10080,8,560.5,33311,90.9,75.041,165.941,65.9746
+fixedturn,opens,2,0,2,room90,2,2,14,0,33247.5,33454,66.495,0.13,66.625,9.3318
+fixedturn,returns,32,0,22,room90,16,16,10085,8,169.0,803,10.871,75.103,85.974,47.3815
+fixedturn,all,34,0,24,room90,18,18,10099,8,172.5,33454,77.366,75.233,152.599,56.7133

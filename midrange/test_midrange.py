@@ -20,12 +20,15 @@ import active_files
 import active_states
 import admission
 import anchors
+import arrange_stats
+import arrange_trial
 import backoff
 import begin_cases
 import begin_client
 import begin_stats
 import begin_trial
 import board
+import body_trial
 import boundary
 import capture
 import check_client
@@ -33,6 +36,7 @@ import checked_trial
 import choice
 import client_trials
 import copy_toggle
+import declaration_stats
 import dialogue_trial
 import edit_cases
 import edit_session
@@ -45,15 +49,24 @@ import fragments
 import frame_stats
 import frame_trial
 import gpu_stats
+import growing_stats
+import growing_trial
 import history_trial
+import index_trial
 import input_trial
+import last_rows
+import locate_trial
 import midpoint
+import mixed_commands
+import mixed_stats
 import name_prefill
 import name_stats
 import name_trial
 import offset_stats
 import offset_trial
 import output_trial
+import pack_context
+import pack_trial
 import page_copy
 import pair_large
 import pair_repeat
@@ -63,6 +76,8 @@ import paired
 import patches
 import paths
 import placement
+import preload9
+import preload_trial
 import profile_builder
 import project_trial
 import protect_file
@@ -70,12 +85,18 @@ import protect_trial
 import quiet
 import recall
 import recent
+import recheck_trial
 import refresh
+import repeat_query
+import replay_tail
 import resident
 import revisits
 import root_stats
 import root_trial
+import rows_stats
+import rows_trial
 import scope
+import shared_run
 import shift_stats
 import shift_trial
 import source_proposals
@@ -2415,6 +2436,1101 @@ class TextCache(unittest.TestCase):
 
 
 @patch.dict(quiet.os.environ, {"RAKE_WAIT_FOR_BUILD": "0", "RAKE_COOL_GAPS": "0"})
+class Preload(unittest.TestCase):
+    def test_early_input_skips_request(self):
+        with patch("preload9.http.client.HTTPConnection") as factory:
+            t = preload9.Preload({"port": 1, "key": "test"}, {}, grace=60)
+            self.assertIn("Skipped", t.finish())
+            factory.return_value.connect.assert_not_called()
+            factory.return_value.request.assert_not_called()
+            t.close()
+            self.assertFalse(t.thread.is_alive())
+
+    def test_one_token_preserves_body_and_namespace(self):
+        body = {
+            "cache_salt": "A",
+            "stream_options": {"include_usage": True},
+            "stream": True,
+            "temperature": 0.7,
+            "max_tokens": 256,
+            "vllm_xargs": {"rake_suffix": 23, "rake_keep_file": 1},
+            "messages": [{"role": "user", "content": "attachment\n\nRead this file."}],
+        }
+        original = json.dumps(body)
+        for status, expected in ((200, "1 token discarded"), (500, "failed")):
+            with (
+                self.subTest(status=status),
+                patch("preload9.http.client.HTTPConnection") as factory,
+            ):
+                conn = factory.return_value
+                res = conn.getresponse.return_value
+                res.status = status
+                res.read.return_value = (
+                    b'{"usage":{"prompt_tokens":1050,"completion_tokens":1}}'
+                )
+                reader = preload9.Preload({"port": 1, "key": "test"}, body, grace=0)
+                reader.thread.join(timeout=2)
+                self.assertIn(expected, reader.finish())
+                self.assertEqual(json.dumps(body), original)
+                method, endpoint, payload, headers = conn.request.call_args.args
+                self.assertEqual((method, endpoint), ("POST", "/v1/chat/completions"))
+                self.assertEqual(headers["Authorization"], "Bearer test")
+                received = json.loads(payload)
+                expected_body = dict(body, temperature=0, max_tokens=1, stream=False)
+                del expected_body["stream_options"]
+                self.assertEqual(received, expected_body)
+                conn.close.assert_called_once()
+
+    def test_cli_and_backend(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            for name in ("focus-fast", "focus-ready"):
+                profile_builder.assemble(root / name, **profile_builder.PROFILES[name])
+            previous, new = root / "focus-fast", root / "focus-ready"
+            for file in previous.rglob("*"):
+                if file.is_file() and file.name not in (
+                    "README.md",
+                    "ask9.py",
+                    "SHA256SUMS",
+                ):
+                    self.assertEqual(
+                        file.read_bytes(),
+                        (new / file.relative_to(previous)).read_bytes(),
+                        file,
+                    )
+            self.assertTrue((new / "preload9.py").is_file())
+            for flags in (
+                [],
+                ["--chat"],
+                ["--context", "doc"],
+                ["--chat", "--context", "doc", "--quick"],
+            ):
+                reply = subprocess.run(
+                    [sys.executable, "-SB", "ask9.py", "test", "--preload", *flags],
+                    check=False,
+                    cwd=new,
+                    text=True,
+                    capture_output=True,
+                )
+                self.assertEqual(reply.returncode, 2)
+                self.assertIn("--preload needs", reply.stderr)
+
+    def test_pair_plan_and_timing(self):
+        plan = list(preload_trial.plan())
+        self.assertEqual(len(plan), 18)
+        self.assertEqual(len({r["salt"] for r in plan}), 18)
+        groups = [(r["size"], r["delay"], r["mode"]) for r in plan]
+        self.assertCountEqual(
+            groups,
+            itertools.product(
+                preload_trial.SIZES, preload_trial.DELAYS, ("plain", "preload")
+            ),
+        )
+        result = preload_trial.parse(
+            "File preload took 34.662 s, 65533 input tokens, 0 reused, 1 token discarded.\n"
+            "123456\n65,531 input tokens, 65,408 reused. Context used 65,538 of 131,072 tokens.\n"
+            "Client setup took 24500 ms, included in the times below.\n"
+            "24598 ms to first reported token.\n"
+            "24601 ms to first text, 121.0 tokens/s while streaming, 7 tokens in 24.645 s (0.3 tokens/s including initial delay), finish stop\n"
+        )
+        self.assertEqual(
+            (result["reply"], result["reused"], result["text_ms"]),
+            ("123456", 65408, 24601),
+        )
+
+
+class ModeSwitches(unittest.TestCase):
+    def test_alternation_and_namespaces(self):
+        commands = list(mixed_commands.schedule())
+        self.assertEqual(len(commands), 48)
+        self.assertEqual(len({c["case"] for c in commands}), 48)
+        self.assertEqual(len({c["group"] for c in commands}), 6)
+        for size, slot in itertools.product(mixed_commands.SIZES, (0, 1)):
+            path = [r for r in commands if (r["size"], r["slot"]) == (size, slot)]
+            self.assertEqual([c["turn"] for c in path], list(range(8)))
+            self.assertTrue(
+                all(a["role"] != b["role"] for a, b in itertools.pairwise(path))
+            )
+        pairs = list(
+            mixed_stats.pairs(
+                [
+                    {
+                        **c,
+                        "input": c["size"],
+                        "expected": "ok",
+                        "reused": 0,
+                        "reply": "ok",
+                        "first_text_ms": 10,
+                        "finish": "stop",
+                        "command_s": 0.1,
+                        "exact": 1,
+                    }
+                    for c in commands
+                ]
+            )
+        )
+        self.assertEqual(len(pairs), 24)
+        self.assertEqual(sum(p["first_pair"] for p in pairs), 6)
+
+    def test_repeat_arms(self):
+        rows = list(repeat_query.design())
+        self.assertEqual(len(rows), 40)
+        for _, block in itertools.groupby(rows, key=lambda r: r["group"]):
+            start, *checks = list(block)
+            self.assertEqual(start["turn"], 0)
+            self.assertEqual(
+                {(c["task"], c["raw"]) for c in checks},
+                set(itertools.product((0, 1), (False, True))),
+            )
+            self.assertFalse(any(c["preload"] for c in checks))
+            self.assertEqual(start["preload"], start["opener"] == "preload")
+
+    def test_recheck_asks_identical_questions(self):
+        src = source_trials.collect()
+        files = {n: source_trials.archive(n, src) for n in mixed_commands.SIZES}
+        rows = list(recheck_trial.plan(files))
+        self.assertEqual(len(rows), 192)
+        self.assertEqual(len({row["case"] for row in rows}), 192)
+        seen = set()
+        for n, block in itertools.groupby(rows, key=lambda r: r["size"]):
+            group = list(block)
+            fresh = [r for r in group if r["mode"] == "cold"]
+            self.assertEqual(len(fresh), 12)
+            self.assertEqual(sum(r["novel"] for r in fresh), 8)
+            for row in fresh:
+                key = (row["path"], row["subject"])
+                self.assertNotIn(key, seen)
+                seen.add(key)
+                target = recheck_trial.inputs(row, files[n], [])
+                warm = [r for r in group if r["turn"] and r["task"] == row["task"]]
+                self.assertEqual(len(warm), 4)
+                self.assertEqual(sum(r["replay"] for r in warm), 2)
+                for arm in warm:
+                    self.assertEqual(recheck_trial.inputs(arm, files[n], []), target)
+                    self.assertNotEqual(arm["group"], row["group"])
+
+    def test_replay_only_reduces_a_limit(self):
+        for size, point in ((32943, 32256), (48719, 48384), (64689, 64512)):
+            self.assertEqual(replay_tail.ceiling(size, 45), point)
+            self.assertEqual(replay_tail.ceiling(size, 45, point - 1), point - 1)
+        for tail in (0, False, True, 40000, -1, None):
+            with self.assertRaises(ValueError):
+                replay_tail.ceiling(32943, tail)
+
+    def test_pairing_uses_real_archive(self):
+        data = source_trials.collect()
+        edits = list(edit_cases.cases())
+        for row in mixed_commands.schedule():
+            archive = source_trials.archive(row["size"], data)
+            payload, edit, answer = mixed_commands.inputs(row, archive, edits)
+            flags = mixed_commands.flags(row, "test", "attachment", edit)
+            self.assertIn("--keep-file", flags)
+            self.assertIn(row["group"], flags)
+            self.assertNotIn("--quick", flags)
+            if row["role"] == "edit":
+                self.assertNotIn(payload, archive)
+                self.assertIn("--source-drafts", flags)
+                self.assertIn("13", flags)
+                self.assertIsNotNone(edit)
+            else:
+                self.assertRegex(answer, "^[a-z_]+$")
+                self.assertNotIn("--source-drafts", flags)
+                self.assertIsNone(edit)
+
+
+class ContextOrder(unittest.TestCase):
+    def test_static_order(self):
+        paths = ["lib/a.py", "lib/b.py", "lib/c.py", "lib/d.py"]
+        active = ["lib/c.py", "lib/a.py"]
+        self.assertEqual(
+            pack_context.ordered(paths, active), [paths[i] for i in (1, 3, 2, 0)]
+        )
+        self.assertEqual(pack_context.ordered(paths, []), paths)
+        for bad in (
+            ["/tmp/y"],
+            ["../y"],
+            ["bad\nname"],
+            ["."],
+            ["lib/x", "./lib/x"],
+            ["x === y"],
+            [],
+        ):
+            with self.assertRaises(ValueError):
+                pack_context.ordered(bad, [])
+        for end in (["x"], active * 2):
+            with self.assertRaises(ValueError):
+                pack_context.ordered(paths, end)
+        with self.assertRaises(ValueError):
+            pack_context.render(paths, [], lambda _: "\x00foo")
+
+    def test_real_files(self):
+        script = Path(pack_context.__file__).resolve()
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            src = root / "src"
+            src.mkdir()
+            (src / "a").write_bytes("one\r\nΔ".encode())
+            (src / "b").write_bytes(b"two")
+            (src / "escape").symlink_to(root / "outside")
+            (root / "outside").write_bytes(b"out")
+
+            def run(*args):
+                return subprocess.run(
+                    [sys.executable, "-SB", str(script), *args],
+                    cwd=src,
+                    capture_output=True,
+                    check=False,
+                )
+
+            answer = run("--active", "a", "a", "b")
+            self.assertEqual(answer.returncode, 0, answer.stderr)
+            self.assertTrue(
+                answer.stdout.endswith("\n=== b ===\ntwo\n=== a ===\none\r\nΔ".encode())
+            )
+            for bad in ("missing", "escape", "../outside"):
+                result = run("a", bad)
+                self.assertTrue(result.returncode)
+                self.assertEqual(result.stdout, b"")
+
+    def test_planned_edits(self):
+        files = source_trials.collect()
+        commands = list(arrange_trial.plan(files))
+        self.assertEqual(len(commands), 90)
+        by_size = {}
+        fake = []
+        for spec, text, question, want in commands:
+            n, mode, turn = spec["size"], spec["mode"], spec["turn"]
+            if not turn:
+                by_size[n, mode] = text
+                if mode == "original":
+                    self.assertEqual(text, source_trials.archive(n, files))
+            before = by_size[n, mode]
+            self.assertEqual(spec["phase"] == "edit", before != text)
+            if before != text:
+                first = spec["first_change"]
+                self.assertEqual(before[:first], text[:first])
+                self.assertNotEqual(before[first], text[first])
+                number = first
+                while text[number - 1].isdigit():
+                    number -= 1
+                self.assertTrue(text.startswith(want, number))
+            self.assertIn(spec["path"], question)
+            fake.append(
+                {
+                    **spec,
+                    "expected": want,
+                    "reply": want,
+                    "finish": "stop",
+                    "exact": 1,
+                    "command_s": 2,
+                    "checks_s": 1,
+                    "first_text_ms": 900,
+                    "input": n,
+                    "reused": 100 if turn else 0,
+                }
+            )
+        for n in source_trials.SIZES:
+
+            def sections(mode, n=n):
+                return by_size[n, mode].split("\n=== ")[1:]
+
+            self.assertCountEqual(sections("original"), sections("active"))
+            self.assertEqual(
+                [p.split(" ===\n", 1)[0] for p in sections("active")[-3:]],
+                list(arrange_trial.ACTIVE),
+            )
+        paired = list(arrange_stats.pairs(fake))
+        self.assertEqual(len(paired), 45)
+        totals = [
+            r
+            for r in arrange_stats.summary(paired)
+            if r["size"] == "all" and r["method"] == "tail"
+        ]
+        self.assertEqual([r["commands"] for r in totals], [9, 6, 3, 27, 45])
+        self.assertEqual(totals[-1]["correct"], 45)
+        self.assertEqual(totals[-1]["misses"], 3)
+
+    def test_packing_schedule(self):
+        jobs = list(pack_trial.plan())
+        self.assertEqual(len(jobs), 75)
+        for n in source_trials.SIZES:
+            cases = [r for r in jobs if r[0] == n]
+            for idx in range(5):
+                self.assertCountEqual(
+                    [row[2] for row in cases[idx::5]], pack_trial.METHODS
+                )
+                self.assertCountEqual(
+                    [row[2] for row in cases if row[1] == idx], pack_trial.METHODS
+                )
+            for _, _, method, marked, mode, options in cases:
+                self.assertEqual(len(marked), 3 if method in ("active", "both") else 0)
+                self.assertEqual(options.count("--active"), len(marked))
+                self.assertEqual(
+                    mode,
+                    "end"
+                    if method == "both"
+                    else method
+                    if method in ("front", "end")
+                    else "none",
+                )
+                self.assertEqual(options.count("--python-index"), int(mode != "none"))
+
+    def test_index_after_moving_files(self):
+        files = source_trials.collect()
+        baseline = {}
+        fake = []
+        for spec, text, prompt, answer in arrange_trial.plan(files, joined=True):
+            n, turn = spec["size"], spec["turn"]
+            indexed = spec["mode"] == "indexed"
+            plain, marker, index = text.partition("\nPython function index\n\n")
+            self.assertEqual(bool(marker), indexed)
+            if indexed:
+                self.assertIn(spec["path"] + "\n", index)
+                self.assertIn("def " + spec["subject"] + "(", index)
+            key = n, turn
+            unit = plain, prompt, answer
+            self.assertEqual(baseline.setdefault(key, unit), unit)
+            fake.append(
+                dict(
+                    spec,
+                    expected=answer,
+                    reply=answer,
+                    finish="stop",
+                    exact=1,
+                    command_s=2,
+                    checks_s=1,
+                    first_text_ms=1000,
+                    input=n + int(indexed),
+                    reused=100 if turn else 0,
+                )
+            )
+        self.assertEqual(len(baseline), 45)
+        paired = list(arrange_stats.pairs(fake, joined=True))
+        self.assertEqual(len(paired), 45)
+        totals = list(arrange_stats.summary(paired, joined=True))
+        self.assertEqual([r["method"] for r in totals[-2:]], ["tail", "indexed"])
+        self.assertEqual(totals[-1]["correct"], 45)
+        self.assertEqual(
+            sum(r["same_reply"] for r in arrange_stats.repeat(fake, fake)), 45
+        )
+        fake[0]["expected"] = "unexpected"
+        with self.assertRaises(ValueError):
+            list(arrange_stats.pairs(fake, joined=True))
+
+    def test_signatures(self):
+        code = (
+            'def one(a: str = ":", **kw): return a\n'
+            "class C:\n    def method(self): pass\n"
+            "async def two(\n    n:int=2, f=lambda x: x[1:4],\n):\n"
+            "    def nested(): pass\n"
+        )
+        self.assertEqual(
+            list(pack_context.declarations("p.py", code)),
+            [
+                'def one(a: str = ":", **kw):',
+                "async def two(\n    n:int=2, f=lambda x: x[1:4],\n):",
+            ],
+        )
+        with self.assertRaises(SyntaxError):
+            pack_context.render(["a.py"], [], lambda _: "def unfinished(", index="end")
+        with self.assertRaises(ValueError):
+            pack_context.render(["a.py"], [], lambda _: "", index="wrong")
+        self.assertNotIn(
+            "function index",
+            pack_context.render(["a.txt"], [], lambda _: code, index="end"),
+        )
+        # No Python is parsed when the option is off.
+        self.assertIn(
+            "def unfinished(",
+            pack_context.render(["a.py"], [], lambda _: "def unfinished("),
+        )
+
+    def test_question_sets_and_position(self):
+        files = source_trials.collect()
+        checks = {}
+        expected = {}
+        by_size = {}
+        fake = []
+        for spec, text, prompt, want in index_trial.plan(files):
+            n, arm = spec["size"], spec["position"]
+            if not spec["turn"]:
+                by_size[n, arm] = text
+            self.assertEqual(text, by_size[n, arm])
+            if spec["turn"]:
+                pair = (spec["path"], spec["subject"])
+                checks.setdefault(pair, set()).add(arm)
+                self.assertEqual(
+                    expected.setdefault(pair, (prompt, want)), (prompt, want)
+                )
+            fake.append(
+                {
+                    **spec,
+                    "expected": want,
+                    "reply": want,
+                    "finish": "stop",
+                    "exact": 1,
+                    "command_s": 1.5,
+                    "first_text_ms": 160,
+                    "input": n,
+                    "reused": n - 64 if spec["turn"] else 0,
+                }
+            )
+        self.assertEqual(len(fake), 225)
+        self.assertEqual(len(checks), 72)
+        self.assertTrue(all(v == set(index_trial.POSITIONS) for v in checks.values()))
+        for n in source_trials.SIZES:
+            original = source_trials.archive(n, files)
+            header = original.split("\n=== ", 1)[0]
+            self.assertEqual(original, by_size[n, "none"])
+            entry = by_size[n, "end"].removeprefix(original)
+            self.assertIn("Python function index", entry)
+            self.assertEqual(
+                by_size[n, "front"], header + entry + original.removeprefix(header)
+            )
+        paired = list(declaration_stats.pairs(fake))
+        total = [
+            r
+            for r in declaration_stats.summary(fake, paired)
+            if r["size"] == r["subset"] == "all"
+        ]
+        self.assertEqual(len(total), 3)
+        for summary in total:
+            self.assertEqual(
+                (summary["correct"], summary["elapsed_commands_s"]), (72, 112.5)
+            )
+
+    def test_calls_inside_functions(self):
+        for expr, name in (
+            ("outer(inner())", "outer"),
+            ("value.strip().upper()", "strip"),
+            ("make().run()", "make"),
+            ("'nothing here'", None),
+        ):
+            code = f"def fn(arg=default()):\n    return {expr}\n"
+            query = body_trial.body_question("test.py", code, "fn")
+            if name:
+                self.assertEqual(query[1], name)
+            else:
+                self.assertIsNone(query)
+        with self.assertRaises(TypeError):
+            body_trial.body_question("f.py", "def fn(): return f[0]()", "fn")
+        files = source_trials.collect()
+        baseline = {
+            (r["size"], r["position"]): text
+            for r, text, _, _ in index_trial.plan(files)
+            if not r["turn"]
+        }
+        questions = {}
+        total = 0
+        for row, text, prompt, answer in body_trial.plan(files):
+            key = row["size"], row["position"]
+            self.assertEqual(text, baseline[key])
+            total += 1
+            if not row["turn"]:
+                continue
+            task = row["path"], row["subject"]
+            questions.setdefault(task, {})[row["position"]] = (prompt, answer)
+        self.assertEqual((total, len(questions)), (146, 70))
+        for arms in questions.values():
+            self.assertEqual(arms["none"], arms["end"])
+
+    def test_questions_with_code_in_the_request(self):
+        files = source_trials.collect()
+        questions = {}
+        for row, text, prompt, expected in locate_trial.plan(files):
+            self.assertEqual(text, source_trials.archive(row["size"], files))
+            if not row["turn"]:
+                continue
+            phases = questions.setdefault((row["path"], row["subject"]), {})
+            phases[row["position"]] = (prompt, expected)
+        self.assertEqual(len(questions), 70)
+        for (path, name), phases in questions.items():
+            self.assertEqual(set(phases), set(locate_trial.MODES))
+            original = body_trial.body_question(path, files[path], name)
+            self.assertEqual(original, phases["original"])
+            short, ref = phases["short"]
+            self.assertLess(len(short), len(original[0]))
+            self.assertEqual(ref, original[1])
+            source = locate_trial.excerpt(path, name, files[path])
+            self.assertIn("def " + name + "(", source)
+            self.assertEqual(phases["excerpt"], (source + short, ref))
+
+    def test_long_chat_priority_limit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            roots = [Path(tmp) / name for name in ("pool90", "follow90")]
+            for root in roots:
+                profile_builder.assemble(root, **profile_builder.PROFILES[root.name])
+            worker = Path("swift/rake_swift/active_files.py")
+            policies = [(root / worker).read_text() for root in roots]
+            self.assertEqual(policies[0].replace("68608", "73728"), policies[1])
+            first, second = [
+                {
+                    path.relative_to(root): path.read_bytes()
+                    for path in root.rglob("*")
+                    if path.is_file()
+                    and path.name != "SHA256SUMS"
+                    and path.relative_to(root) != worker
+                }
+                for root in roots
+            ]
+            self.assertEqual(first, second)
+            for root, limit in zip(roots, (68608, 73728), strict=True):
+                wanted = runpy.run_path(str(root / worker))["wanted"]
+                params = SimpleNamespace(extra_args={"rake_keep_file": 1})
+                request = SimpleNamespace(sampling_params=params)
+                for n in (16383, 16384, 68608, 68609, 73728, 73729, 131072):
+                    request.num_prompt_tokens = n
+                    self.assertEqual(wanted(request), 16384 <= n <= limit)
+                request.num_prompt_tokens = limit
+                for flag in (None, 0, True, 1.0, "1"):
+                    params.extra_args = {"rake_keep_file": flag}
+                    self.assertFalse(wanted(request))
+
+    def test_refreshing_a_turn_does_not_change_messages(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            scripts = []
+            args = SimpleNamespace(
+                drafts="4",
+                edit=False,
+                seed=731,
+                temperature=0,
+                max_tokens=896,
+                source_drafts=False,
+                cache_group=None,
+                no_text_cache=False,
+            )
+            chat = SimpleNamespace(messages=lambda text: ["prefix", text])
+            ready = SimpleNamespace(options=lambda *a, **kw: {})
+            for name in ("follow90", "turn90"):
+                root = Path(tmp) / name
+                profile_builder.assemble(root, **profile_builder.PROFILES[name])
+                script = root / "ask9.py"
+                code = ast.parse(script.read_text())
+                func = next(
+                    f
+                    for f in code.body
+                    if isinstance(f, ast.FunctionDef) and f.name == "make_request"
+                )
+                globals_for_client = {
+                    "args": args,
+                    "session": chat,
+                    "ready9": ready,
+                    "mode": "normal",
+                    "cfg": {},
+                }
+                isolated = root / "request_under_test.py"
+                isolated.write_text(ast.unparse(func))
+                scripts.append(
+                    runpy.run_path(str(isolated), globals_for_client)["make_request"]
+                )
+            dialog = SimpleNamespace(suffix_length=lambda cfg, q: 97)
+            with patch.dict(sys.modules, {"dialog": dialog}):
+                for attached, history, enabled in itertools.product((0, 1), repeat=3):
+                    chat.prefix = "doc" if attached else ""
+                    chat.history = ["intro"] if history else []
+                    args.keep_file = bool(enabled)
+                    (before, a), (after, b) = [send("lookup") for send in scripts]
+                    self.assertEqual(before, after)
+                    tag = b["vllm_xargs"].pop("rake_turn_tail", None)
+                    self.assertEqual(
+                        tag, 1 if attached and history and enabled else None
+                    )
+                    self.assertEqual(a, b)
+
+    def test_partial_agreement_on_growing_chats(self):
+        folder = profile_builder.HERE / "data/room90/growing"
+        base = list(growing_stats.commands(folder))
+        source = [dict(row) for row in base]
+        source[2]["reply"] += "!"
+        source[3]["history"] = "different history"
+        source[4]["output"] -= 1
+        items = list(growing_stats.pairs(base, source))
+        totals = list(growing_stats.summary(items, "extended"))[-2:]
+        self.assertEqual([s["profile"] for s in totals], ["room90", "follow90"])
+        for s in totals:
+            self.assertEqual((s["same_reply"], s["same_history"]), (33, 33))
+            self.assertEqual((s["matched"], s["graded"]), (31, 18))
+            self.assertAlmostEqual(
+                s["matched_s"],
+                sum(r["client_s"] for i, r in enumerate(base) if i not in (2, 3, 4)),
+            )
+            self.assertAlmostEqual(
+                s["same_history_first_s"],
+                sum(r["first_ms"] for i, r in enumerate(base) if i != 3) / 1000,
+            )
+        source[5]["input"] += 1
+        with self.assertRaises(ValueError):
+            list(growing_stats.pairs(base, source))
+
+    def test_skip_only_a_recognized_marker(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "prior90"
+            profile_builder.assemble(root, **profile_builder.PROFILES[root.name])
+            code = root / "swift/rake_swift/active_files.py"
+            stable = runpy.run_path(str(code))["stable_turn"]
+            marker = [248068, 271, 248069, 271]
+            for base in (16384, 65024, 69888, 73664):
+                risky = 0
+                for length in range(base, base + 64):
+                    req = SimpleNamespace(
+                        num_prompt_tokens=length,
+                        prompt_token_ids=[71] * (length - len(marker)) + marker,
+                    )
+                    pos = stable(req)
+                    self.assertEqual(pos % 64, 0)
+                    self.assertTrue(pos <= length - 4 < pos + 64)
+                    risky += pos != (length - 1) // 64 * 64
+                    req.prompt_token_ids[-1] += 1
+                    self.assertEqual(stable(req), 0)
+                    req.prompt_token_ids = None
+                    self.assertEqual(stable(req), 0)
+                self.assertEqual(risky, 3)
+
+    def test_prompt_key_includes_one_more_token(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "alignkey"
+            profile_builder.assemble(
+                root, recorded=root.name, **profile_builder.PROFILES[root.name]
+            )
+            code = root / "swift/rake_swift/active_files.py"
+            stable = runpy.run_path(str(code))["stable_turn"]
+            marker = [248068, 271, 248069, 271]
+            for offset in range(64):
+                length = 69184 + offset
+                req = SimpleNamespace(
+                    num_prompt_tokens=length,
+                    prompt_token_ids=[0] * (length - 4) + marker,
+                )
+                position = stable(req, 1)
+                self.assertEqual(position % 64, 0)
+                self.assertTrue(position + 1 <= length - 4 < position + 65)
+                self.assertEqual(position < (length - 1) // 64 * 64, 1 <= offset <= 4)
+                for unknown in (None, 0, True, 2):
+                    self.assertEqual(stable(req, unknown), 0)
+                req.prompt_token_ids[-2] = 1
+                self.assertEqual(stable(req, 1), 0)
+
+    def test_write_only_for_a_real_followup_needing_a_prior_boundary(self):
+        from turn_hint import MARKER, extra_boundary
+
+        opts = {"rake_keep_file": 1, "rake_turn_tail": 1}
+        for offset in range(64):
+            n = 68800 + offset
+            r = SimpleNamespace(
+                num_prompt_tokens=n,
+                prompt_token_ids=[0] * (n - 4) + list(MARKER),
+            )
+            self.assertEqual(extra_boundary(r, opts, 1), 5 if 1 <= offset <= 4 else 0)
+            for args in (
+                {},
+                {"rake_suffix": 23, **opts},
+                {**opts, "rake_turn_tail": True},
+                {**opts, "rake_keep_file": 0},
+                {**opts, "rake_boundary": "none"},
+            ):
+                self.assertFalse(extra_boundary(r, args, 1))
+            for lookahead in (0, True, 2):
+                self.assertFalse(extra_boundary(r, opts, lookahead))
+            r.prompt_token_ids[-1] = 0
+            self.assertFalse(extra_boundary(r, opts, 1))
+            r.prompt_token_ids.pop()
+            self.assertFalse(extra_boundary(r, opts, 1))
+
+    def test_controlled_question_lengths(self):
+        import alignment_trial
+
+        commands = list(alignment_trial.plan())
+        self.assertEqual(len(commands), 20)
+        schedule = alignment_trial.logs()
+        self.assertFalse(set(alignment_trial.SEEDS) & set(growing_trial.SEEDS))
+        for i, (name, step, _, reset, text, expected) in enumerate(commands):
+            self.assertEqual((name, step), ("AB"[i % 2], i // 2))
+            self.assertNotIn("\n", text)
+            self.assertIn(expected, schedule[name][0])
+            self.assertFalse(reset)
+        for label in "AB":
+            targets = [alignment_trial.target(label, step) for step in range(1, 10)]
+            self.assertEqual(
+                sorted(n % 64 for n in targets[:-1]), [0, 1, 2, 3, 4, 5, 32, 63]
+            )
+            self.assertEqual(targets[-1], 70353)
+            self.assertTrue(
+                all(68608 < a < b < 73728 for a, b in itertools.pairwise(targets))
+            )
+        folder = profile_builder.HERE / "data"
+        for old, new in (("alignend", "turn90"), ("alignsafe", "prior90")):
+            self.assertEqual(
+                (folder / old / "manifest.txt").read_bytes(),
+                (folder / new / "manifest.txt").read_bytes(),
+            )
+
+    def test_capture_can_start_before_fixture_preparation(self):
+        from report import require
+
+        rows = [
+            {"epoch": 110.0, "start": 10.0, "end": 11.0, "checks_s": 1.0},
+            {"epoch": 113.0, "start": 13.0, "end": 16.0, "checks_s": 0.5},
+        ]
+        samples = [(t, 100.0) for t in range(106, 117)]
+        self.assertEqual(board.chat_window(rows, samples, require), (3.0, 0.0))
+        # Equal durations alone cannot detect a capture shifted by four seconds.
+        shifted = [(t, 100.0) for t in range(105, 113)]
+        with self.assertRaises(ValueError):
+            board.chat_window(rows, shifted, require)
+        with self.assertRaises(ValueError):
+            board.chat_window(rows, samples[6:], require)
+        rows[1]["epoch"] += 0.5
+        with self.assertRaises(ValueError):
+            board.chat_window(rows, samples, require)
+
+    def test_prefill_workspace_and_paired_order(self):
+        folder = profile_builder.HERE / "data/heads"
+        rows = list(gpu_stats.grouped_heads(folder))
+        self.assertEqual(len(rows), 18)
+        for item in rows:
+            self.assertEqual(item["workspace_mib"], 64 * item["kv_heads_per_call"])
+            self.assertEqual((item["exact"], item["repeats"]), (1, 9))
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "source.check").write_bytes((folder / "source.check").read_bytes())
+            raw = (folder / "heads.check").read_text().splitlines()
+            record = json.loads(raw[0])
+            record["trials_ms"] = [sorted(r) for r in record["trials_ms"]]
+            raw[0] = json.dumps(record)
+            (root / "heads.check").write_text("\n".join(raw) + "\n")
+            with self.assertRaises(ValueError):
+                list(gpu_stats.grouped_heads(root))
+
+    def test_count_only_memory_changes(self):
+        with tempfile.TemporaryDirectory() as temp:
+            for before, after, fraction in (
+                ("pool90", "head2", "0.90"),
+                ("prior90", "return91", "0.91"),
+            ):
+                roots = [Path(temp) / name for name in (before, after)]
+                for directory in roots:
+                    profile_builder.assemble(
+                        directory, **profile_builder.PROFILES[directory.name]
+                    )
+                a, b = [
+                    {
+                        str(p.relative_to(root)): p.read_bytes()
+                        for p in root.rglob("*")
+                        if p.is_file() and p.name != "SHA256SUMS"
+                    }
+                    for root in roots
+                ]
+                delta = {
+                    "swift/rake_swift/mixed.py",
+                    "swift/rake_swift/head_prefill.py",
+                }
+                if before == "prior90":
+                    delta.add("swift/launch.sh")
+                self.assertEqual(
+                    {k for k in a.keys() | b.keys() if a.get(k) != b.get(k)}, delta
+                )
+                self.assertIn(b"group=2", b["swift/rake_swift/mixed.py"])
+                self.assertIn(
+                    ("RAKE_GPU_FRACTION=" + fraction).encode(), b["swift/launch.sh"]
+                )
+            with self.assertRaises(ValueError):
+                profile_builder.assemble(
+                    Path(temp) / "bad",
+                    **profile_builder.PROFILES["prior90"],
+                    extra_pool=True,
+                )
+
+    def test_switching_after_the_last_answer(self):
+        import return_trial
+
+        chats = list(return_trial.plan())
+        self.assertEqual(chats[:34], list(growing_trial.plan()))
+        self.assertEqual([x[0] for x in chats[34:]], list("ABABAB"))
+        self.assertEqual(chats[33][0], "B")
+        for label, (document, keys) in return_trial.logs().items():
+            seen = {c[4] for c in chats[:34] if c[0] == label}
+            more = [c for c in chats[34:] if c[0] == label]
+            for i, c in enumerate(more, 9):
+                self.assertEqual(c[1:4], (i, "ticket", False))
+                self.assertNotIn(c[4], seen)
+                self.assertIn(c[5], document)
+                self.assertEqual(c[5], keys[return_trial.EXTRA[i - 9]])
+                seen.add(c[4])
+
+    def test_switch_audit_checks_both_openings(self):
+        folder = profile_builder.HERE / "data"
+        source = folder / "prior90/growing"
+        regular = folder / "return90/returning"
+        left = list(growing_stats.commands(source))
+        right = list(growing_stats.commands(regular))
+        pairs = list(growing_stats.returning_pairs(source, left, regular, right))
+        self.assertEqual(len(pairs), len(left))
+        self.assertTrue(all(p["same_token_ids"] for p in pairs[:2]))
+        # The first two requests appear only as previous inputs in the receipts.
+        with tempfile.TemporaryDirectory() as temp:
+            altered = Path(temp) / "returning"
+            altered.mkdir()
+            receipts = (regular / "tokens.jsonl").read_text().splitlines()
+            for prior in (1, 2):
+                changed = list(map(json.loads, receipts))
+                row = next(r for r in changed if r["previous"] == prior)
+                row["left_digest"] = "0" * 64
+                (altered / "tokens.jsonl").write_text(
+                    "\n".join(map(json.dumps, changed)) + "\n"
+                )
+                with self.assertRaises(ValueError):
+                    list(growing_stats.returning_pairs(source, left, altered, right))
+
+    def test_baseline_replay_and_measured_clock(self):
+        folder = profile_builder.HERE / "data"
+        base = list(growing_stats.commands(folder / "room90/growing"))
+        for name in ("fixedbase", "fixedfile", "fixedturn"):
+            measured = list(growing_stats.commands(folder / name / "growing"))
+            summary = list(growing_stats.fixed_summary(base, measured))
+            self.assertEqual(summary[-1]["correct"], 18)
+            for row in summary:
+                self.assertAlmostEqual(
+                    row["first_s"] + row["after_first_s"], row["client_s"]
+                )
+            if name == "fixedbase":
+                self.assertEqual(summary[-1]["matched"], 34)
+                self.assertTrue(
+                    all(
+                        a["reused"] == b["reused"]
+                        for a, b in zip(base, measured, strict=True)
+                    )
+                )
+
+    def test_marker_at_the_last_switch(self):
+        folder = profile_builder.HERE / "data/turn90/growing"
+        rows = list(growing_stats.commands(folder))
+        tokens = list(growing_stats.token_boundaries(folder, rows))
+        self.assertEqual([t["turn"] for t in tokens if t["beyond_match"]], [33])
+        miss = tokens[-2]
+        self.assertEqual(
+            (miss["previous"], miss["common"], miss["found"], miss["last_safe"]),
+            (28, 69950, 69952, 69888),
+        )
+        rows[-2]["reused"] = 69952
+        with self.assertRaises(ValueError):
+            list(growing_stats.token_boundaries(folder, rows))
+
+    def test_fixed_chat_commits_reference_after_stream(self):
+        import shutil
+
+        here = profile_builder.HERE
+        source = here / "data/room90/growing/commands.jsonl"
+        data = [json.loads(row) for row in source.read_text().splitlines()]
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "probe").mkdir()
+            (root / "room90/growing").mkdir(parents=True)
+            shutil.copy(here / "replay_chats.py", root / "probe")
+            shutil.copy(source, root / "room90/growing")
+            shutil.copy(here.parent / "context/dialog.py", root)
+            shutil.copy(here / "reload_file.py", root)
+            (root / "ask9.py").write_text(
+                """import json, sys
+from pathlib import Path
+from reload_file import FileSession
+assert sys.argv == ["ask9.py", "test", "--chat"]
+session = FileSession(Path("attachment.txt"), chat=True)
+for line in sys.stdin:
+    turns = session.messages(line.rstrip())
+    session.commit(turns, "newly streamed output")
+print(json.dumps(session.history))
+"""
+            )
+            for label, (text, _) in growing_trial.logs().items():
+                (root / "attachment.txt").write_text(text.removesuffix("\n\n"))
+                records = [r for r in data if r["size"] == label]
+                cmd = [
+                    sys.executable,
+                    "-SB",
+                    "probe/replay_chats.py",
+                    "--client",
+                    label,
+                    "test",
+                    "--chat",
+                ]
+                output = subprocess.check_output(
+                    cmd,
+                    cwd=root,
+                    input="\n".join(r["prompt"] for r in records),
+                    text=True,
+                )
+                turns = json.loads(output)
+                self.assertEqual(
+                    [r["content"] for r in turns[1::2]], [r["reply"] for r in records]
+                )
+                self.assertEqual(turns[0]["content"], text + records[0]["prompt"])
+                invalid = subprocess.run(
+                    cmd,
+                    cwd=root,
+                    input="different question",
+                    check=False,
+                    text=True,
+                    capture_output=True,
+                )
+                self.assertNotEqual(invalid.returncode, 0)
+                self.assertIn("question differs", invalid.stderr)
+
+    def test_replay_uses_only_actual_answers_for_scoring(self):
+        import shutil
+
+        folder = profile_builder.HERE / "data/room90/growing"
+        reference = list(growing_stats.commands(folder))
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            shutil.copytree(folder, root / "room90/growing")
+            trial = root / "fixedbase/growing"
+            shutil.copytree(folder, trial)
+            shutil.copy(folder.parent / "manifest.txt", trial.parent)
+            path = trial / "commands.jsonl"
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            rows = [json.loads(s) for s in path.read_text().splitlines()]
+            for row in rows:
+                row.update(actual_reply=row["reply"], source_sha256=digest)
+            rows[3]["actual_reply"] = "wrong ticket"
+
+            def reload():
+                path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+                return list(growing_stats.commands(trial))
+
+            live = reload()
+            totals = list(growing_stats.fixed_summary(reference, live))
+            self.assertEqual([x["turns"] for x in totals], [2, 32, 34])
+            self.assertEqual([x["correct"] for x in totals], [2, 15, 17])
+            self.assertEqual([x["matched"] for x in totals], [2, 31, 33])
+            self.assertEqual([x["reloads"] for x in totals], [0, 2, 2])
+            self.assertEqual(live[3]["reply"], "wrong ticket")
+            self.assertEqual(live[4]["history"], reference[4]["history"])
+            for key in ("source_sha256", "reply", "history", "input"):
+                original = rows[3][key]
+                rows[3][key] = "corrupted"
+                with self.assertRaises(ValueError):
+                    reload()
+                rows[3][key] = original
+
+    def test_two_growing_chats(self):
+        runs = list(growing_trial.plan())
+        self.assertEqual(len(runs), 34)
+        files = growing_trial.logs()
+        for name in ("A", "B"):
+            items = [r for r in runs if r[0] == name]
+            self.assertEqual([x[2] for x in items], ["open"] + ["write", "ticket"] * 8)
+            self.assertFalse(any(x[3] for x in items))
+            for _, _, _, _, _, want in items:
+                if want:
+                    self.assertIn(want, files[name][0])
+        self.assertNotEqual(files["A"][0], files["B"][0])
+
+
+class SuffixRows(unittest.TestCase):
+    def test_design(self):
+        sequence = list(rows_trial.plan())
+        self.assertEqual(len(sequence), 50)
+        self.assertEqual([r["serial"] for r in sequence], list(range(1, 51)))
+        self.assertEqual(len({r["salt"] for r in sequence}), 25)
+        for n in rows_trial.SIZES:
+            first = [
+                r["variant"]
+                for r in sequence
+                if r["size"] == n and r["kind"] == "open" and r["order"] == 0
+            ]
+            self.assertCountEqual(first, ["full", "tail"] * 2)
+        self.assertEqual(capture.plan("rows16"), ("rows",))
+        self.assertEqual(capture.arguments("rows", "rows16")[0].name, "rows_trial.py")
+
+    def test_outputs_are_sliced_only_for_the_selected_group(self):
+        class Tensor:
+            ndim = 2
+
+            def __init__(self, n):
+                self.shape = (n, 2560)
+                self.copied = []
+
+            def __getitem__(self, sel):
+                assert sel == slice(-16, None)
+                view = Tensor(16)
+                view.copied = self.copied
+                return view
+
+            def copy_(self, small):
+                self.copied.append(small.shape)
+
+            def new_zeros(self, shape):
+                return Tensor(shape[0])
+
+        calls = []
+
+        def projection(x):
+            calls.append(x.shape[0])
+            return x, None
+
+        def mlp(x):
+            calls.append(x.shape[0])
+            return x
+
+        output = last_rows.shorten(projection, "projection")
+        ff = last_rows.shorten(mlp, "mlp")
+        with (
+            patch.object(last_rows, "STATE", SimpleNamespace(pending=None)),
+            patch.object(sys, "stdout", io.StringIO()),
+        ):
+            for mode, expected in (("full", 4096), ("tail", 16)):
+                calls.clear()
+                last_rows.STATE.pending = (27, mode, 4096, "projection")
+                x = Tensor(4096)
+                y, bias = output(x)
+                self.assertIsNone(bias)
+                z = ff(y)
+                self.assertEqual(calls, [expected] * 2)
+                self.assertIsNone(last_rows.STATE.pending)
+                self.assertEqual(z.shape, x.shape)
+                if mode == "tail":
+                    self.assertEqual(z.copied, [(16, 2560)])
+                self.assertIs(ff(x), x)
+            last_rows.STATE.pending = (28, "tail", 4096, "projection")
+            with self.assertRaises(RuntimeError):
+                ff(Tensor(4096))
+            with self.assertRaises(RuntimeError):
+                output(Tensor(2048))
+
+    def test_receipts(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "rows.check"
+            a = "1 tail projection 576 0.0 0.0"
+            b = "1 tail mlp 576 0.0 0.0"
+            record = {
+                "serial": 1,
+                "case": "test",
+                "kind": "open",
+                "size": 576,
+                "input_tokens": 576,
+                "reused": 0,
+                "variant": "tail",
+                "correct": True,
+                "prefill_ms": 150,
+                "visible_ms": 160,
+                "hint_ms": 0.2,
+            }
+            for lines in (
+                (a,),
+                (b, a),
+                (a, b.replace("576", "512")),
+                (),
+                (a, b.replace("0.0", "nan")),
+            ):
+                p.write_text("\n".join(lines))
+                with self.assertRaises(ValueError):
+                    list(rows_stats.receipts(p, [record]))
+            p.write_text(f"{a}\n{b}")
+            self.assertEqual(
+                next(rows_stats.receipts(p, [record]))["used_rows_per_op"], 16
+            )
+
+
 class Thermals(unittest.TestCase):
     def test_host_waits(self):
         with tempfile.TemporaryDirectory() as d:
@@ -2442,6 +3558,13 @@ class Thermals(unittest.TestCase):
             self.assertEqual(gpu_stats.job_limits(path, start, end), [])
             path.write_text(header + good * 2)
             self.assertEqual(gpu_stats.job_limits(path, start, end), [10, 10])
+            annotated = header.rstrip() + ",duration_note\n"
+            instant = good.replace(end, start).rstrip() + ",under_one_second\n"
+            path.write_text(annotated + instant)
+            self.assertEqual(gpu_stats.job_limits(path, start, end), [0])
+            path.write_text(annotated + good.rstrip() + ",under_one_second\n")
+            with self.assertRaises(ValueError):
+                gpu_stats.job_limits(path, start, end)
             for row in [
                 good.replace("max,max", "max,60000"),
                 good.replace("60000", "0"),
@@ -2451,6 +3574,22 @@ class Thermals(unittest.TestCase):
                 path.write_text(header + row)
                 with self.assertRaises(ValueError):
                     gpu_stats.job_limits(path, start, end)
+
+    def test_count_runner_processes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            proc = Path(folder)
+            for key, label in (
+                ("18", b"Runner.Worker"),
+                ("19", b"Runner.Listener"),
+                ("20", b"Runner.Worker"),
+                ("200", b"Runner.Worker2"),
+                ("201", b"\xff"),
+                ("self", b"Runner.Worker"),
+            ):
+                (proc / key).mkdir()
+                (proc / key / "comm").write_bytes(label + b"\n")
+            (proc / "33").mkdir()  # Vanished between listing and lookup.
+            self.assertEqual(shared_run.worker_count(proc), 2)
 
     def test_shared_samples(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -2502,6 +3641,24 @@ class Thermals(unittest.TestCase):
         ):
             run(5, "case", 10, key=12)
         self.assertEqual(len(order), 2)
+
+    def test_energy_covers_entire_sessions(self):
+        rows = {(r["schedule"], r["profile"]): r for r in gpu_stats.session_power()}
+        for schedule, name, count in (
+            ("switch", "focus-mixed", 48),
+            ("switch", "pool88", 48),
+            ("switch", "laststep", 48),
+            ("rotated", "laststep", 16),
+            ("growing", "room90", 34),
+        ):
+            row = rows[schedule, name]
+            self.assertEqual(row["commands"], count)
+            self.assertLess(row["client_s"], row["elapsed_s"])
+            self.assertAlmostEqual(row["elapsed_s"], row["sampled_s"], delta=2)
+            self.assertAlmostEqual(row["board_kj"], 3.6 * row["board_wh"], delta=0.001)
+            self.assertAlmostEqual(
+                row["board_wh"], (row["left_wh"] + row["right_wh"]) / 2, delta=0.0002
+            )
 
     def test_board_interpolation(self):
         # First sec at 10 W, next two ramping to 30 W.
@@ -2771,9 +3928,41 @@ class Thermals(unittest.TestCase):
 
 
 class Headlines(unittest.TestCase):
+    def test_front_page(self):
+        root = Path(__file__).resolve().parent
+        page = (root.parent / "README.md").read_text()
+
+        def select(sheet, **where):
+            with (root / (sheet + ".csv")).open() as f:
+                return [
+                    x
+                    for x in csv.DictReader(f)
+                    if all(x[k] == v for k, v in where.items())
+                ]
+
+        def seconds(rows):
+            return [f"{float(row['client_s']):.2f}" for row in rows]
+
+        before, _, after = seconds(select("fixed_summary", section="returns"))
+        self.assertIn(f"**{before} to {after} seconds**", page)
+        before, after, _ = seconds(select("return_summary", sample="extra_switches"))
+        self.assertIn(f"**{after} seconds instead of {before}**", page)
+        pairs = select("return91_pairs")
+        self.assertEqual(len(pairs), 40)
+        self.assertTrue(
+            all(row["same_reply"] == row["same_token_ids"] == "1" for row in pairs)
+        )
+        self.assertIn(f"All {len(pairs)} replies matched", page)
+        (old,) = select("capacity", profile="return90")
+        (new,) = select("capacity", profile="return91")
+        change = int(new["peak_mib"]) - int(old["peak_mib"])
+        self.assertIn(f"rose by {change} MiB", page)
+        self.assertIn(f"{new['min_free_mib']} MiB", page)
+        self.assertIn("explorer/returns.svg", page)
+
     def test_file_clients(self):
         root = Path(__file__).resolve().parent
-        summary = (root.parent / "README.md").read_text()
+        summary = (root.parent / "RESULTS.md").read_text()
 
         def rows(sheet):
             with (root / f"{sheet}.csv").open() as f:
@@ -2820,7 +4009,7 @@ class Headlines(unittest.TestCase):
             results = {
                 (r["profile"], int(r["tokens"])): r for r in csv.DictReader(stream)
             }
-        summary = (root.parent / "README.md").read_text()
+        summary = (root.parent / "RESULTS.md").read_text()
         article = (root / "README.md").read_text()
 
         def number(row, key):
