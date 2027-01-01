@@ -1,8 +1,10 @@
 # Fast follow-ups on changing files
 
-[Project home](../README.md) · [Interactive experiments](explorer.html) · [Request log](requests.csv) · [Reproduction protocol](PROTOCOL.md)
+[Project home](../README.md) · [Interactive experiments](explorer.html) · [Variant guide](VARIANTS.md) · [Request log](requests.csv) · [Reproduction protocol](PROTOCOL.md)
 
-| Workload | Try it | Measurements | Paper |
+**Start with [Last Step](../README.md#on-the-gpu-host)** for chat, files and function edits. The table identifies the builds used for each measurement. See the [four serving findings](../FINDINGS.md) for tests you can carry over to another worker.
+
+| Workload | Measured build or tool | Measurements | Paper |
 |---|---|---|---|
 | Read and edit a file | [File client](CHAT.md) | [First reads and edits](#what-to-expect-in-the-file-client) | [06 · Changing files](../pdf/06-changing-files.pdf) |
 | Edit one function | [Source proposals](SOURCE-EDITS.md) | [Function completions](explorer.html#function-start) | [07 · Completions](../pdf/07-python-completions.pdf) |

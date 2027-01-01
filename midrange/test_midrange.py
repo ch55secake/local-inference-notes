@@ -3928,6 +3928,62 @@ class Thermals(unittest.TestCase):
 
 
 class Headlines(unittest.TestCase):
+    def test_five_headlines(self):
+        root = Path(__file__).resolve().parents[1]
+        top = (root / "README.md").read_text().split("\n## ", 1)[0]
+        data = [line for line in top.splitlines() if line.startswith("| [")]
+
+        def only(sheet, **filters):
+            with (root / sheet).open(newline="") as f:
+                (row,) = (
+                    r
+                    for r in csv.DictReader(f)
+                    if all(r[k] == str(v) for k, v in filters.items())
+                )
+            return row
+
+        chat = only("rtx3060/qwen35/stride/combined.csv", set="daily", arm=4)
+        edit = only("lookup/wide_aggregate.csv", setting="weighted@15")
+        writing = only("midrange/writing_rates.csv", profile="edge", input="all")
+        cold, reused = (
+            only("midrange/main.csv", profile=name, tokens=65536)
+            for name in ("reference", "edge")
+        )
+        preload = only("midrange/typing_pairs.csv", size=65536, delay=38, turn="first")
+        expected = [
+            f"{float(chat['tps']):.0f} tok/s",
+            f"{float(edit['tps']):.0f} tok/s",
+            f"{float(writing['tps']):.0f} tok/s",
+            f"{float(cold['edit_ms']) / 1000:.2f} s → {float(reused['edit_ms']) / 1000:.2f} s",
+            f"{float(preload['plain_text_ms']) / 1000:.2f} s → {preload['preload_text_ms']} ms",
+        ]
+        self.assertEqual([line.split("|")[2].strip(" *") for line in data], expected)
+        self.assertIn("in-process", data[1])
+        self.assertIn("after first text", data[2])
+        self.assertIn(f"{preload['delay']} s", data[4])
+
+    def test_paper_index(self):
+        root = Path(__file__).resolve().parents[1]
+        table = (
+            (root / "README.md").read_text().split("\n## Papers\n")[1].split("\n## ")[0]
+        )
+        rows = [line for line in table.splitlines() if line.startswith("| ")][1:]
+        titles = [
+            line[4:].split(" · ", 1)
+            for line in (root / "paper/README.md").read_text().splitlines()
+            if line.startswith("### ")
+        ]
+        self.assertEqual(len(rows), 9)
+        for row, (number, title), pdf in zip(
+            rows, titles, sorted((root / "pdf").glob("*.pdf")), strict=True
+        ):
+            label, link, finding, pages = [s.strip() for s in row.split("|")[1:-1]]
+            self.assertEqual(label, number)
+            self.assertTrue(pdf.name.startswith(number + "-"))
+            self.assertEqual(link, f"[{title}](pdf/{pdf.name})")
+            self.assertTrue(finding.endswith("."))
+            self.assertGreater(int(pages), 0)
+
     def test_front_page(self):
         root = Path(__file__).resolve().parent
         page = (root.parent / "README.md").read_text()

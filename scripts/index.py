@@ -22,6 +22,7 @@ GUIDES = {
     "turn91": "TURN91",
     "return91": "RETURN91",
     "projects": "PROJECTS",
+    "projects-during": "PROJECTS",
     "copy-repro": "PAGE_COPY",
 }
 
@@ -32,6 +33,18 @@ def checkout():
         "window.html", "context/explorer.html"
     )
     page = re.sub(r'href="(\d\d-[a-z-]+\.pdf)"', r'href="pdf/\1"', page)
+    # Link the main calls to action to the export commands in a checkout.
+    page = page.replace(
+        'href="laststep.zip">Download Last Step',
+        'href="README.md#on-the-gpu-host">Set up Last Step',
+    ).replace(
+        'href="focus8.zip">Optional Focus8',
+        'href="midrange/VARIANTS.md#choose-a-client">Optional Focus8',
+    )
+    for name in ("long", "extended"):
+        page = page.replace(
+            f'href="{name}.zip"', 'href="context/README.md#installation-and-limits"'
+        )
     for name, guide in GUIDES.items():
         page = page.replace(f'href="{name}.zip"', f'href="midrange/{guide}.md"')
     for old, new in (
@@ -39,20 +52,19 @@ def checkout():
         ('href="ORDER.md"', 'href="midrange/ORDER.md"'),
         (
             'href="README.txt">All tools and checksums',
-            'href="RESULTS.md#on-the-gpu-host">All clients',
+            'href="midrange/VARIANTS.md">Reproduction commands',
         ),
         ('href="ask_history.py" download', 'href="midrange/HISTORY.md"'),
         (
             'href="local-inference-notes.zip">Source ZIP',
             'href="explorer.html">All traces',
         ),
-        ("Download Focus", "Set up Focus"),
-        ("Get the client for growing chats", "Set up growing chats"),
-        ("Get the 88% client", "Set up the 88% client"),
-        ("Get the 90% client", "Set up the 90% client"),
         (
             "Extract into a fresh directory",
-            "Use the guides below to export a client and extract it into a fresh directory",
+            (
+                "Export laststep.zip with <code>python3 -SB scripts/export_long.py ../laststep.zip</code> "
+                "from the checkout and extract into a fresh directory"
+            ),
         ),
     ):
         page = page.replace(old, new)

@@ -17,7 +17,7 @@ from zipfile import ZipFile
 from export_kit import overview
 
 ROOT = Path(__file__).resolve().parents[1]
-SKIP = {".git", ".venv", "__pycache__", ".ruff_cache", ".pytest_cache"}
+SKIP = {".git", ".idea", ".venv", "__pycache__", ".ruff_cache", ".pytest_cache"}
 BLOCKED = {
     ".local",
     ".safetensors",
@@ -476,9 +476,11 @@ def build_checks(tmp):
     run("context/view.py", "--out", context / "explorer.html")
     same(context / "explorer.html", ROOT / "context/explorer.html")
     first, second = context / "long.zip", context / "rebuild.zip"
-    print(run("scripts/export_long.py", first).strip(), flush=True)
-    run("scripts/export_long.py", second)
+    print(run("scripts/export_long.py", first, "--long").strip(), flush=True)
+    run("scripts/export_long.py", second, "--long")
     same(first, second)
+    with ZipFile(first) as z:
+        assert "long/serve.sh" in z.namelist()
     big = context / "extended.zip"
     print(run("scripts/export_long.py", big, "--extended").strip(), flush=True)
     with ZipFile(big) as z:
@@ -798,6 +800,23 @@ def build_checks(tmp):
                         b"RAKE_GPU_FRACTION=0.88", b"RAKE_GPU_FRACTION=0.90"
                     )
                 assert expected == b.read(prefix + short)
+    # The public default must reproduce the tested worker, including the
+    # priority change in the final prefill chunk verified above.
+    default = focus / "default.zip"
+    run("scripts/export_long.py", default)
+    same(default, focus / "laststep.zip")
+    help_text = run("scripts/export_long.py", "--help")
+    assert "--focus8" in help_text and "laststep" in help_text
+    assert "--focus-fast" not in help_text and "VARIANTS.md" in help_text
+    with ZipFile(default) as z:
+        client = z.read("laststep/ask9.py")
+        for option in (b"--preload", b"--keep-file", b"--source-drafts"):
+            assert option in client
+        backend = "laststep/swift/rake_swift/"
+        mixed = z.read(backend + "mixed.py")
+        assert b"flash_attn_varlen_func" in mixed and b"TritonAttentionImpl" in mixed
+        assert backend + "page_copy.py" in z.namelist()
+        assert b"RAKE_GPU_FRACTION=0.88" in z.read("laststep/swift/launch.sh")
     run("scripts/index.py", "--out", tmp / "index.html")
     same(tmp / "index.html", ROOT / "index.html")
     # Check every measured runtime byte, including the new prefill module.
@@ -837,6 +856,7 @@ def build_checks(tmp):
                     expected = expected.replace(b"focus-fast", chat.encode())
                 assert data == expected, filename
     installed_receipts()
+    print(run("scripts/check_findings.py"), end="", flush=True)
     guide = overview(ROOT, "1234567890abcdef")
     assert "1234567890</span>" in guide and "{{" not in guide
     payload = json.loads(guide.split("const measures=", 1)[1].splitlines()[0])

@@ -4,7 +4,7 @@
 
 The earlier chat service had room for 4,096 tokens. The recommended service holds **131,072 tokens** on the same 12 GiB GPU and keeps the attention cache in BF16. A separate experimental service holds **262,144 tokens** using an 8-bit cache. Input, chat template, history and output share that limit.
 
-For an ordinary session use `~/qwen35/long`. A warm server answered 30 short prompts at **205.8 tokens/s** overall. The original 4K service averaged 203.6. The longer service generated more text and took 40.48 seconds in total, compared with 38.84 seconds before. There is little reason to switch for short-message speed alone.
+To reproduce this paper use `~/qwen35/long`. For everyday use, see the [current default](../README.md#on-the-gpu-host). A warm server answered 30 short prompts at **205.8 tokens/s** overall. The original 4K service averaged 203.6. The longer service generated more text and took 40.48 seconds in total, compared with 38.84 seconds before. There is little reason to switch for short-message speed alone.
 
 ## What a long input costs
 
@@ -75,7 +75,7 @@ The optional service uses [a temporary BF16 workspace](unpack.py) for one attent
 Use [the two-terminal guide](CHAT.md) for a prepared Linux host. The older `stride` installation is independent. The [checkpoint manifest](../rtx3060/qwen35/warm/models.json) and [dependency instructions](../rtx3060/qwen35/warm/REPLAY.md) describe the parent installation. Both launchers need one free GPU, a direct systemd user session, and vLLM 0.36.0. The plugins depend on private interfaces. Run only one service at a time.
 
 ```sh
-python3 -SB scripts/export_long.py /tmp/long.zip
+python3 -SB scripts/export_long.py /tmp/long.zip --long
 python3 -SB scripts/export_long.py /tmp/extended.zip --extended
 ```
 

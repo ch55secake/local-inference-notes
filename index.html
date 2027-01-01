@@ -88,7 +88,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#eef0ea;border-left:3
 #later-turns .controls{justify-content:space-between}
 @media(max-width:570px){#later-turns th,#later-turns td{padding:7px 4px}#later-turns table{font-size:14px}}
 #alignments{margin:20px 0 15px;border-top:1px solid var(--rule);padding-top:18px}
-#alignments summary{font-weight:600;cursor:pointer;color:var(--green)}
+#tools summary,#alignments summary{font-weight:600;cursor:pointer;color:var(--green)}
 #alignment-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin:16px 0 10px}
 #alignment-grid button{min-width:0;padding:10px 3px;font-variant-numeric:tabular-nums}
 #alignment-grid button[aria-pressed=true]{color:white;background:var(--green);border-color:var(--green)}
@@ -122,7 +122,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#eef0ea;border-left:3
 </head>
 <body>
 <main>
-<header><strong>Local Inference Notes</strong><nav><a href="#switching">Two files</a><a href="#growing">Long chats</a><a href="#ordering">File order</a><a href="#cli">Edit speed</a><a href="midrange/explorer.html">File experiments</a><a href="#tools">Clients</a><a href="#papers">Papers</a><a href="explorer.html">All traces</a></nav></header>
+<header><strong>Local Inference Notes</strong><nav><a href="#switching">Two files</a><a href="#growing">Long chats</a><a href="#ordering">File order</a><a href="#cli">Edit speed</a><a href="midrange/explorer.html">File experiments</a><a href="#tools">Setup</a><a href="#papers">Papers</a><a href="explorer.html">All traces</a></nav></header>
 <div class="intro">
 <div class="tag">RTX 3060 · 12 GiB &nbsp; / &nbsp; <span style="white-space:nowrap">Qwen3.5-4B AWQ · vLLM</span></div>
 <h1>How long until the first word?</h1>
@@ -151,7 +151,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#eef0ea;border-left:3
 <p class="sub">Bars show time to first visible text on a running model, scaled to the first read. Each step ran once per size and client. All 30 ticket answers matched. The green strip shows the share of input tokens reused.</p>
 <div class="row"><a href="midrange/explorer.html#terminal">Inspect the terminal runs →</a><a href="midrange/explorer.html#precision">Compare writing speed →</a><a href="context/explorer.html">Explore longer inputs →</a></div>
 <section id="typing">
-<div class="subhead"><h2>Can the file load while you type?</h2><a href="midrange/PRELOAD.md">Set up Focus Ready →</a></div>
+<div class="subhead"><h2>Can the file load while you type?</h2><a href="#tools">Try preload in the default client →</a></div>
 <p>Pick a file and a typing delay. Both chats begin with an empty cache for this file. With <code>--preload</code>, the client can start reading before the first question arrives.</p>
 <div class="controls">
 <label for="typing-size">File size<select id="typing-size"><option value="32768">32K</option><option value="49152">49K</option><option value="65536" selected>65K</option></select></label>
@@ -180,7 +180,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#eef0ea;border-left:3
 <div id="pool-answer"></div>
 </div>
 <p class="sub">Totals include all 16 commands, including both first reads. The server was ready. Time between commands for checks and cooling is excluded. Peak memory covers the measured workload. The panel shows one run per setting. Restoring 88% on a new server reproduced the three reloads on the original 65K pair.</p>
-<div class="downloads"><a href="midrange/LASTSTEP.md">Set up the 88% client with final refresh →</a> <a href="midrange/POOL90.md">Set up the 90% client →</a></div>
+<div class="downloads"><a href="#tools">Try the default client with final refresh →</a></div>
 </section>
 <section id="growing" hidden>
 <div class="subhead"><h2>What happens as two chats grow?</h2><span class="tag">Two 65K logs · 34 turns</span></div>
@@ -225,7 +225,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#eef0ea;border-left:3
 <table aria-label="Six follow-up questions on conversations above 70K tokens" aria-live="polite" id="later-grid"></table>
 <p class="sub" id="later-note"></p>
 </div>
-<div class="downloads"><a href="midrange/RETURN91.md">Set up growing chats →</a><a href="midrange/TURN91.md">Extra checkpoint experiment →</a><a href="midrange/PRIOR90.md">Earlier 90% client →</a><a href="pdf/09-chat-checkpoints.pdf">Read Note 9 →</a></div>
+<div class="downloads"><a href="#tools">Find the experimental builds →</a><a href="pdf/09-chat-checkpoints.pdf">Read Note 9 →</a></div>
 </section>
 <section id="ordering" hidden>
 <div class="subhead"><h2>Where does the edit land?</h2><a href="midrange/pack_context.py" download>Get the file tool →</a></div>
@@ -258,7 +258,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#eef0ea;border-left:3
 <p class="sub">All versions keep the complete project. We checked the names with Python’s parser. First text is measured in the client. Command time adds launching Python, reading the attachment and finishing the reply. Preparing questions and excerpts is separate.</p>
 </section>
 <section id="cli">
-<div class="subhead"><h2>How fast can it edit a function?</h2><a href="midrange/FAST.md">Set up Focus Fast →</a></div>
+<div class="subhead"><h2>How fast can it edit a function?</h2><a href="#tools">Try source drafts in the default client →</a></div>
 <p>Start a new terminal command for each edit. Qwen can predict the next passage or copy one from the input for verification. Compare both methods on twelve functions at each file size.</p>
 <div class="controls">
 <label for="cli-band">File size<select id="cli-band"><option value="32768">32K</option><option value="49152">49K</option><option value="65536">65K</option><option value="all" selected>All sizes</option></select></label>
@@ -291,7 +291,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#eef0ea;border-left:3
 <article><div class="tag">04 / Two terminals at 65K each</div><span class="pct" id="bothLarge-gain"></span><h3>Ten reloads avoided</h3>
 <div id="bothLarge-table"></div><p class="sub" id="bothLarge-note"></p>
 <p>Two runs with different logs and the settings in opposite order. All 36 ticket answers were correct. Ten of 32 writing replies changed. Including the four initial reads, client time fell from 662 to 338 seconds.</p>
-<a href="midrange/TWO-CHATS.md">Set up Focus Pair →</a></article>
+<a href="#tools">Try two files in the default client →</a></article>
 <article><div class="tag">05 / Two copies at 49K</div><span class="pct" id="file49-gain"></span><h3>Seven reloads avoided</h3>
 <div id="file49-table"></div><p class="sub" id="file49-note"></p>
 <p>Both chats used separate copies of the same log. Six of the seven reloads happened while all earlier attention pages were still present. Just three of sixteen writing replies matched.</p>
@@ -314,7 +314,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#eef0ea;border-left:3
 <article><div class="tag">Thirteen proposals with file priority</div>
 <span class="pct" id="draft-delta"></span><h3>Compared with neural drafting</h3>
 <p id="draft-compare"></p><p class="sub" id="draft-exact"></p>
-<a href="midrange/FAST.md">Set up Focus Fast →</a></article>
+<a href="#tools">Try source drafts in the default client →</a></article>
 </div>
 <p class="sub">Times include any reloads after opening the files. The first reads, cooling pauses and server startup are excluded. Each size repeats the same 24 functions. The initial seven-token and thirteen-token settings used different workers.</p>
 </section>
@@ -331,12 +331,29 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#eef0ea;border-left:3
 <p class="sub">The sample repeats 24 functions at three sizes. <a href="midrange/explorer.html#one-token">Inspect the next token</a> to see why a parenthesis can matter.</p>
 <a href="midrange/explorer.html#function-start">Read the code differences →</a></article>
 </div></section>
-<section id="tools"><h2>Try the file client</h2>
-<p>Use a prepared Linux host with the matching checkpoint and vLLM environment. Use the guides below to export a client and extract it into a fresh directory under <code>~/qwen35</code>. Keep the server terminal open and run the exercise in another shell.</p>
+<section id="tools"><h2>Start with Last Step</h2>
+<p>One BF16 client handles chat, two active files, preloading while you type and edits with source drafts. It refreshes file priority through the last prefill chunk. Use a prepared Linux host with Qwen3.5-4B AWQ and vLLM 0.36.0.</p>
+<div class="downloads"><a href="README.md#on-the-gpu-host">Set up Last Step · default BF16</a><a href="midrange/VARIANTS.md#choose-a-client">Optional Focus8 · INT8 cache</a></div>
+<p>Export laststep.zip with <code>python3 -SB scripts/export_long.py ../laststep.zip</code> from the checkout and extract into a fresh directory under <code>~/qwen35</code>. Run one server at a time and keep its terminal open.</p>
+<pre id="start-default"># Server
+cd ~/qwen35/laststep
+sha256sum --quiet -c SHA256SUMS
+python3 -SB temperatures.py --serve demo
+
+# Second terminal
+cd ~/qwen35/laststep
+python3 -SB status9.py demo --wait --memory
+python3 -SB ask9.py demo --chat --gaps</pre>
+<p>For a file, add <code>--context FILE --keep-file --preload</code> to the chat command. For a sample edit run <code>python3 -SB try_edit.py demo --size 65536 --drafts 13</code>. Stop the server with <code>bash stop.sh demo</code>.</p>
+<p class="sub">Focus8 trades precision for cache space and can change replies. Use <code>~/qwen35/focus8</code> in both terminals and <code>--chat --context FILE</code> for files. The extra file priority, preload and source drafting options belong to the default build.</p>
+<details id="variants"><summary>Reproduce the original measurements and compare earlier clients</summary>
+<p>The opening chart compares the earlier Focus and Focus8 workers. The commands below follow the size and precision selected in that chart.</p>
 <pre id="try"></pre>
-<p>To try the chat experiment, put <a href="midrange/HISTORY.md">ask_history.py</a> beside <code>focus/ask9.py</code> and use <code>--chat --retain-header</code>. It keeps Qwen’s fixed empty assistant header and can change later answers. <a href="midrange/explorer.html#dialogue">See the three-turn conversations</a>.</p>
-<div class="downloads"><a href="midrange/LASTSTEP.md">88% with final refresh</a><a href="midrange/RETURN91.md">91% for long chats</a><a href="midrange/TURN91.md">91% with extra checkpoints</a><a href="midrange/PRIOR90.md">90% for comparison</a><a href="midrange/POOL90.md">90% cache setting</a><a href="midrange/PRELOAD.md">Focus with preload</a><a href="midrange/CHAT.md">Focus</a><a href="midrange/CHAT.md">Focus8</a><a href="midrange/FAST.md">Focus Fast</a><a href="midrange/SOURCE-EDITS.md">Focus Edit</a><a href="midrange/START-NAME.md">Focus Name</a><a href="midrange/TWO-CHATS.md">Focus Pair</a><a href="midrange/PROJECTS.md">Projects</a><a href="midrange/PAGE_COPY.md">Page copy test</a><a href="RESULTS.md#on-the-gpu-host">All clients</a></div>
-<p class="sub">These packages contain no model weights. The runs used a single stream and normal block verification with Sprint’s approximate output scoring. Review any code before you run it.</p></section>
+<div class="downloads"><a href="midrange/CHAT.md">Focus</a><a href="midrange/CHAT.md">Focus8</a><a href="midrange/SOURCE-EDITS.md">Source drafts</a><a href="midrange/START-NAME.md">Function names</a><a href="midrange/TWO-CHATS.md">Two files</a><a href="midrange/FAST.md">Wider proposals</a><a href="midrange/PRELOAD.md">Preload</a><a href="midrange/POOL90.md">90% pool</a><a href="midrange/PRIOR90.md">Marker alignment</a><a href="midrange/RETURN91.md">Two growing chats</a><a href="midrange/TURN91.md">Extra checkpoints</a><a href="midrange/PROJECTS.md">Three files</a><a href="midrange/PROJECTS.md">During prefill</a><a href="context/README.md#installation-and-limits">Original long context</a><a href="context/README.md#installation-and-limits">Extended context</a></div>
+<p>For the chat template experiment, put <a href="midrange/HISTORY.md">ask_history.py</a> beside <code>focus/ask9.py</code> and use <code>--chat --retain-header</code>. It keeps Qwen’s empty assistant header and can change later answers. <a href="midrange/explorer.html#dialogue">See the three-turn conversations</a>.</p>
+<div class="downloads"><a href="midrange/PAGE_COPY.md">Page copy test</a><a href="midrange/VARIANTS.md">Reproduction commands</a></div>
+</details>
+<p class="sub">The packages contain no model weights. The runs used a single stream and normal block verification with Sprint’s approximate output scoring. Review generated code before running it.</p></section>
 <section id="papers"><h2>Papers and evidence</h2>
 <ol>
 <li><a href="pdf/01-prompt-vocabulary.pdf"><span class="num">01</span>When the draft vocabulary misses a token</a></li>
@@ -753,7 +770,7 @@ function show(){
  b.querySelector('b').textContent=ms(t)
  b.querySelector('i').style.width=100*t/rows[0][1]+'%'
  }
- $('try').textContent='# Server\ncd ~/qwen35/'+view.mode+'\npython3 -SB temperatures.py --serve demo\n\n# Second terminal\ncd ~/qwen35/'+view.mode+'\npython3 -SB try_file.py demo --size '+view.size
+ $('try').textContent='# Server\ncd ~/qwen35/'+view.mode+'\npython3 -SB temperatures.py --serve demo\n\n# Second terminal\ncd ~/qwen35/'+view.mode+'\npython3 -SB status9.py demo --wait --memory\npython3 -SB try_file.py demo --size '+view.size
  compare('edit',['Neural drafts','Source with fallback'])
  compare('project',['File ends only','Earlier checkpoints'])
  const full=view.full==='1'

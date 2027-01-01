@@ -1,4 +1,4 @@
-"""Export a deterministic, weight-free client to install beside qwen35/stride."""
+"""Export the BF16 file and chat client (laststep) for a prepared qwen35 installation."""
 
 import argparse
 import hashlib
@@ -12,99 +12,49 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "context"))
 import build
 
+DEFAULT = "laststep"
+# Keep the original profile names available for paper replays. Only the INT8
+# alternative needs to appear alongside the default in the quick start.
+REPLAY = (
+    "long",
+    "extended",
+    "focus",
+    "projects",
+    "projects-during",
+    "focus-edit",
+    "focus-name",
+    "focus-pair",
+    "focus-fast",
+    "focus-ready",
+    "pool90",
+    DEFAULT,
+    "prior90",
+    "return91",
+    "turn91",
+)
 
-def export(
-    destination,
-    extended=False,
-    *,
-    focus=False,
-    focus8=False,
-    projects=False,
-    projects_during=False,
-    focus_edit=False,
-    focus_name=False,
-    focus_pair=False,
-    focus_fast=False,
-    focus_ready=False,
-    pool90=False,
-    laststep=False,
-    prior90=False,
-    return91=False,
-    turn91=False,
-):
+
+def export(destination, extended=False, **flags):
+    """Accept the original boolean keyword arguments as well as explicit long=True."""
+    flags["extended"] = extended
+    profiles = {name.replace("-", "_"): name for name in (*REPLAY, "focus8")}
+    unknown = flags.keys() - profiles.keys()
+    if unknown:
+        raise TypeError(f"Unknown client option: {sorted(unknown)}")
+    selected = [profiles[key] for key, enabled in flags.items() if enabled]
+    if len(selected) > 1:
+        raise ValueError("Choose one service")
+    base = selected[0] if selected else DEFAULT
     if destination.is_symlink() or destination.exists():
         raise FileExistsError("Choose a new destination")
     with tempfile.TemporaryDirectory() as tmp:
-        if (
-            sum(
-                (
-                    extended,
-                    focus,
-                    focus8,
-                    projects,
-                    projects_during,
-                    focus_edit,
-                    focus_name,
-                    focus_pair,
-                    focus_fast,
-                    focus_ready,
-                    pool90,
-                    laststep,
-                    prior90,
-                    return91,
-                    turn91,
-                )
-            )
-            > 1
-        ):
-            raise ValueError("Choose one service")
-        base = "extended" if extended else "long"
-        if return91:
-            base = "return91"
-        elif turn91:
-            base = "turn91"
-        elif prior90:
-            base = "prior90"
-        elif laststep:
-            base = "laststep"
-        elif pool90:
-            base = "pool90"
-        elif focus_ready:
-            base = "focus-ready"
-        elif focus_fast:
-            base = "focus-fast"
-        elif focus_pair:
-            base = "focus-pair"
-        elif focus_name:
-            base = "focus-name"
-        elif focus_edit:
-            base = "focus-edit"
-        elif projects or projects_during:
-            base = "projects-during" if projects_during else "projects"
-        elif focus or focus8:
-            base = "focus8" if focus8 else "focus"
         src = Path(tmp) / base
-        if (
-            focus
-            or focus8
-            or projects
-            or projects_during
-            or focus_edit
-            or focus_name
-            or focus_pair
-            or focus_fast
-            or focus_ready
-            or pool90
-            or laststep
-            or prior90
-            or return91
-            or turn91
-        ):
+        if base not in {"long", "extended"}:
             sys.path.insert(0, str(ROOT / "midrange"))
             import profile_builder
 
             profile_builder.assemble(src, **profile_builder.PROFILES[base])
-            if pool90 or laststep or prior90 or return91 or turn91:
+            if base in {"pool90", "laststep", "prior90", "return91", "turn91"}:
                 # Preserve measured runtime files. Only the documentation and
                 # its manifest entries change when shipping the client.
                 proof = (
@@ -164,100 +114,20 @@ def export(
 
 if __name__ == "__main__":
     os.umask(0o077)
-    p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("destination", type=Path)
-    group = p.add_mutually_exclusive_group()
-    group.add_argument(
-        "--focus",
-        action="store_true",
-        help="Build the 32K to 65K chat and file client.",
+    p = argparse.ArgumentParser(
+        description=__doc__,
+        allow_abbrev=False,
+        epilog="For historical builds, including the original --long service, see midrange/VARIANTS.md.",
     )
+    p.add_argument(
+        "destination", type=Path, help="New ZIP path, for example ../laststep.zip"
+    )
+    group = p.add_mutually_exclusive_group()
     group.add_argument(
         "--focus8",
         action="store_true",
-        help="Build the file client with the optional INT8 cache.",
+        help="Use the optional INT8 attention cache for file questions.",
     )
-    group.add_argument(
-        "--extended",
-        action="store_true",
-        help="Build the optional 262,144-token INT8 service.",
-    )
-    group.add_argument(
-        "--projects",
-        action="store_true",
-        help="Build the four-draft BF16 worker for switching between changed files.",
-    )
-    group.add_argument(
-        "--projects-during",
-        action="store_true",
-        help="Build the experimental Projects client with checkpoints during prefill.",
-    )
-    group.add_argument(
-        "--focus-edit",
-        action="store_true",
-        help="Build the optional BF16 client for verified drafts from the input.",
-    )
-    group.add_argument(
-        "--focus-name",
-        action="store_true",
-        help="Build the BF16 client with optional function-name continuations.",
-    )
-    group.add_argument(
-        "--focus-pair",
-        action="store_true",
-        help="Build the BF16 client for two alternating files.",
-    )
-    group.add_argument(
-        "--focus-fast",
-        action="store_true",
-        help="Build the BF16 file client with seven and thirteen verified source proposals.",
-    )
-    group.add_argument(
-        "--focus-ready",
-        action="store_true",
-        help="Add optional file preload while typing to the Focus Fast client.",
-    )
-    group.add_argument(
-        "--pool90",
-        action="store_true",
-        help="Package the combined BF16 client with vLLM's GPU memory fraction set to 0.90.",
-    )
-    group.add_argument(
-        "--laststep",
-        action="store_true",
-        help="Refresh both active files through the last prefill chunk with the 0.88 cache setting.",
-    )
-    group.add_argument(
-        "--prior90",
-        action="store_true",
-        help="Use a recent checkpoint before the chat marker with the 0.90 cache setting.",
-    )
-    group.add_argument(
-        "--return91",
-        action="store_true",
-        help="Package the two-head BF16 chat client with a 0.91 cache setting.",
-    )
-    group.add_argument(
-        "--turn91",
-        action="store_true",
-        help="Also request early checkpoints at the Qwen chat boundary.",
-    )
-    args = p.parse_args()
-    export(
-        args.destination,
-        args.extended,
-        focus=args.focus,
-        focus8=args.focus8,
-        projects=args.projects,
-        projects_during=args.projects_during,
-        focus_edit=args.focus_edit,
-        focus_name=args.focus_name,
-        focus_pair=args.focus_pair,
-        focus_fast=args.focus_fast,
-        focus_ready=args.focus_ready,
-        pool90=args.pool90,
-        laststep=args.laststep,
-        prior90=args.prior90,
-        return91=args.return91,
-        turn91=args.turn91,
-    )
+    for profile in REPLAY:
+        group.add_argument("--" + profile, action="store_true", help=argparse.SUPPRESS)
+    export(**vars(p.parse_args()))

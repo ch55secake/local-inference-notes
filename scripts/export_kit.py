@@ -18,7 +18,15 @@ PREFIX = "local-inference-notes"
 GUIDE = """Local Inference Notes
 {revision}
 
-Open index.html to choose a client and explore all nine papers offline.
+Open index.html to explore the results and nine papers offline.
+
+Start with laststep.zip for chat, files and edits on a prepared Linux GPU
+host. Extract it under ~/qwen35 and read laststep/README.md. Use focus8.zip
+only to try an INT8 attention cache on file questions. It has a different
+feature set and can change the answers. You need one server at a time.
+For a fresh installation see README.md in {prefix}.zip.
+
+Offline experiments
 Open focus.html to compare retrieval and edits at 32K, 49K and 65K.
 See index.html#typing for time to first text and index.html#switching
 for two files. For Note 8, inspect edits at index.html#ordering and
@@ -29,7 +37,7 @@ the wait for first text with the time remaining after text appeared.
 The 16 new returns below that chart use deliberately chosen lengths.
 Open index.html#later-turns to see six additional switches on the original
 conversations. Toggle between first text and reused tokens. For the measured
-91% setting, start with the README inside return91.zip. The separate
+91% experiment, see the README inside return91.zip. The separate
 turn91.zip client also asks for extra checkpoints.
 For an optional chat experiment, see focus.html#chat. Put ask_history.py
 in the extracted focus/ directory and pass --chat --retain-header. This
@@ -47,7 +55,11 @@ and Bash. A Git installation also enables historical source checks.
 copy-repro.zip isolates the vLLM page copy without a model. Run it on a
 CUDA host with vLLM 0.36.0 and an idle GPU.
 
-The other small ZIP files are optional tools for the prepared Linux GPU host.
+Reproducing the papers
+
+The remaining clients reproduce specific tests. The full list of commands
+and the exporter's previous default are in midrange/VARIANTS.md inside
+{prefix}.zip. The optional tools assume a prepared Linux GPU host.
 Read their README files. Extract into a new directory, never on top of a
 running installation. No model, engine, virtual environment or endpoint
 is included. Local replay on the laptop requires none of those.
@@ -55,17 +67,14 @@ is included. Local replay on the laptop requires none of those.
 qwen35.zip             Scripts for the measured HTTP service and chat client
 focus.zip              Tuned for 32K to 65K documents and file updates
 ask_history.py         Optional chat client to place beside Focus's ask9.py
-focus8.zip             Optional INT8 cache for switching between large files
 focus-pair.zip         Optional BF16 worker for two alternating file chats
 focus-edit.zip         Optional prompt lookup with a neural fallback for edits
 focus-name.zip         Optional function-name continuations for the edit client
 focus-fast.zip         Two active file paths and a choice of 7 or 13 source proposals
 focus-ready.zip        Adds optional --preload for reading a file while you type
-laststep.zip           Refresh both file prefixes through the last prefill step
-                       Use ~/qwen35/laststep for the 88% memory setting
 prior90.zip            Two long chats with priority before the Qwen marker
                        Use ~/qwen35/prior90 for the 90% memory setting
-return91.zip           Recommended for two growing chats on a dedicated 12 GiB card
+return91.zip           Two growing chats on a dedicated 12 GiB card
                        Use ~/qwen35/return91 for the smaller buffer and 91% setting
 turn91.zip             Experimental early checkpoint requests at the same setting
                        Use ~/qwen35/turn91 for the additional write hint
@@ -712,14 +721,14 @@ def export(dest, linux=False):
         for tool, *args in [
             ["verify.py"],
             ["export_chat.py", package / "qwen35.zip"],
-            ["export_long.py", package / "long.zip"],
+            ["export_long.py", package / "long.zip", "--long"],
             ["export_long.py", package / "focus.zip", "--focus"],
             ["export_long.py", package / "focus8.zip", "--focus8"],
             ["export_long.py", package / "focus-edit.zip", "--focus-edit"],
             ["export_long.py", package / "focus-fast.zip", "--focus-fast"],
             ["export_long.py", package / "focus-ready.zip", "--focus-ready"],
             ["export_long.py", package / "pool90.zip", "--pool90"],
-            ["export_long.py", package / "laststep.zip", "--laststep"],
+            ["export_long.py", package / "laststep.zip"],
             ["export_long.py", package / "prior90.zip", "--prior90"],
             ["export_long.py", package / "return91.zip", "--return91"],
             ["export_long.py", package / "turn91.zip", "--turn91"],

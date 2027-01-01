@@ -1,23 +1,8 @@
 # Results and methods
 
-[Project home](README.md) · [Interactive explorer](index.html) · [Papers](paper/README.md) · [Reproduce the measurements](#replay-on-a-laptop)
+[Five headline results](README.md) · [All nine papers](README.md#papers) · [Serving findings](FINDINGS.md) · [Interactive explorer](index.html) · [Run the client](#on-the-gpu-host)
 
-**How fast can one 12 GiB RTX 3060 answer a single request?** We measure Qwen3.5 through vLLM, from command launch to the last token, and check what happens to the output.
-
-| Workload on a warm 4B model | Tokens/s overall | Median first text | What came back |
-|---|---:|---:|---|
-| [Everyday messages](rtx3060/qwen35/stride/README.md#ordinary-chat) | **203** | 34 ms | All 30 replies stopped naturally |
-| [Returning a function with a small edit](lookup/WIDE.md#all-64-functions) | **553** | 114 ms | 50 of 64 functions matched the requested change exactly |
-
-Each row measures one stream, including the initial wait. Chat uses the HTTP service and Sprint's approximate output scores. The editor runs in process with the checkpoint's original output layer. It can reuse unchanged code from the prompt. Neither rate includes model loading.
-
-**Start here** &nbsp; [Compare changes to 32K–65K files](midrange/explorer.html) · [Compare first reads and follow-ups](context/explorer.html) · [Read the cheese essay with all four client timings](explorer.html#command/25) · [Watch a function change one token at a time](explorer.html#copy/1/118) · [Choose a setting](#what-to-use)
-
-The archive includes code, timing traces, model replies and the papers. Open `explorer.html` locally to use the interactive comparisons offline. No model weights are included.
-
-**Papers** &nbsp; [Draft vocabulary](pdf/01-prompt-vocabulary.pdf) · [Command latency](pdf/02-command-latency.pdf) · [Copying code](pdf/03-source-proposals.pdf) · [Scoring costs](pdf/04-scoring-costs.pdf) · [Long context](pdf/05-long-context.pdf) · [Changing files](pdf/06-changing-files.pdf) · [Python completions](pdf/07-python-completions.pdf) · [Project layout](pdf/08-project-layout.pdf) · [Chat checkpoints](pdf/09-chat-checkpoints.pdf)
-
-**Tools** &nbsp; [Explore the traces](explorer.html) · [Replay](#replay-on-a-laptop) · [Use the client](#on-the-gpu-host) · [Check model fit](hardware/README.md)
+The studies below use one request at a time on a 12 GiB RTX 3060. Each section links its own configuration, input set and scoring method. Open the expandable comparisons to see which settings changed the replies.
 
 ## Can the first file load while you type?
 
@@ -26,8 +11,6 @@ The archive includes code, timing traces, model replies and the papers. Open `ex
 This hides some or all of an expensive first read. It requires an extra local request that generates one discarded token. On a 49K log with 10 seconds to type, the wait fell from 22.54 to 12.87 seconds. Each time comes from one command. [Compare every delay](midrange/typing_pairs.csv) · [Read the timing protocol](midrange/PROTOCOL.md#start-a-chat-before-the-question-is-ready)
 
 **Check code answers.** All 36 ticket lookups in the timing test were correct. In a [Python test](midrange/README.md#switching-between-code-questions-and-edits), the same question about `def book(name, folder)` returned `folder` on a fresh read and `parts` after reuse. The fast response in that case was wrong.
-
-**Repeating function signatures helped one kind of question.** In [Note 8](pdf/08-project-layout.pdf), putting a Python function list after the full source raised correct parameter names from **48 to 63 out of 72**. It cost 2.42 seconds across the three sessions. On questions about calls inside those functions, the same list took the score from just 3 to 4 out of 70. [Try the file tool](midrange/ORDER.md) · [Check each answer](midrange/declaration_pairs.csv)
 
 ## What happens when the file changes?
 
@@ -43,9 +26,19 @@ On a **65,536-token log**, one late edit made the original service recompute the
 
 The middle edit column shows the effect of `--prefix-cache-retention-interval None` on vLLM 0.36.0. It preserved all 30 responses in this test. Focus also changes where recurrent states are saved and how attention runs. All 21 graded answers still passed. Of the nine sampled writing replies, 8 changed. First text is timed with the server loaded. A follow-up is the median of two new questions about the unchanged file. Writing rates cover one stream, excluding the wait and the first group of tokens. A change near the start can still cost a full read.
 
+<details>
+<summary>Terminal and Python checks on fresh, edited and restored files</summary>
+
+**Repeating function signatures helped one kind of question.** In [Note 8](pdf/08-project-layout.pdf), putting a Python function list after the full source raised correct parameter names from **48 to 63 out of 72**. It cost 2.42 seconds across the three sessions. On questions about calls inside those functions, the same list took the score from just 3 to 4 out of 70. [Try the file tool](midrange/ORDER.md) · [Check each answer](midrange/declaration_pairs.csv)
+
 **In the terminal**, an independent [five-question exercise](midrange/README.md#in-the-terminal) on Focus took 33.17 seconds to the first token on a fresh 65K file, 120 ms for a chat follow-up, 2.26 seconds after a late edit and 92 ms after undo. Both clients retrieved the expected ticket on all three file sizes. [Try it](midrange/CHAT.md#try-a-long-file)
 
 **On Python projects** we asked for a default value, edited it and restored it at three positions across three snapshots. All 27 replies matched the originals and were correct. Total time fell from **298.68 to 186.94 seconds**, including first reads. In the 53-file project, a late edit took 2.90 seconds to first text, a middle edit 19.47 and an early edit 32.85. [Inspect all nine requests per project](midrange/source.csv).
+
+</details>
+
+<details>
+<summary>Shared pages, tokenization, chat headers and file boundaries</summary>
 
 **When copying shared pages**, vLLM described one operation with [82,976 runs of contiguous bytes](midrange/PAGE_COPY.md). Reading each page in memory order needed 68 runs. Two 65K follow-ups dropped from 163 and 165 ms to 99 and 98 ms. All 30 responses in the comparison matched the previous BF16 run.
 
@@ -54,6 +47,11 @@ The middle edit column shows the effect of `--prefix-cache-retention-interval No
 **When a chat continues**, keeping Qwen’s empty answer header cut median wait for the [next ticket lookup](midrange/explorer.html#chat) from **632 to 180 ms**. Both methods got 24 of 24 right. Including the preceding writing, the two interleaved chats took **274 versus 355 seconds**. Three more complete file reloads outweighed the savings. In [two continuous 49K chats](midrange/README.md#what-happens-in-one-continuous-chat), waits for ticket replies fell from 490 to 222.5 ms without reloads. Seven of eight writing replies changed. The [experimental client](midrange/HISTORY.md) leaves this change off by default.
 
 **Where the file ends matters.** On the same questions with the faster page copy enabled, [saving a matching checkpoint in both caches](midrange/README.md#what-if-the-shared-file-ends-inside-a-page) cut 48 follow-ups from **11.17 to 7.03 seconds**. The 49K file benefited most. The 65K file already had a suitable checkpoint. Every answer stayed identical and correct.
+
+</details>
+
+<details>
+<summary>Edit formatting, source drafts, proposal length and completion prefixes</summary>
 
 When editing code with a large file attached, putting the file and the instruction in [two user messages](midrange/README.md#attaching-a-python-project-to-an-edit) added four tokens. Across 24 additional Python functions at two sizes, exact code matches rose from **9 to 31 out of 48** after removing one enclosing Markdown fence. The optional `--bare-function` filter cannot judge whether a change is right.
 
@@ -65,6 +63,8 @@ When editing code with a large file attached, putting the file and the instructi
 
 **Where the reply starts matters.** On 24 more functions at three sizes, the [ordinary editor](midrange/explorer.html#function-start) returned **29 exact edits out of 72**. Supplying `def name` gave **43**. Supplying one more character, `def name(`, gave **zero**. [Inspect the first token](midrange/explorer.html#one-token) or [read Note 7](pdf/07-python-completions.pdf). All 29 remaining misses in the name-only run passed the syntax check. Review the code. On one server, [reusing unchanged text on the CPU](midrange/explorer.html#name-cache) cut those 72 named commands from 68.01 to 61.65 seconds. All replies stayed identical.
 
+</details>
+
 **Try it** &nbsp; [Open the offline explorer](midrange/explorer.html) · [Read the paper](pdf/06-changing-files.pdf) · [See the Python tests and limitations](midrange/README.md) · [Reload a file from chat](midrange/CHAT.md)
 
 ### How fast is new writing?
@@ -73,7 +73,7 @@ On [36 additional engineering prompts](midrange/writing_rates.csv), Focus stream
 
 ### Switching between large files
 
-**Try [Last Step](midrange/LASTSTEP.md) for two large attachments.** The old worker refreshed the priority of cached files only when it still had at least 1,024 prompt tokens to process. Extending this through the last part of the prompt prevented all six full reloads in two 65K comparisons. The GPU still used **11,251 MiB at peak**.
+**The [default worker](midrange/LASTSTEP.md) refreshes both files through the final prefill step.** The old worker refreshed the priority of cached files only when it still had at least 1,024 prompt tokens to process. Extending this through the last part of the prompt prevented all six full reloads in two 65K comparisons. The GPU still used **11,251 MiB at peak**.
 
 | Time for 14 return commands | Original 88% | Larger cache, 90% | Final refresh, 88% |
 |---|---:|---:|---:|
@@ -84,13 +84,23 @@ Opening the two files still took about 66 seconds combined in each case. With th
 
 All 64 replies matched across the three settings, including errors. Only 6 of 16 commands at 65K in the first comparison and 9 of 16 in the second matched their references. Check the [timings and answers](midrange/README.md#keeping-both-files-without-a-larger-cache) before relying on a fast response.
 
-**We first tested [the 90% client](midrange/PRIOR90.md) on two ongoing chats.** On the last switch, two tokens made a cached state unusable. Selecting an earlier checkpoint reduced the delay on the same 70,008-token input from **36.49 seconds to 801 ms**. Across 32 returns this worker took 85.64 seconds, with a 175 ms median wait for text. It changed one writing reply and got all 18 ticket checks right. Both workers peaked at 11,495 MiB. [Read Note 9](pdf/09-chat-checkpoints.pdf) · [Inspect the switch](midrange/marker_pairs.csv)
+Two growing chats stress the cache differently. After both histories passed 70K, a smaller temporary buffer and a larger cache cut six complete replies from **74.97 to 1.10 seconds**. The runs returned the same 40 replies. Peak memory rose by 6 MiB and only 422 MiB remained free. [Paired turns](midrange/return91_pairs.csv) · [Paper 09](pdf/09-chat-checkpoints.pdf)
+
+<details>
+<summary>Two growing histories, marker alignment and cache size</summary>
+
+**The [90% experiment](midrange/PRIOR90.md) tested two ongoing chats.** On the last switch, two tokens made a cached state unusable. Selecting an earlier checkpoint reduced the delay on the same 70,008-token input from **36.49 seconds to 801 ms**. Across 32 returns this worker took 85.64 seconds, with a 175 ms median wait for text. It changed one writing reply and got all 18 ticket checks right. Both workers peaked at 11,495 MiB. [Read Note 9](pdf/09-chat-checkpoints.pdf) · [Inspect the switch](midrange/marker_pairs.csv)
 
 **What about the next switch?** We repeated the 34 turns and added six more ticket questions after each chat exceeded 70K. The first two switches cost about 37 seconds each. A [two-head attention buffer](midrange/README.md#how-much-space-does-attention-actually-need) let us increase vLLM’s memory fraction from 0.90 to 0.91. All 40 input digests and replies matched, and all 24 ticket answers were correct. The [last six replies](midrange/README.md#six-more-switches) took **1.10 seconds instead of 74.97**. Total client time including first reads fell from 226.88 to 153.79 seconds. Peak GPU use rose by 6 MiB. Both tests used the same two synthetic logs.
 
 **What if the prompts are identical?** [Replaying the same conversation](midrange/README.md#same-prompts-different-cache-rules) on three 90% workers reproduced both stalls. Extending the priority interval and favoring recent questions cut 32 complete replies from **165.24 to 85.97 seconds**. The sum of waits for text fell from 90.44 to 10.87 seconds. After streaming began all three workers needed about 75 seconds. All 18 tickets stayed correct. Ten of 16 ungraded writing replies changed under the combined rule.
 
 **How much did memory matter?** With two growing chats the final refresh alone still had six full reloads. At 90% the original priority rule stopped at 68,608 input tokens. Extending the rule to 73,728 eliminated the two remaining reloads in that run. Across [32 returns](midrange/README.md#two-chats-without-a-reset), client time fell from 165.29 to **99.19 seconds**. All 18 ticket checks passed in both runs. Three of 16 writing replies changed. The first read of each file still took about 33 seconds.
+
+</details>
+
+<details>
+<summary>Two versus three files, INT8 storage and the eviction controls</summary>
 
 Two 65K logs and one 32K log together exceeded the BF16 cache in Focus. The optional **Focus8** variant stores keys and values in INT8. It leaves the weights and 131,072-token request limit unchanged. In an [eight-request rotation](midrange/rotation.csv), Focus8 started each of the five return visits in **76 to 113 ms**. Focus had to read two of the files again. Total time fell from **128.87 to 81.87 seconds**. Both runs answered all eight questions correctly. On the 27 Python lookups, the two totals were 186.94 and 188.86 seconds. BF16 is the default. On the [72 code edits](midrange/practice.csv), BF16 matched the expected code 48 times and INT8 matched 46 times. The same 24 functions were repeated at three input sizes.
 
@@ -100,11 +110,18 @@ A [second BF16 configuration](midrange/README.md#keeping-three-files-in-bf16) al
 
 **Should I enable file priority?** Check the reused token count after switching. With [two 65K files in separate terminals](midrange/explorer.html#two-files), `--keep-file` prevented ten complete reloads across two trials. We changed both files and reversed the order of the settings for the second trial. The 68 requests took **662 versus 338 seconds** including the initial reads. Each setting got 36/36 tickets right. Ten of 32 writing replies changed. With a 49K and a 65K log the ordinary setting already avoided reloads. Across two such comparisons all 86 answers matched, and client time hardly changed. [Which pages disappeared?](midrange/README.md#what-happened-in-two-terminals)
 
+</details>
+
+<details>
+<summary>Changing three files and moving the edit earlier</summary>
+
 **What if each file changes?** We edited a timeout near the end of each of three Python archives, then undid the edits. Saving [earlier checkpoints](midrange/README.md#why-remembering-two-file-ends-can-still-fail) brought the six return visits from **139.54 to 11.32 seconds**. All three configurations retrieved the correct value on all nine visits. This trial uses a research worker with four draft positions. [Compare the requests](midrange/projects.csv) · [Include cooling pauses](midrange/elapsed.csv)
 
 **In the [Projects client](midrange/PROJECTS.md)** we opened, edited and restored three synthetic logs. Saving earlier checkpoints cut six return visits from **141.02 to 11.13 seconds**. All nine answers matched the tickets with both settings. The first reads took about 71 seconds either way. Estimated GPU energy over the exercise fell from 9.70 to 3.60 Wh. This experimental client left just **354 MiB free** and needs an otherwise free GPU. [Visit timings](midrange/explorer.html#project-client) · [Test conditions](midrange/README.md#three-changing-files-in-a-terminal)
 
 For edits at [different positions](midrange/README.md#what-if-the-edit-location-varies), `--checkpoints spread` reused a prefix on six of nine edits, compared with two for `tail`. The nine edits took 140 and 174 seconds. The full 27-visit comparison saved 9% in request time. All replies matched. [Explore where each edit fell](midrange/explorer.html#spread)
+
+</details>
 
 ## How long until the next answer?
 
@@ -171,7 +188,12 @@ For [new code](explorer.html#code/1), switching to a list derived from model out
 
 **For chat on the existing server, leave the Python client open.** On 28 messages the median wait for first text fell from 75.7 to 33.4 ms. A fresh Go command took 35.6 ms. All four client configurations returned identical replies. Try [the cheese essay](explorer.html#command/25) and switch from **First text** to **Full reply** to see how little that saves on a long answer.
 
-| Workload | Setting tested | Observed result |
+For a new installation, use [the default BF16 client](#on-the-gpu-host). The following table maps earlier findings to the clients used in those experiments.
+
+<details>
+<summary>Which setting produced each result?</summary>
+
+| Workload | Measured configuration | Observed result |
 |---|---|---|
 | Two growing chats | [Return 91](midrange/RETURN91.md) and `--keep-file` | Both histories grew past 70K. All 40 replies matched the previous 90% setup with two fewer reloads. |
 | Reproduce the 34-turn test | [Before the chat marker](midrange/PRIOR90.md) with `--chat --context FILE --keep-file --gaps` | [All 32 returns started within 801 ms](midrange/README.md#two-chats-without-a-reset) on the test logs. Requires a dedicated GPU. |
@@ -189,6 +211,8 @@ For [new code](explorer.html#code/1), switching to a list derived from model out
 | A longer input | Time prefill separately | [1,024 input tokens](rtx3060/qwen35/stride/README.md#time-to-first-text) took 330 ms of prefill and 340 ms to first text. Four thousand took 1.31 s and 1.32 s. |
 | First request after startup | Wait for all readiness probes | [The first normal request](rtx3060/qwen35/warm/README.md#where-the-33-seconds-went) once waited 14.28 seconds. The repeat waited 34 ms. Priming moves that work into startup. |
 | Qwen4 | Check the complete footprint | [Seven Qwen4 releases](hardware/README.md) need at least 14.60 GiB for the language weights alone, even after separating the lookup tables. Extra system RAM leaves the 12 GiB GPU limit in place. |
+
+</details>
 
 Sprint uses a quantized output projection and recomputes the top 64 scores from the original weights. Normal verification checks every proposal against **that** target. The output can still differ from a full-precision output head. The historical `--quick` mode relaxes verification and can produce plausible errors or repeated paragraphs. Read [the actual answers](rtx3060/qwen35/warm/compare.html) before comparing headline rates.
 
@@ -209,29 +233,16 @@ To bundle a clean Git checkout, run `python3 -SB scripts/export_kit.py ../my-inf
 
 ## On the GPU host
 
-The [Focus client](midrange/CHAT.md), [long-context client](context/CHAT.md) and [original client](rtx3060/qwen35/stride/CHAT.md) are version-specific research tools for Linux, vLLM 0.36.0, the measured [4B checkpoint](rtx3060/qwen35/warm/models.json) and a systemd user session. The following commands assume a prepared installation. Use two terminals. Only start a server if the GPU is free.
+Start with **[Last Step](midrange/LASTSTEP.md)** for ordinary chat, long files and edits. From the checkout, build the measured BF16 package with no profile flag.
 
 ```sh
-cd ~/qwen35/focus
-python3 -SB temperatures.py --serve demo
+python3 -SB scripts/export_long.py ../laststep.zip
 ```
 
-```sh
-cd ~/qwen35/focus
-python3 -SB status9.py demo --wait --memory
-python3 -SB ask9.py demo --chat --gaps
-```
+Follow the [host setup](README.md#on-the-gpu-host) for the required environment and the two terminal commands. The optional [INT8 file client](midrange/VARIANTS.md#choose-a-client) uses `--focus8`. The [reproduction guide](midrange/VARIANTS.md#replaying-earlier-measurements) lists the archived profiles and how to request the old no-flag service.
 
-The first command [monitors CPU, GPU and NVMe temperatures](midrange/CHAT.md#start-the-server) on Rake and stops its own server at the experimental cutoffs. It needs Linux k10temp, NVMe and NVIDIA sensor readings. Running the underlying launcher `bash chat9.sh demo` directly omits these checks.
-
-Enter one question per line. Add `--context FILE` to load a local document. Type `:reload` to reread it after an edit, `:reset` to start a fresh conversation or Ctrl-D to leave the client. For independent one-shot commands, stay in this directory.
-
-```sh
-printf '%s\n' 'Explain why clouds look flat underneath.' | python3 -SB ask9.py demo --gaps
-printf '%s\n' 'def size(n=8):' '    return n' | python3 -SB ask9.py demo --edit 'Change the default to 12.' --gaps
-```
-
-Stop the server with `bash stop.sh demo` in the same directory. To prepare another host, export the base client with `python3 -SB scripts/export_chat.py /path/to/qwen35.zip` and the Focus extension with `python3 -SB scripts/export_long.py /path/to/focus.zip --focus`. Omit `--focus` for the earlier long-context client. Extract the extension under `qwen35/` after preparing the base. The [installation notes](rtx3060/qwen35/warm/REPLAY.md) cover the dependencies and model staging on the GPU host. The ZIP excludes the runtime, private endpoint files and model. The [launcher](rtx3060/qwen35/warm/install/serve.sh) binds to loopback.
+<details>
+<summary>Command startup and open-client controls</summary>
 
 For independent requests without turn history, use `python3 -SB ask9.py demo --interactive`. The original Stride client was also used to compare command overhead. For separate shell commands, the [optional Go client](client/README.md) cut the median wait for first text from **73.9 to 35.5 ms**. All 60 short pairs returned identical replies on the same server. Both clients spent about 26 ms in prefill.
 
@@ -239,29 +250,7 @@ For independent requests without turn history, use `python3 -SB ask9.py demo --i
 
 On the [28 longer messages](client/open_cases.csv), keeping Python open got the first text in **33.4 ms** at the median. This was as quick as the open Go client. For the same 495-token cheese essay, moving from a fresh Python command to a fresh Go command saved 52 ms over the whole response.
 
-For the optional 8-bit variant, export with `python3 -SB scripts/export_long.py /path/to/focus8.zip --focus8` and use `~/qwen35/focus8` in both terminals. Run only one server on the GPU at a time.
-
-For two large attachments, run `python3 -SB scripts/export_long.py /path/to/focus-pair.zip --focus-pair`. Use the [Focus Pair guide](midrange/TWO-CHATS.md) and pass `--keep-file` to both clients on the same private worker.
-
-For [two growing chats](midrange/RETURN91.md), use `python3 -SB scripts/export_long.py /path/to/return91.zip --return91` and extract it on the GPU host under `~/qwen35`. Work in `~/qwen35/return91`. This is the two-head, 91% version that matched all 40 replies. The [optional early write](midrange/TURN91.md) is available through `--turn91`. It changed one writing reply. See the [comparison](midrange/README.md#six-more-switches) before switching.
-
-For [the earlier 90% chat test](midrange/PRIOR90.md), run `python3 -SB scripts/export_long.py /path/to/prior90.zip --prior90`. Use `~/qwen35/prior90` on the GPU host. The client targets Qwen’s empty thinking marker and needs 90% of the GPU memory budget for vLLM.
-
-For the [final prefill refresh](midrange/LASTSTEP.md), run `python3 -SB scripts/export_long.py /path/to/laststep.zip --laststep`. Use `~/qwen35/laststep` in both terminals. This version supports `--preload`, `--keep-file` and verified source proposals in the same client.
-
-To reproduce the memory comparison on a dedicated 12 GiB card, build `python3 -SB scripts/export_long.py /path/to/pool90.zip --pool90`. The [launch guide](midrange/POOL90.md) covers chat, preloading and verified drafts. The model, code and stored precision match Focus Ready. The launcher gives vLLM 90% of device memory.
-
-For [reading while you type](midrange/PRELOAD.md), build `python3 -SB scripts/export_long.py /path/to/focus-ready.zip --focus-ready`. This client has the same server as Focus Fast and adds the opt-in `--preload` switch. Its included Python sample can be opened with `python3 -SB ask9.py demo --chat --keep-file --preload --gaps --context samples/project-65536.txt` in the extracted directory after starting the server.
-
-For the two-path BF16 editor, build `python3 -SB scripts/export_long.py /path/to/focus-fast.zip --focus-fast`. [Focus Fast](midrange/FAST.md) can verify seven proposals with a neural hint or thirteen from the prompt.
-
-For the original Python editor, use `python3 -SB scripts/export_long.py /path/to/focus-edit.zip --focus-edit`. Extract under `qwen35/` and try [the included example](midrange/SOURCE-EDITS.md) on a fresh server. Source drafting requires `--source-drafts` on the edit command. Ordinary questions use neural drafting.
-
-To try [starting the reply with the original function name](midrange/START-NAME.md), run `python3 -SB scripts/export_long.py /path/to/focus-name.zip --focus-name`. Use `ask_name.py` with `--source-drafts --begin-function` in the new directory. This changes the prompt. It only makes sense for an edit that preserves the function name.
-
-For three changing files, export the experimental BF16 client with `python3 -SB scripts/export_long.py /path/to/projects.zip --projects` and follow the [Projects exercise](midrange/PROJECTS.md). Run it in a separate directory from Focus. The default `tail` setting targets changes near the end. `ends` serves as a control and `spread` tries to space the additional checkpoints across the file.
-
-To test protecting checkpoints as the file is read, build `python3 -SB scripts/export_long.py /path/to/projects-during.zip --projects-during`. Follow the same procedure in `~/qwen35/projects-during` and run `python3 -SB try_projects.py demo --checkpoints during`.
+</details>
 
 ## Study index
 
